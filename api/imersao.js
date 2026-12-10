@@ -1,0 +1,382 @@
+const { createHmac, createHash, randomUUID, timingSafeEqual } = require('node:crypto');
+
+const missions = [
+  { id:'campanha', title:'Campanha', day:15, summary:'Crie uma peça digital de divulgação da série.' },
+  { id:'spin-off', title:'Spin-off', day:16, summary:'Crie uma narrativa inédita a partir do conteúdo original.' },
+  { id:'novos-formatos', title:'Novos formatos', day:17, summary:'Reconte um acontecimento da série em uma linguagem próxima da Geração Z.' },
+].map(mission => ({
+  ...mission,
+  opensAt:`2026-12-${mission.day}T10:30:00-03:00`,
+  closesAt:`2026-12-${mission.day}T18:30:00-03:00`,
+}));
+const criteria = [
+  { label:'Criatividade, ressignificação do acervo e força narrativa', max:55, hint:'Originalidade, transformação do acervo e adequação da narrativa à Geração Z.' },
+  { label:'Uso criativo e relevante da IA', max:20, hint:'Como a IA amplia as possibilidades criativas e transforma o conteúdo.' },
+  { label:'Qualidade técnica e acabamento audiovisual', max:15, hint:'Edição, imagem, som e integração dos recursos de IA.' },
+  { label:'Acessibilidade', max:5, hint:'Legendas, legibilidade, contraste e outros recursos de acesso.' },
+  { label:'Apresentação do processo criativo', max:5, hint:'Clareza ao apresentar decisões, ferramentas, desafios e aprendizados.' },
+];
+const teamIds = ['1', '2', '3', '4', '5'];
+const reviewerIds = ['1', '2', '3'];
+const maxBytes = 50 * 1024 * 1024;
+const bucket = 'imersao-2026';
+
+class RequestError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
+function check(condition, status, message) {
+  if (!condition) throw new RequestError(status, message);
+}
+
+function initialState(saved) {
+  return {
+    teams:{}, reviewers:{}, materials:{}, submissions:{}, overrides:{}, grades:{},
+    status:'preparacao', ...saved,
+  };
+}
+
+function deliveryIsOpen(state, team, mission, now) {
+  if (state.status !== 'preparacao' || now < Date.parse(mission.opensAt)) return false;
+  const cell = `${team}:${mission.id}`;
+  if (now < Date.parse(state.overrides[cell])) return true;
+  return !state.submissions[cell] && now < Date.parse(mission.closesAt);
+}
+
+function youtubeVideoUrl(value) {
+  let parsed;
+  try { parsed = new URL(value); } catch { return null; }
+  if (parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.port) return null;
+  let videoId;
+  if (parsed.hostname === 'youtu.be') videoId = parsed.pathname.slice(1);
+  if (['youtube.com', 'www.youtube.com', 'm.youtube.com'].includes(parsed.hostname)) {
+    videoId = parsed.pathname === '/watch' ? parsed.searchParams.get('v') :
+      parsed.pathname.match(/^\/(?:shorts|live|embed)\/([\w-]+)\/?$/)?.[1];
+  }
+  return /^[\w-]{11}$/.test(videoId || '') ? `https://www.youtube.com/watch?v=${videoId}` : null;
+}
+
+function tally(state) {
+  return teamIds.map(id => {
+    const sheets = reviewerIds.map(reviewer => state.grades[`${reviewer}:${id}`] || null);
+    const done = sheets.filter(Boolean).length;
+    const points = done === 3 ? criteria.map((_, i) => sheets.reduce((sum, sheet) => sum + sheet.points[i], 0)) : null;
+    const total = points?.reduce((sum, points) => sum + points, 0) ?? null;
+    return { id, done, points, total };
+  }).sort((a, b) => (b.total ?? -1) - (a.total ?? -1) || (b.points?.[0] ?? -1) - (a.points?.[0] ?? -1));
+}
+
+function equalSecret(actual, expected) {
+  if (typeof actual !== 'string' || typeof expected !== 'string') return false;
+  const digest = input => createHash('sha256').update(input).digest();
+  return timingSafeEqual(digest(actual), digest(expected));
+}
+
+function makeHandler(env = process.env, request = fetch, clock = Date.now) {
+  const environment = env.IMERSAO_ENVIRONMENT || 'homolog';
+  const rosterEnvironment = env.IMERSAO_ROSTER_ENVIRONMENT || environment;
+  const url = (env.SUPABASE_URL || env.VITE_SUPABASE_URL || '').replace(/\/$/, '');
+  const key = env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_ROLE_KEY || '';
+  const secret = env.IMERSAO_SESSION_SECRET || '';
+  const adminKey = env.IMERSAO_ADMIN_KEY || '';
+  const headers = { apikey:key, 'Content-Type':'application/json' };
+  if (key && !key.startsWith('sb_secret_')) headers.Authorization = `Bearer ${key}`;
+  const event = `/rest/v1/imersao_2026?environment=eq.${environment}`;
+  const storage = `${url}/storage/v1`;
+  const sign = payload => createHmac('sha256', secret).update(payload).digest('base64url');
+  const ticket = data => {
+    const payload = Buffer.from(JSON.stringify({ ...data, environment })).toString('base64url');
+    return `${payload}.${sign(payload)}`;
+  };
+  function readTicket(value, role) {
+    const parts = typeof value === 'string' ? value.split('.') : [];
+    check(parts.length === 2 && equalSecret(parts[1], sign(parts[0])), 401, 'Acesso à Imersão inválido.');
+    const data = JSON.parse(Buffer.from(parts[0], 'base64url'));
+    check(data.environment === environment && data.role === role && data.expires > clock(), 401, 'Acesso à Imersão expirado ou inválido.');
+    return data;
+  }
+  const accessLink = (role, id, version) => ticket({ role, id, version, expires:Date.parse('2026-12-21T00:00:00-03:00') });
+  const addLink = (role, id, item) => ({ id, ...item, link:item.version ? accessLink(role, id, item.version) : null });
+
+  async function upstream(path, options = {}) {
+    const result = await request(`${url}${path}`, {
+      ...options, headers:{ ...headers, ...options.headers }, signal:AbortSignal.timeout(12000),
+    });
+    if (!result.ok) {
+      console.error('Imersão: operação da base indisponível', result.status);
+      throw new RequestError(503, 'A base da Imersão está indisponível. Tente novamente.');
+    }
+    return result.status === 204 ? null : result.json();
+  }
+
+  async function load() {
+    const rows = await upstream(`${event}&select=revision,state`);
+    check(rows?.length === 1, 503, 'A Imersão ainda não está configurada neste ambiente.');
+    return { revision:rows[0].revision, state:initialState(rows[0].state) };
+  }
+
+  // A revisão garante que dois pareceristas não sobrescrevam a ficha um do outro.
+  async function update(change) {
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      const { revision, state } = await load();
+      const data = change(state);
+      if (data?.unchanged) return data.result;
+      const saved = await upstream(`${event}&revision=eq.${revision}&select=revision`, {
+        method:'PATCH', headers:{ Prefer:'return=representation' }, body:JSON.stringify({ state, revision:revision + 1 }),
+      });
+      if (saved?.length) return data;
+    }
+    throw new RequestError(409, 'Houve uma atualização simultânea. Tente novamente.');
+  }
+
+  async function finalists() {
+    const config = await upstream(`/rest/v1/configuracoes_sistema?id=eq.${rosterEnvironment}&select=finalistas_selecionados`);
+    const ids = [...new Set((config[0]?.finalistas_selecionados || []).map(value => String(value).split('-').pop()))];
+    check(ids.length === 15 && ids.every(id => /^[a-z0-9_]+$/i.test(id)), 409, 'Grave os 15 finalistas na tela Próxima fase antes de montar os trios.');
+    const rows = await upstream(`/rest/v1/inscricoes?environment=eq.${rosterEnvironment}&ativo=eq.true&id_curto=in.(${ids.join(',')})&select=id_curto,lider`);
+    check(rows.length === 15 && new Set(rows.map(row => row.id_curto)).size === 15, 409, 'Os 15 finalistas precisam corresponder a inscrições ativas.');
+    return rows.map(row => ({ id:row.id_curto, name:row.lider })).sort((a,b) => a.name.localeCompare(b.name,'pt-BR'));
+  }
+
+  function videoViews(state, team) {
+    const now = clock();
+    return missions.map(mission => {
+      const submission = state.submissions[`${team}:${mission.id}`];
+      return {
+        id:mission.id, submittedAt:submission?.submittedAt || null,
+        tools:submission?.tools, choices:submission?.choices, url:submission?.url,
+        released:now >= Date.parse(mission.opensAt),
+        open:deliveryIsOpen(state, team, mission, now),
+        materials:now >= Date.parse(mission.opensAt) ? state.materials[mission.id] : undefined,
+      };
+    });
+  }
+
+  function adminView(state) {
+    return {
+      role:'admin', environment, missions, criteria, status:state.status, materials:state.materials,
+      teams:teamIds.map(id => ({
+        ...addLink('team', id, state.teams[id] || {}), videos:videoViews(state, id),
+        reviews:reviewerIds.map(reviewer => Boolean(state.grades[`${reviewer}:${id}`])),
+      })),
+      reviewers:reviewerIds.map(id => addLink('reviewer', id, state.reviewers[id] || {})),
+      results:tally(state),
+    };
+  }
+
+  function access(state, role, token) {
+    const data = readTicket(token, role);
+    const item = (role === 'team' ? state.teams : state.reviewers)[data.id];
+    check(item?.version && item.version === data.version, 401, 'Este link foi substituído. Solicite o link atualizado.');
+    return data.id;
+  }
+
+  function stringField(value, max, label) {
+    check(typeof value === 'string' && value.trim() && value.trim().length <= max, 400, `Confira o campo ${label}.`);
+    return value.trim();
+  }
+
+  return async function imersao(req, res) {
+    res.setHeader('Cache-Control', 'no-store');
+    const send = (status, data) => res.status(status).json(data);
+    if (req.method !== 'POST') return send(405, { error:'Método inválido.' });
+    if (!url || !key || secret.length < 32 || adminKey.length < 16 ||
+        !['homolog','producao'].includes(environment) || !['homolog','producao'].includes(rosterEnvironment)) {
+      return send(503, { error:'O servidor da Imersão ainda precisa ser configurado.' });
+    }
+    const { action, token, team, reviewer, missionId } = req.body || {};
+    const body = req.body || {};
+    const mission = missions.find(item => item.id === missionId);
+    try {
+      if (action === 'admin-login') {
+        check(equalSecret(body.password, adminKey), 401, 'Senha administrativa inválida.');
+        return send(200, { token:ticket({ role:'admin', expires:clock() + 8 * 3600_000 }) });
+      }
+      if (typeof action === 'string' && action.startsWith('admin-')) {
+        readTicket(token, 'admin');
+        if (action === 'admin-status') return send(200, adminView((await load()).state));
+        if (action === 'admin-finalists') return send(200, { finalists:await finalists() });
+        if (action === 'admin-teams') {
+          const roster = new Map((await finalists()).map(person => [person.id, person]));
+          const assignments = body.assignments;
+          check(Array.isArray(assignments) && assignments.length === 5 &&
+            assignments.every(ids => Array.isArray(ids) && ids.length === 3), 400, 'Monte cinco trios com três pessoas cada.');
+          const all = assignments.flat();
+          check(new Set(all).size === 15 && all.every(id => roster.has(id)), 400, 'Distribua os 15 finalistas, sem repetir nomes.');
+          return send(200, await update(state => {
+            check(state.status === 'preparacao' && !Object.keys(state.submissions).length, 409, 'A composição está bloqueada porque a Imersão já recebeu entregas.');
+            state.teams = Object.fromEntries(teamIds.map((id, i) => [id, {
+              members:assignments[i].map(key => roster.get(key)), version:randomUUID(),
+            }]));
+            return adminView(state);
+          }));
+        }
+        if (action === 'admin-reviewer') {
+          check(reviewerIds.includes(reviewer), 400, 'Parecerista inválido.');
+          const name = stringField(body.name, 120, 'nome');
+          return send(200, await update(state => {
+            check(state.status !== 'encerrada', 409, 'A banca já foi encerrada.');
+            check(!teamIds.some(id => state.grades[`${reviewer}:${id}`]), 409, 'Este parecerista já tem notas registradas.');
+            state.reviewers[reviewer] = { name, version:randomUUID() };
+            return adminView(state);
+          }));
+        }
+        if (action === 'admin-materials') {
+          check(mission, 400, 'Missão inválida.');
+          const briefing = stringField(body.briefing, 6000, 'briefing');
+          let asset;
+          try { asset = new URL(body.asset); } catch {}
+          check(asset?.protocol === 'https:' && !asset.username && !asset.password, 400, 'Informe um endereço HTTPS para o acervo.');
+          return send(200, await update(state => {
+            state.materials[mission.id] = { briefing, asset:asset.href };
+            return adminView(state);
+          }));
+        }
+        if (action === 'admin-reopen-delivery') {
+          check(teamIds.includes(team) && mission, 400, 'Trio ou missão inválida.');
+          return send(200, await update(state => {
+            check(state.status === 'preparacao' && state.teams[team], 409, 'Envio indisponível durante a banca.');
+            check(clock() >= Date.parse(mission.opensAt), 409, 'A missão ainda não foi aberta.');
+            state.overrides[`${team}:${mission.id}`] = new Date(clock() + 30 * 60_000).toISOString();
+            return adminView(state);
+          }));
+        }
+        if (action === 'admin-banca') {
+          check(typeof body.open === 'boolean', 400, 'Escolha abrir ou encerrar a banca.');
+          return send(200, await update(state => {
+            if (body.open === true) {
+              check(state.status === 'preparacao' && body.rulesConfirmed === true, 409, 'Confirme as regras de apuração antes de abrir a banca.');
+              check(reviewerIds.every(id => state.reviewers[id]) &&
+                teamIds.every(id => state.teams[id] && missions.every(m => state.submissions[`${id}:${m.id}`])),
+                409, 'Cadastre os três pareceristas e confira as 15 entregas antes de abrir a banca.');
+              state.status = 'aberta';
+            } else {
+              check(state.status === 'aberta' && tally(state).every(row => row.done === 3), 409, 'A banca só pode ser encerrada após as 15 fichas.');
+              state.status = 'encerrada';
+            }
+            return adminView(state);
+          }));
+        }
+      }
+      const { state } = await load();
+      if (action === 'team-status') {
+        const id = access(state, 'team', token);
+        const now = clock();
+        const videos = videoViews(state, id);
+        return send(200, {
+          role:'team', id, members:state.teams[id].members,
+          missions:missions.map((mission, index) => now >= Date.parse(mission.opensAt) ? mission : {
+            title:`Missão ${index + 1}`, day:mission.day, opensAt:mission.opensAt, locked:true,
+          }),
+          videos:videos.map((video, index) => now >= Date.parse(missions[index].opensAt) ? video : null),
+        });
+      }
+      if (action === 'upload-ticket' || action === 'submit-video') {
+        const id = access(state, 'team', token);
+        check(mission, 400, 'Missão inválida.');
+        const cell = `${id}:${mission.id}`;
+        if (action === 'upload-ticket') {
+          check(deliveryIsOpen(state, id, mission, clock()), 409, 'O envio desta missão está fechado ou já foi registrado.');
+          check(Number.isInteger(body.bytes) && body.bytes > 0 && body.bytes <= maxBytes, 400, 'Selecione um MP4 de até 50 MB.');
+          const path = `${environment}/${id}/${mission.id}/${randomUUID()}.mp4`;
+          const signed = await upstream(`/storage/v1/object/upload/sign/${bucket}/${path}`, { method:'POST', body:'{}' });
+          return send(200, {
+            uploadUrl:`${storage}${signed.url}`,
+            receipt:ticket({ role:'upload', id, mission:mission.id, path, bytes:body.bytes, version:state.teams[id].version, expires:clock() + 2 * 3600_000 }),
+          });
+        }
+        check(body.checklist === true, 400, 'Confirme o checklist do vídeo.');
+        const tools = stringField(body.tools, 600, 'ferramentas de IA');
+        const choices = stringField(body.choices, 1600, 'escolhas criativas');
+        let source;
+        let upload;
+        if (body.receipt) {
+          upload = readTicket(body.receipt, 'upload');
+          check(upload.id === id && upload.mission === mission.id && upload.version === state.teams[id].version, 403, 'O arquivo pertence a outro envio.');
+          source = { path:upload.path };
+        } else {
+          const videoUrl = youtubeVideoUrl(body.videoUrl);
+          check(videoUrl, 400, 'Informe o link HTTPS de um vídeo do YouTube.');
+          source = { url:videoUrl };
+        }
+        const alreadySaved = previous => previous && (upload ? previous.path === source.path :
+          previous.url === source.url && previous.tools === tools && previous.choices === choices);
+        const previous = state.submissions[cell];
+        if (alreadySaved(previous)) return send(200, { submittedAt:previous.submittedAt });
+        check(deliveryIsOpen(state, id, mission, clock()), 409, 'O prazo de envio terminou.');
+        if (upload) {
+          const file = await upstream(`/storage/v1/object/info/authenticated/${bucket}/${upload.path}`);
+          check(Number(file.size ?? file.metadata?.size) === upload.bytes &&
+            (file.contentType ?? file.metadata?.mimetype) === 'video/mp4', 400, 'O arquivo recebido não corresponde ao MP4 selecionado.');
+        }
+        return send(200, await update(current => {
+          access(current, 'team', token);
+          const previous = current.submissions[cell];
+          if (alreadySaved(previous)) return { unchanged:true, result:{ submittedAt:previous.submittedAt } };
+          check(deliveryIsOpen(current, id, mission, clock()), 409, 'O envio fechou ou outra pessoa do trio já enviou.');
+          const submittedAt = new Date(clock()).toISOString();
+          current.submissions[cell] = {
+            ...source, tools, choices, submittedAt,
+            previousPaths:[...(previous?.previousPaths || []), ...(previous?.path ? [previous.path] : [])],
+            previousUrls:[...(previous?.previousUrls || []), ...(previous?.url ? [previous.url] : [])],
+          };
+          delete current.overrides[cell];
+          return { submittedAt };
+        }));
+      }
+      if (action === 'reviewer-status' || action === 'save-grade') {
+        const id = access(state, 'reviewer', token);
+        if (action === 'reviewer-status') {
+          return send(200, { role:'reviewer', name:state.reviewers[id].name, status:state.status, missions, criteria,
+            teams:state.status === 'preparacao' ? [] : teamIds.map(team => ({
+              id:team, members:state.teams[team].members, videos:videoViews(state, team),
+              sheet:state.grades[`${id}:${team}`] || null,
+            })),
+          });
+        }
+        check(teamIds.includes(team) && Array.isArray(body.points) && body.points.length === criteria.length &&
+          body.points.every((points, i) => Number.isInteger(points) && points >= 0 && points <= criteria[i].max),
+          400, 'Confira os pontos em todos os critérios.');
+        const comment = String(body.comment || '').trim();
+        check(comment.length <= 1600, 400, 'A observação aceita até 1.600 caracteres.');
+        return send(200, await update(current => {
+          access(current, 'reviewer', token);
+          check(current.status === 'aberta', 409, 'A banca não está recebendo avaliações.');
+          const sheet = { points:body.points, comment, savedAt:new Date(clock()).toISOString() };
+          current.grades[`${id}:${team}`] = sheet;
+          return { sheet };
+        }));
+      }
+      if (action === 'play-video') {
+        check(teamIds.includes(team) && mission, 400, 'Trio ou missão inválida.');
+        if (body.role === 'admin') readTicket(token, 'admin');
+        else if (body.role === 'team') {
+          check(access(state, 'team', token) === team, 403, 'Acesso restrito ao seu trio.');
+          check(clock() >= Date.parse(mission.opensAt), 409, 'A missão ainda não foi aberta.');
+        }
+        else {
+          access(state, 'reviewer', token);
+          check(state.status !== 'preparacao', 403, 'Os vídeos ficarão disponíveis quando a banca abrir.');
+        }
+        const video = state.submissions[`${team}:${mission.id}`];
+        check(video, 404, 'O vídeo ainda não foi enviado.');
+        if (video.url) return send(200, { url:video.url });
+        const signed = await upstream(`/storage/v1/object/sign/${bucket}/${video.path}`, {
+          method:'POST', body:JSON.stringify({ expiresIn:1800 }),
+        });
+        return send(200, { url:`${storage}${signed.signedURL}` });
+      }
+      return send(400, { error:'Ação inválida.' });
+    } catch (error) {
+      if (error instanceof RequestError) return send(error.status, { error:error.message });
+      console.error('Imersão: erro na operação', error.name);
+      return send(500, { error:'Não foi possível concluir a operação. Tente novamente.' });
+    }
+  };
+}
+
+module.exports = makeHandler();
+module.exports.makeHandler = makeHandler;

@@ -24,6 +24,8 @@
 <script src="./vendor/xlsx.full.min.js"></script>
 <script src="./vendor/jszip.min.js"></script>
 <script src="./vendor/supabase.js"></script>
+<link rel="stylesheet" href="./imersao-integracao.css">
+<script defer src="./imersao.js"></script>
 <style>
 /* ══════════════════════════════════════════════
    TEMAS — CSS CUSTOM PROPERTIES
@@ -5209,6 +5211,7 @@ body:has(#view-avaliacao.reviewer-direct-mode.active) #btnProximaPendente{displa
   <div class="snav" data-view="auditoria" style="display:none"><span class="icon icon-sm"><i class="ti ti-shield-check"></i></span>Auditoria</div>
   <div class="snav" data-view="config" style="display:none"><span class="icon icon-sm"><i class="ti ti-adjustments-horizontal"></i></span>Configurações</div>
   <a class="snav" href="./workshop-admin.html" style="text-decoration:none;color:inherit"><span class="icon icon-sm"><i class="ti ti-school"></i></span>Workshop</a>
+  <div class="snav" data-view="imersao"><span class="icon icon-sm"><i class="ti ti-users-group"></i></span>Imersão</div>
   <div class="snav-right">
     <button class="snav snav-report" type="button" onclick="openResultsReport()"><span class="icon icon-sm"><i class="ti ti-file-analytics"></i></span>Report Final — Fase 1</button>
     <button class="snav snav-report snav-contacts-report" type="button" onclick="openContactsReport()" title="Abrir a lista de contatos das pessoas selecionadas"><span class="icon icon-sm"><i class="ti ti-address-book"></i></span>Lista dos 80+ (contatos)</button>
@@ -5790,6 +5793,7 @@ body:has(#view-avaliacao.reviewer-direct-mode.active) #btnProximaPendente{displa
         <span>0 de 0 avaliações</span><strong class="banca-evaluation-progress-percent">0%</strong>
       </div>
       <button class="btn btn-secondary btn-sm" id="bancaFinalistsDownload" type="button" onclick="exportBancaFinalistsXlsx()" style="display:none"><i class="ti ti-download"></i>Baixar planilha dos 15</button>
+      <button class="btn btn-secondary btn-sm" id="bancaToImersao" type="button" onclick="showView('imersao')" style="display:none"><i class="ti ti-arrow-right"></i>Ir para Imersão</button>
       <button class="btn btn-secondary btn-sm results-top-stats-btn" id="bancaStatsButton" type="button" onclick="openResultsStatsDrawer('banca')"><i class="ti ti-chart-dots"></i>Estatísticas da Banca</button>
     </div>
   </div>
@@ -5842,6 +5846,17 @@ body:has(#view-avaliacao.reviewer-direct-mode.active) #btnProximaPendente{displa
     </div>
   </div>
 </div>
+</div>
+
+<div class="view" id="view-imersao">
+  <div class="imersao-admin">
+    <div class="admin-grid-head">
+      <h1 class="page-title">Imersão</h1>
+      <button class="btn btn-secondary btn-sm" type="button" onclick="showView('finalistas')"><i class="ti ti-arrow-left"></i>Próxima fase</button>
+    </div>
+    <div id="imersaoAdminFeedback" class="imersao-status" role="status" aria-live="polite"></div>
+    <div id="imersaoAdminApp" class="imersao-panels">Carregando…</div>
+  </div>
 </div>
 
 <!-- ═══════════════════════════════════════════════
@@ -6648,7 +6663,7 @@ const BANCA_INITIAL_SCORE_KEY = 'maratonaia_banca_include_initial_score_v1';
 const WORKSHOP_ROSTER_KEY = 'maratona-ia-workshop-roster-v1';
 const FINAL_SELECTION_LIMIT = 15;
 const ADMIN_VIEWS = ['pareceristas', 'auditoria', 'config', 'workshop'];
-const VIEWER_VIEWS = ['dashboard', 'resultados', 'selecionados', 'banca', 'finalistas', 'portal', 'avaliacao'];
+const VIEWER_VIEWS = ['dashboard', 'resultados', 'selecionados', 'banca', 'finalistas', 'imersao', 'portal', 'avaliacao'];
 const RESULTS_VIEW_TEMPORARILY_HIDDEN = false;
 
 // ═══ ESTADO ═══════════════════════════════════════════════
@@ -7042,6 +7057,7 @@ function showView(v, opts = {}) {
   if (v === 'resultados') renderResultados();
   if (v === 'selecionados') renderSelecionados();
   if (v === 'banca' || v === 'finalistas') renderBanca();
+  if (v === 'imersao') window.openImersaoAdmin?.();
   if (v === 'pareceristas') {
     renderPareceristas();
     renderBancaReviewers();
@@ -10428,6 +10444,8 @@ function renderBanca() {
   }
   if (statsButton) statsButton.innerHTML = `<i class="ti ti-chart-dots"></i>${finalistView ? 'Perfil dos 15' : 'Estatísticas da Banca'}`;
   if (finalistsDownload) finalistsDownload.style.display = finalistView ? 'inline-flex' : 'none';
+  const toImersao = document.getElementById('bancaToImersao');
+  if (toImersao) toImersao.style.display = finalistView ? 'inline-flex' : 'none';
 
   const allMetricRows = presentRows.map(row => ({ ...row, metrics:bancaTeamMetrics(row.e.id) }));
   const hasRankedResults = allMetricRows.some(row => row.metrics.total !== null);
@@ -16837,7 +16855,17 @@ function applyStartupRouteState() {
 }
 
 function showStartupRoute() {
+  if (imersaoReviewerRequested) {
+    reviewerBootMode = true;
+    applyReviewerShellMode(true);
+    activateView('avaliacao');
+    return;
+  }
   const route = applyStartupRouteState();
+  if (__startupParams.get('etapa') === 'imersao' || currentActiveViewName() === 'imersao') {
+    showView('imersao');
+    return;
+  }
   if (route === 'login') showLoginView();
   else showView(route);
 }
@@ -16861,6 +16889,7 @@ updateSimSelect();
 renderPareceristas();
 applyAccessUi();
 const __startupParams = new URLSearchParams(window.location.search);
+const imersaoReviewerRequested = __startupParams.get('etapa') === 'imersao-parecerista';
 requestedParId = __startupParams.get('par') || null;
 requestedBancaParId = __startupParams.get('banca_par') || null;
 portalStateLoading = !!(requestedParId || requestedBancaParId);
@@ -16870,6 +16899,7 @@ if ((requestedParId || requestedBancaParId) && !window.location.protocol.startsW
 showStartupRoute();
 
 window.addEventListener('load', () => {
+  if (imersaoReviewerRequested) return;
   setTimeout(async () => {
     await loadProjectSummaries();
     await loadSharedSupabaseSettings();
@@ -16986,7 +17016,8 @@ window.addEventListener('load', () => {
       const loadedFromDefaultBase = await tentarCarregarArquivoPadrao({ successView:'resultados' });
       if (loadedFromDefaultBase) return;
     }
-    showView('resultados');
+    if (__startupParams.get('etapa') === 'imersao' || currentActiveViewName() === 'imersao') showView('imersao');
+    else showView('resultados');
   }, 150);
 });
 
