@@ -101,10 +101,11 @@
       <div class="tbl"><table><thead><tr><th>Parecerista</th><th>Link individual</th><th>Ações</th></tr></thead><tbody>
       ${current.reviewers.map((reviewer,index) => {
         const canEdit = current.status !== 'encerrada' && !current.teams.some(team => team.reviews[index]);
-        return `<tr><td><b>${e(reviewer.name || `Parecerista ${index + 1}`)}</b>${reviewer.name ? '' : '<span class="em">A cadastrar</span>'}</td>
+        return `<tr><td><b>${e(reviewer.name || `Parecerista ${index + 1}`)}</b>
+          ${reviewer.name && reviewer.position ? `<span class="em">${e(reviewer.position)}</span>` : reviewer.name ? '' : '<span class="em">A cadastrar</span>'}</td>
           <td>${reviewer.link ? `<div class="link"><input type="url" readonly value="${e(link('reviewer',reviewer.link))}" aria-label="Link de ${e(reviewer.name)}">
           <button class="btn sm" type="button" data-copy-reviewer="${reviewer.id}">Copiar</button></div>` : '—'}</td>
-          <td><div class="acts">${canEdit ? `<button class="alink" type="button" data-edit-reviewer="${reviewer.id}">${reviewer.link ? 'Editar nome' : 'Cadastrar'}</button>` : ''}
+          <td><div class="acts">${canEdit ? `<button class="alink" type="button" data-edit-reviewer="${reviewer.id}">${reviewer.link ? 'Editar' : 'Cadastrar'}</button>` : ''}
           ${reviewer.link ? `<a class="alink" href="${reviewerPreview(reviewer.id)}">Ver ficha</a>` : ''}</div></td></tr>`;
       }).join('')}</tbody></table></div></section>`;
   }
@@ -228,8 +229,9 @@
     dialog.innerHTML = `<h2 id="detailsTitle">${person.link ? 'Editar parecerista' : 'Cadastrar parecerista'}</h2>
       <form class="imersao-fields" data-form="reviewer" data-reviewer="${id}">
         <label class="confirm-field">Nome<input name="name" maxlength="120" required value="${e(person.name)}"></label>
+        <label class="confirm-field">Cargo<input name="position" maxlength="160" value="${e(person.position)}"></label>
         <p class="confirm-error" id="dialogError" role="status"></p>
-        <div class="row"><button class="btn" type="submit">${person.link ? 'Salvar nome' : 'Cadastrar e gerar link'}</button><button class="btn ghost" type="button" data-close-dialog>Cancelar</button></div>
+        <div class="row"><button class="btn" type="submit">${person.link ? 'Salvar alterações' : 'Cadastrar e gerar link'}</button><button class="btn ghost" type="button" data-close-dialog>Cancelar</button></div>
       </form>`;
     dialog.showModal();
   }

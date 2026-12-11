@@ -269,10 +269,16 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
         if (action === 'admin-reviewer') {
           check(reviewerIds.includes(reviewer), 400, 'Parecerista inválido.');
           const name = stringField(body.name, 120, 'nome');
+          check(body.position == null || (typeof body.position === 'string' && body.position.trim().length <= 160),
+            400, 'Confira o campo cargo.');
           return send(200, await update(state => {
             check(state.status !== 'encerrada', 409, 'A banca já foi encerrada.');
             check(!teamIds.some(id => state.grades[`${reviewer}:${id}`]), 409, 'Este parecerista já tem notas registradas.');
-            state.reviewers[reviewer] = { name, version:randomUUID() };
+            const existing = state.reviewers[reviewer];
+            state.reviewers[reviewer] = {
+              name, position:body.position?.trim() ?? existing?.position ?? '',
+              version:existing?.name === name ? existing.version : randomUUID(),
+            };
             return adminView(state);
           }));
         }

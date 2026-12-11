@@ -72,6 +72,10 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   for (const reviewer of ['1','2','3','4','5','6']) {
     await call('admin-reviewer', admin({ reviewer, name:`Parecerista ${reviewer}` }));
   }
+  const beforeRole = (await call('admin-status', admin())).reviewers[5].link;
+  const withRole = await call('admin-reviewer', admin({ reviewer:'6', name:'Parecerista 6', position:'Direção de criação' }));
+  assert.equal(withRole.reviewers[5].position, 'Direção de criação');
+  assert.equal(withRole.reviewers[5].link, beforeRole);
   const { reviewers } = await call('admin-status', admin());
   assert.deepEqual((await call('reviewer-status', { token:reviewers[0].link })).teams, []);
   await call('admin-banca', admin({ open:true, rulesConfirmed:true }), 409);
