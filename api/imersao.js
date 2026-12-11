@@ -26,6 +26,8 @@ const maxBytes = 50 * 1024 * 1024;
 const bucket = 'imersao-2026';
 const loginWindowMs = 15 * 60_000;
 const maxFailedLogins = 5;
+const editWindowMs = 3 * 60_000;
+const presentationDelivery = 'apresentacao';
 const accessClosesAt = Date.parse('2026-12-21T00:00:00-03:00');
 const rehearsalTeam = {
   id:'mastertech', label:'Trio de teste · Mastertech',
@@ -275,7 +277,52 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
     const team = state.teams[data.id];
     const person = team?.members.find(member => member.id === data.memberId);
     check(team?.version === data.version && person, 401, 'A identificação expirou. Escolha seu nome novamente.');
-    return { id:data.id, person };
+    return { id:data.id, version:data.version, person };
+  }
+
+  function rehearsalPerson(token) {
+    const session = readTicket(token,'rehearsal-session');
+    const person = rehearsalTeam.members.find(member => member.id === session.memberId);
+    check(person, 401, 'Acesso ao trio de teste inválido.');
+    return person;
+  }
+
+  const editOwner = token => createHash('sha256').update(token).digest('hex');
+  const deliveryKey = (team,delivery) => `${team.id}:${team.version}:${delivery}`;
+
+  function assertDeliveryEdit(scope, key, token, editId) {
+    const edit = scope.deliveryEdits?.[key];
+    if (edit && edit.expiresAt > clock() && edit.owner !== editOwner(token)) {
+      throw new RequestError(409, `${edit.name} está preenchendo esta entrega.`);
+    }
+    check(edit && edit.expiresAt > clock() && edit.id === editId && edit.owner === editOwner(token),
+      409, 'Sua reserva de edição expirou. Abra a entrega novamente.');
+  }
+
+  function manageDeliveryEdit(token, body, releasing, rehearsal = false) {
+    const { delivery,editId } = body;
+    const mission = missions.find(item => item.id === delivery);
+    check(mission || delivery === presentationDelivery, 400, 'Entrega inválida.');
+    check(typeof editId === 'string' && /^[a-f0-9-]{36}$/i.test(editId), 400, 'Identificação da edição inválida.');
+    return update(state => {
+      const team = rehearsal ? { id:rehearsalTeam.id, version:'teste', person:rehearsalPerson(token) } : teamSession(state,token);
+      const scope = rehearsal ? (state.rehearsal ||= {}) : state;
+      const key = deliveryKey(team,delivery);
+      const owner = editOwner(token);
+      const edit = scope.deliveryEdits?.[key];
+      if (releasing) {
+        if (edit?.owner !== owner || edit.id !== editId) return { unchanged:true, result:{ released:false } };
+        delete scope.deliveryEdits[key];
+        return { released:true };
+      }
+      const now = clock();
+      const open = rehearsal ? (!mission || !scope.videos?.[delivery]) :
+        mission ? deliveryIsOpen(state,team.id,mission,now) : presentationIsOpen(state,now);
+      check(open, 409, 'Esta entrega não está aberta para preenchimento.');
+      check(!edit || edit.expiresAt <= now || edit.owner === owner, 409, `${edit?.name} está preenchendo esta entrega.`);
+      (scope.deliveryEdits ||= {})[key] = { id:editId, owner, name:team.person.name, expiresAt:now + editWindowMs };
+      return { validForMs:editWindowMs };
+    }, rehearsal ? rehearsalEvent : event);
   }
 
   function presentationView(state, id) {
@@ -329,7 +376,7 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
         delete current.teamLoginFailures[attemptKey];
       });
     }
-    return ticket({ role:'team-session', id, memberId:person.id, version:team.version,
+    return ticket({ role:'team-session', id, memberId:person.id, version:team.version, nonce:randomUUID(),
       expires:Math.min(invite?.expires ?? accessClosesAt, clock() + 8 * 3600_000) });
   }
 
@@ -377,11 +424,12 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
       }
       check(rehearsalTeam.members.some(person => person.id === body.memberId), 400, 'Escolha um integrante do trio de teste.');
       check(Number(body.birthYear) === 2000, 401, 'Use o ano de teste 2000.');
-      return { token:ticket({ role:'rehearsal-session', memberId:body.memberId, expires:Math.min(invite.expires,clock() + 8 * 3600_000) }) };
+      return { token:ticket({ role:'rehearsal-session', memberId:body.memberId, nonce:randomUUID(), expires:Math.min(invite.expires,clock() + 8 * 3600_000) }) };
     }
-    const session = readTicket(token,'rehearsal-session');
-    const person = rehearsalTeam.members.find(member => member.id === session.memberId);
-    check(person, 401, 'Acesso ao trio de teste inválido.');
+    if (action === 'rehearsal-reserve-delivery' || action === 'rehearsal-release-delivery') {
+      return manageDeliveryEdit(token,body,action === 'rehearsal-release-delivery',true);
+    }
+    const person = rehearsalPerson(token);
     if (action === 'rehearsal-status') return { ...rehearsalView((await load(rehearsalEvent)).state), missions,
       signedInMemberId:person.id, presentationOpen:true, presentationOpensAt,
     };
@@ -402,9 +450,12 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
           409, 'O trio de teste já enviou esta missão.');
         return { unchanged:true, result:previous };
       }
+      const key = deliveryKey({ id:rehearsalTeam.id, version:'teste' },presentation ? presentationDelivery : mission.id);
+      assertDeliveryEdit(rehearsal,key,token,body.editId);
       const saved = { ...fields,url,submittedBy:person.name,submittedAt:new Date(clock()).toISOString() };
       if (presentation) rehearsal.presentation = saved;
       else videos[mission.id] = saved;
+      delete rehearsal.deliveryEdits[key];
       return saved;
     }, rehearsalEvent);
   }
@@ -422,6 +473,9 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
     const mission = missions.find(item => item.id === missionId);
     try {
       if (typeof action === 'string' && action.startsWith('rehearsal-')) return send(200, await rehearse(action,token,body));
+      if (action === 'reserve-delivery' || action === 'release-delivery') {
+        return send(200, await manageDeliveryEdit(token,body,action === 'release-delivery'));
+      }
       if (action === 'admin-login') {
         check(equalSecret(body.password, adminKey), 401, 'Senha administrativa inválida.');
         return send(200, { token:ticket({ role:'admin', expires:clock() + 8 * 3600_000 }) });
@@ -535,24 +589,28 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
         });
       }
       if (action === 'submit-presentation') {
-        const { id,person } = teamSession(state, token);
         const url = httpsLink(body.link);
         check(url, 400, 'Informe um link HTTPS para a apresentação.');
         return send(200, await update(current => {
-          teamSession(current, token);
+          const team = teamSession(current,token);
           const now = clock();
           check(presentationIsOpen(current, now), 409, 'O envio da apresentação está fechado.');
-          const presentation = { url, submittedAt:new Date(now).toISOString(), memberId:person.id };
-          current.presentations[id] = presentation;
-          return presentationView(current,id);
+          const key = deliveryKey(team,presentationDelivery);
+          assertDeliveryEdit(current,key,token,body.editId);
+          current.presentations[team.id] = { url, submittedAt:new Date(now).toISOString(), memberId:team.person.id };
+          delete current.deliveryEdits[key];
+          return presentationView(current,team.id);
         }));
       }
       if (action === 'upload-ticket' || action === 'submit-video') {
-        const { id,person } = teamSession(state, token);
+        const session = teamSession(state,token);
+        const { id,person } = session;
         check(mission, 400, 'Missão inválida.');
         const cell = `${id}:${mission.id}`;
+        const key = deliveryKey(session,mission.id);
         if (action === 'upload-ticket') {
           check(deliveryIsOpen(state, id, mission, clock()), 409, 'O envio desta missão está fechado ou já foi registrado.');
+          assertDeliveryEdit(state,key,token,body.editId);
           check(Number.isInteger(body.bytes) && body.bytes > 0 && body.bytes <= maxBytes, 400, 'Selecione um MP4 de até 50 MB.');
           const path = `${environment}/${id}/${mission.id}/${randomUUID()}.mp4`;
           const signed = await upstream(`/storage/v1/object/upload/sign/${bucket}/${path}`, { method:'POST', body:'{}' });
@@ -589,6 +647,7 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
           const previous = current.submissions[cell];
           if (alreadySaved(previous)) return { unchanged:true, result:{ submittedAt:previous.submittedAt } };
           check(deliveryIsOpen(current, id, mission, clock()), 409, 'O envio fechou ou outra pessoa do trio já enviou.');
+          assertDeliveryEdit(current,key,token,body.editId);
           const submittedAt = new Date(clock()).toISOString();
           current.submissions[cell] = {
             ...source, tools, toolUses, choices, submittedAt, memberId:person.id,
@@ -596,6 +655,7 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
             previousUrls:[...(previous?.previousUrls || []), ...(previous?.url ? [previous.url] : [])],
           };
           delete current.overrides[cell];
+          delete current.deliveryEdits[key];
           return { submittedAt };
         }));
       }

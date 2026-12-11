@@ -14,6 +14,7 @@
 .imersao-profile-meta:not(:empty){display:grid;gap:3px;margin-top:8px}
 .imersao-member-drawer .imersao-profile-meta p{color:#655875;font-size:14px;font-weight:600;line-height:1.4}
 .imersao-member-drawer .imersao-profile-meta .imersao-profile-institution{color:#4E3B63}
+.imersao-profile-institution span{display:block}
 .imersao-member-drawer .results-drawer-body{display:grid;align-content:start;gap:24px;padding:20px clamp(18px,4vw,36px) 36px;min-height:0}
 .imersao-member-drawer h3,.imersao-team-evidence h3{margin:0;color:#241440;font-size:16px;font-weight:700;line-height:1.3}
 .imersao-member-drawer h4,.imersao-delivery h4{margin:0 0 5px;color:#4C3A65;font-size:13px;font-weight:700;line-height:1.4}

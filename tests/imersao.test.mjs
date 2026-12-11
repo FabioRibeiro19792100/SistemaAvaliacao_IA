@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import imersao from '../api/imersao.js';
 
@@ -95,22 +96,30 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   await call('team-access', testInvite, 401);
   await call('rehearsal-status', testInvite, 401);
   const testSession = await call('rehearsal-login', { ...testInvite, memberId:'2', birthYear:2000 });
+  const otherTestSession = await call('rehearsal-login', { ...testInvite, memberId:'3', birthYear:2000 });
   const testTeam = await call('rehearsal-status', testSession);
   assert.equal(testTeam.signedInMemberId,'2');
   assert.equal(testTeam.presentationOpen,true);
   assert.ok(testTeam.videos.every(video => video.open));
   await call('team-status',testSession,401);
-  const sample = { ...testSession, missionId:'spin-off', videoUrl:'https://youtu.be/abcdef12345',
+  const testEditId = randomUUID();
+  await call('rehearsal-reserve-delivery', { ...testSession, delivery:'spin-off', editId:testEditId });
+  const conflict = await call('rehearsal-reserve-delivery', { ...otherTestSession, delivery:'spin-off', editId:randomUUID() },409);
+  assert.match(conflict.error,/Pessoa 2 está preenchendo/);
+  const testPitchId = randomUUID();
+  await call('rehearsal-reserve-delivery', { ...otherTestSession, delivery:'apresentacao', editId:testPitchId });
+  assert.equal((await call('rehearsal-release-delivery', { ...otherTestSession, delivery:'spin-off', editId:testEditId })).released,false);
+  const sample = { ...testSession, editId:testEditId, missionId:'spin-off', videoUrl:'https://youtu.be/abcdef12345',
     toolUses:[{tool:'ChatGPT',use:'Roteiro de demonstração'}], choices:'Teste da ficha', checklist:true };
   await call('rehearsal-submit-video', { ...sample, checklist:false }, 400);
   const testSubmission = await call('rehearsal-submit-video', sample);
   assert.equal((await call('rehearsal-submit-video',sample)).submittedAt,testSubmission.submittedAt);
   await call('rehearsal-submit-video',{ ...sample, choices:'Sobrescrita inesperada' },409);
-  await call('rehearsal-submit-presentation', { ...testSession, link:'https://example.test/apresentacao-de-teste' });
+  await call('rehearsal-submit-presentation', { ...otherTestSession, editId:testPitchId, link:'https://example.test/apresentacao-de-teste' });
   const testReview = await call('rehearsal-reviewer', testInvite);
   assert.equal(testReview.teams[0].videos[1].choices,'Teste da ficha');
   assert.equal(testReview.teams[0].videos[1].submittedBy,'Pessoa 2');
-  assert.equal(testReview.teams[0].presentation.submittedBy,'Pessoa 2');
+  assert.equal(testReview.teams[0].presentation.submittedBy,'Pessoa 3');
   assert.deepEqual(row,{ revision:0, state:{} });
   assert.deepEqual(rehearsalRow.state.materials,{ preserved:true });
   await call('team-access', {}, 409);
@@ -141,6 +150,22 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
     call('team-login',{ token:team.link, memberId, birthYear:2001 });
   const { token:firstTeam } = await login(teams[0]);
   const { token:secondTeam } = await login(teams[1]);
+  const { token:colleague } = await login(teams[0],'2');
+  const campaign = { delivery:'campanha', editId:randomUUID() };
+  const firstReservation = await call('reserve-delivery', { token:firstTeam, ...campaign });
+  const denied = await call('reserve-delivery', { token:colleague, ...campaign, editId:randomUUID() },409);
+  assert.match(denied.error,/Finalista de teste 1 está preenchendo/);
+  await call('reserve-delivery', { token:secondTeam, ...campaign });
+  await call('release-delivery', { token:secondTeam, ...campaign });
+  const start = now;
+  now += firstReservation.validForMs;
+  const colleagueEdit = { ...campaign, editId:randomUUID() };
+  await call('reserve-delivery', { token:colleague, ...colleagueEdit });
+  await call('submit-video', { token:firstTeam, editId:campaign.editId, missionId:'campanha', videoUrl:'https://youtu.be/abcdef12345',
+    checklist:true, tools:'Ferramenta de teste', choices:'Rascunho anterior' },409);
+  assert.equal((await call('release-delivery', { token:firstTeam, ...campaign })).released,false);
+  assert.equal((await call('release-delivery', { token:colleague, ...colleagueEdit })).released,true);
+  now = start;
   for (const reviewer of ['1','2','3','4','5','6']) {
     await call('admin-reviewer', admin({ reviewer, name:`Parecerista ${reviewer}` }));
   }
@@ -183,7 +208,8 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
       assert.equal(view.videos[index].materials.briefing, 'Briefing reservado');
     }
     for (const team of teams) {
-      const data = { token:sessions[Number(team.id) - 1].token, missionId };
+      const data = { token:sessions[Number(team.id) - 1].token, missionId, editId:randomUUID() };
+      await call('reserve-delivery',{ token:data.token,delivery:missionId,editId:data.editId });
       const fields = { ...data, checklist:true, choices:'Decisão de teste' };
       if (team.id === '1' && missionId === 'campanha') {
         const { uploadUrl, receipt } = await call('upload-ticket', { ...data, bytes:2048 });
@@ -212,7 +238,9 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   await call('submit-presentation', { token:pitchTeam, link:'https://example.test/apresentacao' }, 409);
   now = Date.parse('2026-12-18T00:00:00-03:00');
   assert.equal((await call('team-status', { token:pitchTeam })).presentationOpen, true);
-  await call('submit-presentation', { token:pitchTeam, link:'https://example.test/apresentacao' });
+  const pitchEditId = randomUUID();
+  await call('reserve-delivery',{ token:pitchTeam,delivery:'apresentacao',editId:pitchEditId });
+  await call('submit-presentation', { token:pitchTeam, editId:pitchEditId, link:'https://example.test/apresentacao' });
   const savedPitch = (await call('team-status',{ token:pitchTeam })).presentation;
   assert.equal(savedPitch.url, 'https://example.test/apresentacao');
   assert.equal(savedPitch.submittedBy, roster[0].lider);

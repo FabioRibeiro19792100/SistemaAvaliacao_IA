@@ -146,7 +146,8 @@
       const { profile } = await api(preview ? 'admin-preview-profile' : 'reviewer-profile',{ team:teamId, memberId });
       if (body.isConnected) {
         const info = [profile.age ? `${profile.age} anos` : '', profile.gender, profile.course, profile.period].filter(Boolean);
-        drawer.querySelector('.imersao-profile-meta').innerHTML = `${profile.institution ? `<p class="imersao-profile-institution">${esc(profile.institution)}</p>` : ''}
+        const institution = String(profile.institution || '').split(/\s+(?=\()/).filter(Boolean);
+        drawer.querySelector('.imersao-profile-meta').innerHTML = `${institution.length ? `<p class="imersao-profile-institution">${institution.map(part => `<span>${esc(part)}</span>`).join('')}</p>` : ''}
           ${info.length ? `<p>${info.map(esc).join(' · ')}</p>` : ''}`;
         body.innerHTML = profileBody(profile);
       }

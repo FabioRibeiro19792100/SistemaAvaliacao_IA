@@ -33,6 +33,9 @@
   let selected;
   let pending;
   let releaseTimer;
+  let deliveryEdit;
+  let editingPresentation = false;
+  let activity = 0;
   const otherTool = 'Outra ferramenta';
   const toolOptions = [...WORKSHOP_AI_TOOLS, otherTool];
   const iconPaths = {
@@ -60,6 +63,64 @@
     help:'Confiram se a banca consegue abrir o link.' }];
   const isPitch = () => selected === current.missions.length;
   const fields = () => isPitch() ? pitch : questions;
+  const deliveryName = () => isPitch() ? 'apresentacao' : current.missions[selected]?.id;
+  const canEdit = () => isPitch() ? current.presentationOpen && (!current.presentation || editingPresentation) : current.videos[selected]?.open;
+  const ownsEdit = () => preview || Boolean(deliveryEdit && deliveryEdit.delivery === deliveryName() && deliveryEdit.expiresAt > Date.now());
+  const editAction = action => rehearsal ? `rehearsal-${action}` : action;
+
+  function releaseEdit(edit = deliveryEdit) {
+    if (!edit) return;
+    if (edit === deliveryEdit) deliveryEdit = undefined;
+    void request(editAction('release-delivery'), edit.token, { delivery:edit.delivery, editId:edit.id }, { keepalive:true }).catch(() => {});
+  }
+
+  async function reserveEdit(edit, initial) {
+    if (edit.pending) return;
+    edit.pending = true;
+    const activityAtRequest = activity;
+    try {
+      const { validForMs } = await request(editAction('reserve-delivery'), edit.token, { delivery:edit.delivery, editId:edit.id });
+      if (deliveryEdit !== edit) return releaseEdit(edit);
+      edit.expiresAt = Date.now() + validForMs;
+      edit.activity = activityAtRequest;
+      edit.error = '';
+    } catch (error) {
+      if (deliveryEdit !== edit) return;
+      edit.error = error.message;
+      edit.expiresAt = 0;
+    } finally {
+      edit.pending = false;
+      if (deliveryEdit === edit && (initial || edit.error)) render();
+    }
+  }
+
+  function openDelivery(retry = false) {
+    if (preview) return render();
+    const delivery = current && canEdit() && deliveryName();
+    if (deliveryEdit && (!delivery || deliveryEdit.delivery !== delivery || deliveryEdit.token !== token)) releaseEdit();
+    if (!delivery || (deliveryEdit && !retry)) return render();
+    if (!deliveryEdit) deliveryEdit = { delivery, token, id:crypto.randomUUID() };
+    deliveryEdit.error = '';
+    const task = reserveEdit(deliveryEdit,true);
+    render();
+    return task;
+  }
+
+  for (const event of ['input','pointerdown','keydown']) document.addEventListener(event, () => { activity++; }, { passive:true });
+  if (!preview) setInterval(() => {
+    const edit = deliveryEdit;
+    if (!edit || edit.pending || edit.error) return;
+    if (edit.expiresAt <= Date.now()) {
+      edit.error = 'A edição foi liberada por inatividade. Abra a entrega novamente para continuar.';
+      render();
+    } else if (!document.hidden && edit.activity !== activity) {
+      void reserveEdit(edit,false);
+    }
+  }, 20_000);
+  window.addEventListener('pagehide', () => releaseEdit());
+  window.addEventListener('pageshow', event => {
+    if (event.persisted && current) void openDelivery();
+  });
 
   function message(text = '', error = false) {
     feedback.textContent = text;
@@ -197,7 +258,8 @@
     }).join('');
     const mission = current.missions[selected];
     const delivery = isPitch() ? current.presentation : current.videos[selected];
-    const open = isPitch() ? current.presentationOpen : delivery?.open;
+    const editable = canEdit();
+    const open = editable && ownsEdit();
     const opensAt = isPitch() ? (presentationScheduled ? current.presentationOpensAt : null) : (mission.locked ? mission.opensAt : null);
     const intro = isPitch() ? (open ? 'Envie o link da apresentação que o trio vai usar na banca de sexta.' : '') : mission.summary;
     let html = `<section class="intro"><h2>${e(formName())}</h2>${intro ? `<p>${e(intro)}</p>` : ''}</section>`;
@@ -214,6 +276,13 @@
         ${delivery.url ? `<a class="linkbtn" href="${e(delivery.url)}" target="_blank" rel="noopener noreferrer">Abrir link enviado</a>` : '<button type="button" class="linkbtn" data-action="play">Reproduzir vídeo enviado</button>'}
         ${rehearsal ? `<a class="linkbtn" href="${e(accessLink('rehearsal-reviewer',invitation))}" target="_blank" rel="noopener noreferrer">Ver na ficha de teste</a>` : ''}</div>`;
     }
+    if (isPitch() && delivery?.submittedAt && current.presentationOpen && !editable) {
+      html += '<button class="btn ghost" type="button" data-action="edit-presentation">Editar link da apresentação</button>';
+    }
+    if (editable && !open) {
+      html += `<div class="attn" role="status"><b>${deliveryEdit?.error ? e(deliveryEdit.error) : 'Abrindo edição…'}</b>
+        ${deliveryEdit?.error ? '<button class="linkbtn" data-action="retry-edit" type="button">Tentar novamente</button>' : ''}</div>`;
+    }
     if (open || delivery?.submittedAt) {
       const data = drafts.get(selected) || (isPitch() ? { link:delivery?.url } :
         { videoUrl:delivery?.url, choices:delivery?.choices, ...toolDraft(delivery) });
@@ -221,7 +290,7 @@
         <div class="group"><h3>${isPitch() ? 'Apresentação do trio' : 'Entrega da missão'}</h3>
         ${fields().map((field,i) => fieldMarkup(field,i,data,!open)).join('')}</div>
         ${open ? '<div class="actions team-submit"><button class="btn" type="submit">Revisar e enviar</button><span class="legend">Você confere todas as respostas antes do envio.</span></div>' : ''}</form>`;
-    } else {
+    } else if (!editable) {
       html += `<div class="attn"><b>${opensAt ? 'Envio ainda não liberado' : 'Envio fechado'}</b>
         ${opensAt ? `<span>Disponível em ${e(date(opensAt))} · horário de Brasília</span>` : ''}
         <button class="linkbtn" data-action="refresh" type="button">Atualizar</button></div>`;
@@ -280,6 +349,7 @@
     catch (error) {
       if (preview || error.status !== 401) throw error;
       sessionStorage.removeItem(sessionKey);
+      releaseEdit();
       token = null;
       current = null;
       return openAccess();
@@ -321,7 +391,7 @@
       selected = preview && requested >= 0 && requested <= current.missions.length ? requested :
         active >= 0 ? active : current.presentationOpen ? current.missions.length : 0;
     }
-    render();
+    await openDelivery();
     const upcoming = !preview && !rehearsal && (current.missions.find(mission => mission.locked)?.opensAt ||
       (data.serverTime < Date.parse(data.presentationOpensAt) ? data.presentationOpensAt : null));
     if (upcoming) {
@@ -375,12 +445,14 @@
   });
 
   switchMember.addEventListener('click', () => {
+    releaseEdit();
     if (!simulateAccess) {
       sessionStorage.removeItem(sessionKey);
       token = null;
     }
     current = null;
     selected = undefined;
+    editingPresentation = false;
     drafts.clear();
     message();
     if (simulateAccess) {
@@ -392,10 +464,11 @@
 
   nav.addEventListener('click', event => {
     const tab = event.target.closest('[data-tab]');
-    if (!tab || tab.disabled) return;
+    if (!tab || tab.disabled || Number(tab.dataset.tab) === selected) return;
     selected = Number(tab.dataset.tab);
+    editingPresentation = false;
     message();
-    render();
+    void openDelivery();
     nav.querySelector(`[data-tab="${selected}"]`).focus();
   });
 
@@ -415,6 +488,13 @@
     button.disabled = true;
     try {
       if (button.dataset.action === 'refresh') await refresh();
+      else if (button.dataset.action === 'retry-edit') {
+        await refresh();
+        if (deliveryEdit?.error) await openDelivery(true);
+      } else if (button.dataset.action === 'edit-presentation') {
+        editingPresentation = true;
+        await openDelivery(true);
+      }
       else {
         const { url } = await request('play-video', token, { role:'team', team:current.id, missionId:current.missions[selected].id });
         const player = document.createElement('video');
@@ -429,6 +509,7 @@
   formRoot.addEventListener('submit', event => {
     if (event.target.id !== 'deliveryForm') return;
     event.preventDefault();
+    if (event.target.dataset.readonly || !ownsEdit()) return;
     const values = Object.fromEntries(new FormData(event.target));
     const link = values.link || values.videoUrl;
     if (!link?.startsWith('https://')) {
@@ -463,25 +544,33 @@
     buttons.forEach(item => { item.disabled = true; });
     try {
       const { values, toolUses, pitch:final, index } = pending;
+      if (!ownsEdit()) throw new Error('A edição foi liberada. Volte e abra a entrega novamente para continuar.');
       if (preview) {
         const item = { url:final ? values.link : values.videoUrl, submittedAt:new Date().toISOString(), toolUses, choices:values.choices };
         if (final) current.presentation = item;
         else current.videos[index] = { ...current.videos[index], ...item, open:false };
       } else if (final) {
-        await request(rehearsal ? 'rehearsal-submit-presentation' : 'submit-presentation', token, { link:values.link });
+        await request(rehearsal ? 'rehearsal-submit-presentation' : 'submit-presentation', token, { link:values.link, editId:deliveryEdit.id });
       } else {
         await request(rehearsal ? 'rehearsal-submit-video' : 'submit-video', token, {
           videoUrl:values.videoUrl, choices:values.choices, toolUses, missionId:current.missions[index].id,
-          checklist:values.checklist === 'on',
+          checklist:values.checklist === 'on', editId:deliveryEdit.id,
         });
       }
       drafts.delete(index);
       pending = null;
+      deliveryEdit = undefined;
+      editingPresentation = false;
       review.close();
       if (preview) render();
       else await refresh();
       message(preview ? 'Envio simulado com sucesso.' : rehearsal ? 'Envio registrado no trio de teste.' : 'Entrega recebida com sucesso.');
     } catch (error) {
+      if (!preview && error.status === 409 && deliveryEdit) {
+        deliveryEdit.expiresAt = 0;
+        deliveryEdit.error = error.message;
+        render();
+      }
       if (review.open) review.querySelector('#reviewError').textContent = error.message;
       else message(error.message,true);
     } finally { buttons.forEach(item => { item.disabled = false; }); }

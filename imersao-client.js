@@ -10,10 +10,11 @@ window.Imersao = {
       timeZone:'America/Sao_Paulo', day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit',
     });
   },
-  async request(action, token, fields = {}) {
+  async request(action, token, fields = {}, { keepalive = false } = {}) {
     const response = await fetch('./api/imersao', {
       method:'POST', headers:{ 'Content-Type':'application/json' },
       body:JSON.stringify({ ...fields, action, token }),
+      keepalive,
     });
     const data = await response.json().catch(() => null);
     if (!response.ok || !data) {
