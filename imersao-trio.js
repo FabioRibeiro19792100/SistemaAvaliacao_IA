@@ -2,27 +2,44 @@
   const { adminKey, escape:e, date, request } = Imersao;
   const params = new URLSearchParams(location.search);
   const preview = params.get('area') === 'previa';
-  const key = 'imersao_2026_team';
+  const inviteKey = 'imersao_2026_team';
+  const sessionKey = 'imersao_2026_team_session';
   const direct = new URLSearchParams(location.hash.slice(1)).get('acesso');
   if (!preview && direct) {
-    sessionStorage.setItem(key, direct);
+    if (direct !== sessionStorage.getItem(inviteKey)) sessionStorage.removeItem(sessionKey);
+    sessionStorage.setItem(inviteKey, direct);
     history.replaceState(null, '', '?area=trio');
   }
-  const token = sessionStorage.getItem(preview ? adminKey : key);
+  const invitation = preview ? null : sessionStorage.getItem(inviteKey);
+  let token = sessionStorage.getItem(preview ? adminKey : sessionKey);
   const nav = document.getElementById('tabs');
   const formRoot = document.getElementById('form');
   const side = document.getElementById('side');
   const mobile = document.getElementById('mbar');
   const feedback = document.getElementById('feedback');
   const review = document.getElementById('review');
+  const accessDialog = document.getElementById('teamAccess');
   const title = document.getElementById('title');
   const names = document.getElementById('teamMembers');
+  const teamSession = document.getElementById('teamSession');
   const drafts = new Map();
   let current;
   let selected;
   let pending;
+  let releaseTimer;
   const otherTool = 'Outra ferramenta';
   const toolOptions = [...WORKSHOP_AI_TOOLS, otherTool];
+  const iconPaths = {
+    campanha:'<path d="m3 10 15-5v14L3 14z"/><path d="M7 15l2 5h3l-2-4M21 9v6"/>',
+    'spin-off':'<rect x="3" y="8" width="18" height="12" rx="2"/><path d="m3 8 2-5 16 2-1 3m-8 3-3 5h6"/>',
+    'novos-formatos':'<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 8h16M11 8v13m4-9h2m-2 4h2"/>',
+    apresentacao:'<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 17v4m-4 0h8M7 13l3-3 2 2 4-4"/>',
+    fechada:'<rect x="6" y="10" width="12" height="10" rx="2"/><path d="M9 10V7a3 3 0 0 1 6 0v3m-3 4v2"/>',
+    prazo:'<rect x="4" y="6" width="16" height="15" rx="2"/><path d="M8 3v6m8-6v6M4 11h16m-12 5h2"/>',
+  };
+  const deadlineFormatter = new Intl.DateTimeFormat('pt-BR', {
+    timeZone:'America/Sao_Paulo', weekday:'long', day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit', hourCycle:'h23',
+  });
   const questions = [
     { key:'videoUrl', label:'Link do vídeo no YouTube', short:'Link do vídeo', type:'url',
       help:'Publique como não listado. O vídeo deve ser vertical e ter até 1 minuto.' },
@@ -39,6 +56,20 @@
     feedback.textContent = text;
     feedback.className = error ? 'errsum' : 'sentbar';
     feedback.hidden = !text;
+  }
+
+  function icon(name) {
+    return `<svg class="team-icon" viewBox="0 0 24 24" aria-hidden="true">${iconPaths[name]}</svg>`;
+  }
+
+  function deadline(value) {
+    const parts = Object.fromEntries(deadlineFormatter.formatToParts(new Date(value)).map(({ type,value }) => [type,value]));
+    const weekday = parts.weekday[0].toLocaleUpperCase('pt-BR') + parts.weekday.slice(1);
+    return `<div class="team-deadline">
+      <span class="team-deadline-icon">${icon('prazo')}</span>
+      <div class="team-deadline-copy"><b>Prazo de entrega</b><span>${e(`${weekday}, ${parts.day}/${parts.month}`)}</span></div>
+      <time class="team-deadline-time" datetime="${e(value)}"><b>${e(`${parts.hour}h${parts.minute}`)}</b><span>Horário de Brasília</span></time>
+    </div>`;
   }
 
   function selectedTools(values) {
@@ -122,6 +153,8 @@
     nav.hidden = !current;
     document.getElementById('back').hidden = !preview;
     if (!current) {
+      title.textContent = 'Imersão';
+      names.hidden = teamSession.hidden = side.hidden = mobile.hidden = true;
       formRoot.innerHTML = preview
         ? '<section class="intro"><h2>Prévia da Imersão</h2><p>Entre no painel e use “Ver formulário do trio” para abrir a prévia.</p><a href="./imersao-admin.html">Abrir painel</a></section>'
         : '<section class="intro"><h2>Acesso do trio</h2><p>Abra o link que a organização enviou para o seu trio.</p></section>';
@@ -130,21 +163,25 @@
     title.textContent = `Trio ${current.id}`;
     names.textContent = current.members.map(person => person.name).join(' · ');
     names.hidden = false;
+    teamSession.hidden = !current.signedInAs;
+    document.getElementById('teamSignedIn').textContent = current.signedInAs ? `Identificado como ${current.signedInAs}` : '';
     const labels = [
       ...current.missions.map((m,i) => ({
-        title:m.title, sub:m.locked ? `Disponível em ${m.day}/12` : current.videos[i]?.submittedAt ? 'Enviada' : `${m.day}/12`,
+        title:`Entrega ${i + 1}`, sub:m.locked ? `Disponível em ${m.day}/12` : current.videos[i]?.submittedAt ? 'Enviada' : `${m.day}/12`,
+        icon:m.locked ? 'fechada' : m.id,
       })),
-      { title:'Apresentação final', sub:current.presentation ? 'Enviada' : '18/12' },
+      { title:'Apresentação final', sub:current.presentation ? 'Enviada' : '18/12', icon:'apresentacao' },
     ];
     nav.innerHTML = labels.map((tab,i) => `<button type="button" data-tab="${i}" class="tab ${selected === i ? 'on' : ''}" ${selected === i ? 'aria-current="page"' : ''}>
-      <span class="tn">${String(i+1).padStart(2,'0')}</span><span class="tt">${e(tab.title)}</span><span class="ts">${e(tab.sub)}</span></button>`).join('');
+      <span class="team-tab-icon" data-icon="${e(tab.icon)}">${icon(tab.icon)}</span>
+      <span class="tt">${e(tab.title)}</span><span class="ts">${e(tab.sub)}</span></button>`).join('');
     const mission = current.missions[selected];
     const delivery = isPitch() ? current.presentation : current.videos[selected];
     const open = isPitch() ? current.presentationOpen : delivery?.open;
     const intro = isPitch() ? 'Envie o link da apresentação que o trio vai usar na banca de sexta.' : mission.summary;
     let html = `<section class="intro"><h2>${e(formName())}</h2>${intro ? `<p>${e(intro)}</p>` : ''}</section>`;
     if (mission && !mission.locked && open) {
-      html += `<div class="attn team-deadline"><b>Prazo de entrega · ${e(date(delivery?.closesAt || mission.closesAt))}</b><span>Horário de Brasília</span></div>`;
+      html += deadline(delivery?.closesAt || mission.closesAt);
     }
     if (delivery?.materials) {
       html += `<div class="attn"><b>Instruções da missão</b><p class="team-copy">${e(delivery.materials.briefing)}</p>
@@ -152,6 +189,7 @@
     }
     if (delivery?.submittedAt) {
       html += `<div class="sentbar"><b>${preview ? 'Envio simulado' : 'Entrega registrada'}</b><span>${e(date(delivery.submittedAt))} · horário de Brasília</span>
+        ${delivery.submittedBy ? `<span>Enviada por ${e(delivery.submittedBy)}</span>` : ''}
         ${delivery.url ? `<a class="linkbtn" href="${e(delivery.url)}" target="_blank" rel="noopener noreferrer">Abrir link enviado</a>` : '<button type="button" class="linkbtn" data-action="play">Reproduzir vídeo enviado</button>'}</div>`;
     }
     if (open || delivery?.submittedAt) {
@@ -170,9 +208,35 @@
     renderProgress();
   }
 
+  async function openAccess() {
+    render();
+    if (!invitation) return;
+    const { members } = await request('team-access', invitation);
+    formRoot.innerHTML = '<section class="intro"><h2>Acesso do trio</h2><p>Identifique-se para acessar as entregas.</p></section>';
+    accessDialog.innerHTML = `<span class="eyebrow">ACESSO DO TRIO</span><h2 id="teamAccessTitle">Identifique-se</h2>
+      <p>Escolha seu nome e confirme seu ano de nascimento.</p>
+      <form id="teamAccessForm"><div class="auth">
+        <label>Seu nome<select name="memberId" autofocus required><option value="">Selecione seu nome</option>
+          ${members.map(member => `<option value="${e(member.id)}">${e(member.name)}</option>`).join('')}</select></label>
+        <label id="teamBirth" hidden>Ano de nascimento<input name="birthYear" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="AAAA"></label>
+      </div><p class="errshow" id="teamAccessError" role="status" hidden></p>
+        <div class="ma"><button class="btn" type="submit" disabled>Entrar</button></div>
+      </form>`;
+    if (!accessDialog.open) accessDialog.showModal();
+  }
+
   async function refresh() {
-    if (!token) return render();
-    const data = await request(preview ? 'admin-status' : 'team-status', token);
+    clearTimeout(releaseTimer);
+    if (!token) return preview ? render() : openAccess();
+    let data;
+    try { data = await request(preview ? 'admin-status' : 'team-status', token); }
+    catch (error) {
+      if (preview || error.status !== 401) throw error;
+      sessionStorage.removeItem(sessionKey);
+      token = null;
+      current = null;
+      return openAccess();
+    }
     current = preview ? {
       id:'1', members:['Pessoa 1','Pessoa 2','Pessoa 3'].map(name => ({ name })), missions:data.missions,
       videos:data.missions.map(mission => ({ open:true, materials:data.materials[mission.id] })),
@@ -184,7 +248,55 @@
       selected = preview && requested >= 0 && requested <= current.missions.length ? requested : Math.max(active,0);
     }
     render();
+    const upcoming = !preview && current.missions.find(mission => mission.locked);
+    if (upcoming) {
+      const delay = Date.parse(upcoming.opensAt) - data.serverTime + 500;
+      releaseTimer = setTimeout(() => refresh().catch(error => message(error.message,true)), Math.max(1000,delay));
+    }
   }
+
+  accessDialog.addEventListener('cancel', event => event.preventDefault());
+  accessDialog.addEventListener('change', event => {
+    if (event.target.name !== 'memberId') return;
+    const form = event.target.form;
+    const chosen = Boolean(event.target.value);
+    form.querySelector('#teamBirth').hidden = !chosen;
+    form.elements.birthYear.required = chosen;
+    form.elements.birthYear.value = '';
+    form.querySelector('button').disabled = !chosen;
+  });
+
+  accessDialog.addEventListener('submit', async event => {
+    event.preventDefault();
+    const form = event.target;
+    const button = form.querySelector('button');
+    const error = form.querySelector('#teamAccessError');
+    button.disabled = true;
+    error.hidden = true;
+    try {
+      const result = await request('team-login', invitation, Object.fromEntries(new FormData(form)));
+      token = result.token;
+      sessionStorage.setItem(sessionKey, token);
+      accessDialog.close();
+      await refresh();
+    } catch (failure) {
+      if (accessDialog.open) {
+        error.textContent = failure.message;
+        error.hidden = false;
+        form.elements.birthYear.select();
+      } else message(failure.message,true);
+    } finally { button.disabled = false; }
+  });
+
+  document.getElementById('switchMember').addEventListener('click', () => {
+    sessionStorage.removeItem(sessionKey);
+    token = null;
+    current = null;
+    selected = undefined;
+    drafts.clear();
+    message();
+    refresh().catch(error => message(error.message,true));
+  });
 
   nav.addEventListener('click', event => {
     const tab = event.target.closest('[data-tab]');

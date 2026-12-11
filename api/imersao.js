@@ -22,6 +22,8 @@ const teamIds = ['1', '2', '3', '4', '5'];
 const reviewerIds = ['1', '2', '3', '4', '5', '6'];
 const maxBytes = 50 * 1024 * 1024;
 const bucket = 'imersao-2026';
+const loginWindowMs = 15 * 60_000;
+const maxFailedLogins = 5;
 
 class RequestError extends Error {
   constructor(status, message) {
@@ -36,7 +38,7 @@ function check(condition, status, message) {
 
 function initialState(saved) {
   return {
-    teams:{}, reviewers:{}, materials:{}, submissions:{}, presentations:{}, overrides:{}, grades:{},
+    teams:{}, reviewers:{}, materials:{}, submissions:{}, presentations:{}, overrides:{}, grades:{}, teamLoginFailures:{},
     status:'preparacao', ...saved,
   };
 }
@@ -190,6 +192,7 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
       return {
         id:mission.id, submittedAt:submission?.submittedAt || null,
         tools:submission?.tools, toolUses:submission?.toolUses, choices:submission?.choices, url:submission?.url,
+        submittedBy:state.teams[team]?.members.find(person => person.id === submission?.memberId)?.name,
         released:now >= Date.parse(mission.opensAt),
         open:deliveryIsOpen(state, team, mission, now),
         closesAt:now < Date.parse(override) ? override : mission.closesAt,
@@ -209,7 +212,7 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
       teams:teamIds.map(id => ({
         ...addLink('team', id, state.teams[id] || {}), videos:videoViews(state, id),
         reviews:reviewerIds.map(reviewer => Boolean(state.grades[`${reviewer}:${id}`])),
-        presentation:state.presentations[id] || null,
+        presentation:presentationView(state,id),
       })),
       reviewers:reviewerIds.map(id => addLink('reviewer', id, state.reviewers[id] || {})),
       results:tally(state),
@@ -221,6 +224,56 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
     const item = (role === 'team' ? state.teams : state.reviewers)[data.id];
     check(item?.version && item.version === data.version, 401, 'Este link foi substituído. Solicite o link atualizado.');
     return data.id;
+  }
+
+  function teamSession(state, token) {
+    const data = readTicket(token, 'team-session');
+    const team = state.teams[data.id];
+    const person = team?.members.find(member => member.id === data.memberId);
+    check(team?.version === data.version && person, 401, 'A identificação expirou. Escolha seu nome novamente.');
+    return { id:data.id, person };
+  }
+
+  function presentationView(state, id) {
+    const presentation = state.presentations[id];
+    return presentation ? {
+      url:presentation.url, submittedAt:presentation.submittedAt,
+      submittedBy:state.teams[id]?.members.find(person => person.id === presentation.memberId)?.name,
+    } : null;
+  }
+
+  function loginFailures(state, attemptKey) {
+    const record = state.teamLoginFailures[attemptKey];
+    return record && record.expires > clock() ? record : { count:0, expires:clock() + loginWindowMs };
+  }
+
+  async function identifyMember(state, token, memberId, year) {
+    const id = access(state, 'team', token);
+    const team = state.teams[id];
+    const person = team.members.find(member => member.id === memberId);
+    check(person && Number.isInteger(year) && year >= 1900 && year <= 2100, 400, 'Escolha seu nome e informe o ano de nascimento.');
+    const attemptKey = `${id}:${team.version}:${person.id}`;
+    const limited = 'Muitas tentativas para este integrante. Aguarde 15 minutos e tente novamente.';
+    check(loginFailures(state, attemptKey).count < maxFailedLogins, 429, limited);
+    const entries = await upstream(`/rest/v1/workshop_participantes?environment=eq.${workshopEnvironment}&ativo=eq.true&inscricao_id_externo=in.(${person.id},MARATONA-${person.id})&select=ano_nascimento`);
+    if (entries.length !== 1 || entries[0].ano_nascimento !== year) {
+      await update(current => {
+        access(current, 'team', token);
+        const failures = loginFailures(current, attemptKey);
+        check(failures.count < maxFailedLogins, 429, limited);
+        current.teamLoginFailures[attemptKey] = { count:failures.count + 1, expires:failures.expires };
+      });
+      throw new RequestError(401, 'O ano informado não corresponde ao cadastro deste integrante.');
+    }
+    if (state.teamLoginFailures[attemptKey]) {
+      await update(current => {
+        access(current, 'team', token);
+        delete current.teamLoginFailures[attemptKey];
+      });
+    }
+    const invite = readTicket(token, 'team');
+    return ticket({ role:'team-session', id, memberId:person.id, version:team.version,
+      expires:Math.min(invite.expires, clock() + 8 * 3600_000) });
   }
 
   function stringField(value, max, label) {
@@ -320,34 +373,42 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
         }
       }
       const { state } = await load();
-      if (action === 'team-status') {
+      if (action === 'team-access') {
         const id = access(state, 'team', token);
+        return send(200, { members:state.teams[id].members });
+      }
+      if (action === 'team-login') {
+        const session = await identifyMember(state, token, body.memberId, Number(body.birthYear));
+        return send(200, { token:session });
+      }
+      if (action === 'team-status') {
+        const { id,person } = teamSession(state, token);
         const now = clock();
         const videos = videoViews(state, id);
         return send(200, {
-          role:'team', id, members:state.teams[id].members,
+          role:'team', id, members:state.teams[id].members, signedInAs:person.name, serverTime:now,
           missions:missions.map((mission, index) => now >= Date.parse(mission.opensAt) ? mission : {
-            title:`Missão ${index + 1}`, day:mission.day, opensAt:mission.opensAt, locked:true,
+            title:`Entrega ${index + 1}`, day:mission.day, opensAt:mission.opensAt, locked:true,
           }),
           videos:videos.map((video, index) => now >= Date.parse(missions[index].opensAt) ? video : null),
-          presentation:state.presentations[id] || null,
+          presentation:presentationView(state,id),
           presentationOpen:state.status === 'preparacao' && now >= Date.parse(missions[0].opensAt),
         });
       }
       if (action === 'submit-presentation') {
-        const id = access(state, 'team', token);
+        const { id,person } = teamSession(state, token);
         const url = httpsLink(body.link);
         check(url, 400, 'Informe um link HTTPS para a apresentação.');
         return send(200, await update(current => {
-          access(current, 'team', token);
+          teamSession(current, token);
           check(current.status === 'preparacao' && clock() >= Date.parse(missions[0].opensAt), 409, 'O envio da apresentação está fechado.');
-          const presentation = { url, submittedAt:new Date(clock()).toISOString() };
+          const presentation = { url, submittedAt:new Date(clock()).toISOString(), memberId:person.id };
           current.presentations[id] = presentation;
-          return presentation;
+          return presentationView(current,id);
         }));
       }
       if (action === 'upload-ticket' || action === 'submit-video') {
-        const id = access(state, 'team', token);
+        const { id,person } = teamSession(state, token);
         check(mission, 400, 'Missão inválida.');
         const cell = `${id}:${mission.id}`;
         if (action === 'upload-ticket') {
@@ -357,7 +418,7 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
           const signed = await upstream(`/storage/v1/object/upload/sign/${bucket}/${path}`, { method:'POST', body:'{}' });
           return send(200, {
             uploadUrl:`${storage}${signed.url}`,
-            receipt:ticket({ role:'upload', id, mission:mission.id, path, bytes:body.bytes, version:state.teams[id].version, expires:clock() + 2 * 3600_000 }),
+            receipt:ticket({ role:'upload', id, memberId:person.id, mission:mission.id, path, bytes:body.bytes, version:state.teams[id].version, expires:clock() + 2 * 3600_000 }),
           });
         }
         check(body.checklist === true, 400, 'Confirme o checklist do vídeo.');
@@ -381,14 +442,15 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
         let upload;
         if (body.receipt) {
           upload = readTicket(body.receipt, 'upload');
-          check(upload.id === id && upload.mission === mission.id && upload.version === state.teams[id].version, 403, 'O arquivo pertence a outro envio.');
+          check(upload.id === id && upload.memberId === person.id && upload.mission === mission.id &&
+            upload.version === state.teams[id].version, 403, 'O arquivo pertence a outro envio.');
           source = { path:upload.path };
         } else {
           const videoUrl = youtubeVideoUrl(body.videoUrl);
           check(videoUrl, 400, 'Informe o link HTTPS de um vídeo do YouTube.');
           source = { url:videoUrl };
         }
-        const alreadySaved = previous => previous && (upload ? previous.path === source.path :
+        const alreadySaved = previous => previous?.memberId === person.id && (upload ? previous.path === source.path :
           previous.url === source.url && previous.tools === tools && previous.choices === choices);
         const previous = state.submissions[cell];
         if (alreadySaved(previous)) return send(200, { submittedAt:previous.submittedAt });
@@ -399,13 +461,13 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
             (file.contentType ?? file.metadata?.mimetype) === 'video/mp4', 400, 'O arquivo recebido não corresponde ao MP4 selecionado.');
         }
         return send(200, await update(current => {
-          access(current, 'team', token);
+          teamSession(current, token);
           const previous = current.submissions[cell];
           if (alreadySaved(previous)) return { unchanged:true, result:{ submittedAt:previous.submittedAt } };
           check(deliveryIsOpen(current, id, mission, clock()), 409, 'O envio fechou ou outra pessoa do trio já enviou.');
           const submittedAt = new Date(clock()).toISOString();
           current.submissions[cell] = {
-            ...source, tools, toolUses, choices, submittedAt,
+            ...source, tools, toolUses, choices, submittedAt, memberId:person.id,
             previousPaths:[...(previous?.previousPaths || []), ...(previous?.path ? [previous.path] : [])],
             previousUrls:[...(previous?.previousUrls || []), ...(previous?.url ? [previous.url] : [])],
           };
@@ -420,7 +482,7 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
           return send(200, { role:'reviewer', name:state.reviewers[id].name, status:state.status, missions, criteria,
             teams:state.status === 'preparacao' ? [] : teamIds.map(team => ({
               id:team, members:state.teams[team].members.map(person => ({ ...person, profile:profiles.get(person.id) })),
-              videos:videoViews(state, team), presentation:state.presentations[team] || null,
+              videos:videoViews(state, team), presentation:presentationView(state,team),
               sheet:state.grades[`${id}:${team}`] || null,
             })),
           });
@@ -442,7 +504,7 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
         check(teamIds.includes(team) && mission, 400, 'Trio ou missão inválida.');
         if (body.role === 'admin') readTicket(token, 'admin');
         else if (body.role === 'team') {
-          check(access(state, 'team', token) === team, 403, 'Acesso restrito ao seu trio.');
+          check(teamSession(state, token).id === team, 403, 'Acesso restrito ao seu trio.');
           check(clock() >= Date.parse(mission.opensAt), 409, 'A missão ainda não foi aberta.');
         }
         else {

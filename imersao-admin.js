@@ -28,7 +28,8 @@
 
   function status(item) {
     return item?.submittedAt
-      ? `<span class="st y"><i></i>Enviado em ${e(date(item.submittedAt))}</span>`
+      ? `<span class="st y"><i></i>Enviado em ${e(date(item.submittedAt))}</span>
+        ${item.submittedBy ? `<span class="em">${e(item.submittedBy)}</span>` : ''}`
       : '<span class="st n"><i></i>Pendente</span>';
   }
 

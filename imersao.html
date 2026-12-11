@@ -24,13 +24,29 @@
     .team-back{position:absolute;top:24px;right:24px;z-index:2;border:1px solid var(--lav2);padding:7px 10px;color:var(--lav);background:var(--band);font-size:13px;font-weight:600;text-decoration:none}
     .team-back:hover{color:#fff;border-color:#fff}
     .team-submit{margin-left:40px}
-    .team-deadline{border-left-color:var(--lime)}
-    .team-deadline b{font-size:17px}
+    .team-tabs .tab{grid-template-columns:minmax(0,1fr);align-content:start;gap:4px;min-width:136px}
+    .team-tabs .tab.on .tt{color:var(--lime)}
+    .team-tab-icon{display:grid;place-items:center;width:37px;height:37px;margin-bottom:4px;background:#402d78;color:#e5d8ff}
+    .team-tab-icon[data-icon="campanha"]{background:#45357f;color:#daccff}
+    .team-tab-icon[data-icon="spin-off"]{background:#612362;color:#fbd0f0}
+    .team-tab-icon[data-icon="novos-formatos"]{background:#174f51;color:#bbf5dc}
+    .team-tab-icon[data-icon="apresentacao"]{background:#4b3d50;color:#ffe9b1}
+    .team-tab-icon[data-icon="fechada"]{background:#372668;color:#d4c7ee}
+    .team-icon{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+    .team-deadline{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:14px;padding:16px 20px;border:1px solid var(--tint);border-left:4px solid var(--key);background:var(--soft)}
+    .team-deadline-icon{display:grid;place-items:center;width:44px;height:44px;background:var(--band);color:var(--lime)}
+    .team-deadline-copy,.team-deadline-time{display:grid;gap:3px}
+    .team-deadline-copy b{font-size:15px;font-weight:700}
+    .team-deadline-copy span,.team-deadline-time span{font-size:13px;color:var(--ink2)}
+    .team-deadline-time{padding-left:18px;border-left:1px solid var(--tint)}
+    .team-deadline-time b{font-size:30px;line-height:1.05;font-weight:700;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
     .tool-uses{display:grid;gap:16px}
     .tool-use{display:grid;gap:6px}
     .tool-use label{font-size:14px;font-weight:600}
     .tool-use textarea{min-height:88px}
     .team-copy{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+    .team-session{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;color:var(--lav);font-size:14px}
+    .team-session .linkbtn{color:var(--lav)}
     .team-review{border:0;border-top:4px solid var(--key);width:min(640px,calc(100% - 32px));max-height:calc(100% - 48px)}
     .team-review:not([open]){display:none}
     .team-review::backdrop{background:rgba(18,8,46,.6)}
@@ -38,7 +54,20 @@
       .band:has(.team-back:not([hidden])) .band-in{padding-top:65px}
       .team-back{top:14px;right:16px}
     }
-    @media(max-width:600px){.team-submit{margin-left:0}}
+    @media(max-width:600px){
+      .team-submit{margin-left:0}
+      .team-tabs .tab{min-width:0;flex:1 1 0;margin-right:8px;padding:10px 4px 12px 0;hyphens:auto;overflow-wrap:anywhere}
+      .team-tabs .tab:last-child{margin-right:0}
+      .team-tabs .tab .tt{font-size:clamp(12px,3.4vw,15px);line-height:1.2}
+      .team-tabs .tab .ts{font-size:12px;line-height:1.25}
+      .team-tab-icon{width:32px;height:32px}
+      .team-deadline{gap:9px;padding:12px}
+      .team-deadline-icon{width:34px;height:34px}
+      .team-deadline-copy b{font-size:14px}
+      .team-deadline-copy span,.team-deadline-time span{font-size:12px}
+      .team-deadline-time{padding-left:9px}
+      .team-deadline-time b{font-size:26px}
+    }
   </style>
 </head>
 <body>
@@ -49,7 +78,9 @@
       <div class="brand"><b>Maratona de IA</b><span>Academia LED Globo</span><span>Imersão</span></div>
       <h1 id="title">Imersão</h1>
       <p class="sub" id="teamMembers" hidden></p>
-      <nav class="tabs" id="tabs" aria-label="Entregas do trio" hidden></nav>
+      <div class="team-session" id="teamSession" hidden><span id="teamSignedIn"></span>
+        <button class="linkbtn" id="switchMember" type="button">Trocar integrante</button></div>
+      <nav class="tabs team-tabs" id="tabs" aria-label="Entregas do trio" hidden></nav>
     </div>
   </header>
   <main class="page">
@@ -58,6 +89,7 @@
     <footer>Maratona de IA · Academia LED Globo</footer>
   </main>
   <div class="mbar" id="mbar" hidden></div>
+  <dialog class="modal team-review" id="teamAccess" aria-labelledby="teamAccessTitle"></dialog>
   <dialog class="modal team-review" id="review" aria-labelledby="reviewTitle"></dialog>
   <script defer src="./imersao-client.js"></script>
   <script defer src="./workshop-ai-tools.js"></script>

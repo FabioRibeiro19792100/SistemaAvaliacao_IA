@@ -23,6 +23,11 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
     if (url.pathname.endsWith('/workshop_respostas')) {
       return Response.json([{ atividade:'fase2', respostas:{ link:'https://example.test/prototipo' }, workshop_participantes:{ inscricao_id_externo:'1' } }]);
     }
+    if (url.pathname.endsWith('/workshop_participantes')) {
+      assert.equal(url.searchParams.get('environment'), 'eq.producao');
+      assert.equal(url.searchParams.get('select'), 'ano_nascimento');
+      return Response.json([{ ano_nascimento:2001 }]);
+    }
     if (url.pathname.includes('/object/upload/sign/')) {
       objects.set(url.pathname.split('/sign/')[1], null);
       return Response.json({ url:url.pathname.replace('/storage/v1', '') + '?token=upload' });
@@ -69,6 +74,16 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   const assignments = Array.from({ length:5 }, (_, i) => ids.slice(i * 3, i * 3 + 3));
   await call('admin-teams', admin({ assignments:[...assignments.slice(0,4), assignments[0]] }), 400);
   const { teams } = await call('admin-teams', admin({ assignments }));
+  const access = await call('team-access',{ token:teams[0].link });
+  assert.deepEqual(access.members.map(person => person.id), ['1','2','3']);
+  assert.doesNotMatch(JSON.stringify(access), /2001|ano_nascimento|Campanha/);
+  await call('team-status',{ token:teams[0].link },401);
+  await call('team-login',{ token:teams[0].link, memberId:'4', birthYear:2001 },400);
+  await call('team-login',{ token:teams[0].link, memberId:'1', birthYear:2000 },401);
+  const login = (team, memberId = team.members[0].id) =>
+    call('team-login',{ token:team.link, memberId, birthYear:2001 });
+  const { token:firstTeam } = await login(teams[0]);
+  const { token:secondTeam } = await login(teams[1]);
   for (const reviewer of ['1','2','3','4','5','6']) {
     await call('admin-reviewer', admin({ reviewer, name:`Parecerista ${reviewer}` }));
   }
@@ -79,32 +94,38 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   const { reviewers } = await call('admin-status', admin());
   assert.deepEqual((await call('reviewer-status', { token:reviewers[0].link })).teams, []);
   await call('admin-banca', admin({ open:true, rulesConfirmed:true }), 409);
-  await call('upload-ticket', { token:teams[0].link, bytes:2048, missionId:'spin-off' }, 409);
+  await call('upload-ticket', { token:firstTeam, bytes:2048, missionId:'spin-off' }, 409);
   await call('admin-materials', admin({
     missionId:'spin-off', briefing:'Briefing reservado', asset:'https://example.test/acervo',
   }));
   await call('admin-reopen-delivery', admin({ team:'1', missionId:'spin-off' }), 409);
-  const firstDay = await call('team-status', { token:teams[0].link });
+  const firstDay = await call('team-status', { token:firstTeam });
   assert.equal(firstDay.missions[0].title, 'Campanha');
-  assert.deepEqual(firstDay.missions.slice(1).map(mission => mission.title), ['Missão 2', 'Missão 3']);
+  assert.equal(firstDay.signedInAs, roster[0].lider);
+  assert.deepEqual(firstDay.missions.slice(1).map(mission => mission.title), ['Entrega 2', 'Entrega 3']);
   assert.deepEqual(firstDay.videos.slice(1), [null,null]);
   assert.doesNotMatch(JSON.stringify(firstDay), /spin-off|novos-formatos|Briefing reservado|narrativa inédita/);
   assert.equal(firstDay.presentationOpen,true);
-  await call('submit-presentation', { token:teams[0].link, link:'http://example.test/apresentacao' }, 400);
-  await call('submit-presentation', { token:teams[0].link, link:'https://example.test/apresentacao' });
-  assert.equal((await call('team-status',{ token:teams[0].link })).presentation.url, 'https://example.test/apresentacao');
-  assert.equal((await call('team-status',{ token:teams[1].link })).presentation, null);
+  await call('submit-presentation', { token:teams[0].link, link:'https://example.test/apresentacao' }, 401);
+  await call('submit-presentation', { token:firstTeam, link:'http://example.test/apresentacao' }, 400);
+  await call('submit-presentation', { token:firstTeam, link:'https://example.test/apresentacao' });
+  const savedPitch = (await call('team-status',{ token:firstTeam })).presentation;
+  assert.equal(savedPitch.url, 'https://example.test/apresentacao');
+  assert.equal(savedPitch.submittedBy, roster[0].lider);
+  assert.equal((await call('team-status',{ token:secondTeam })).presentation, null);
   const missions = ['campanha','spin-off','novos-formatos'];
 
   for (const [index, missionId] of missions.entries()) {
     now = Date.parse(`2026-12-${index + 15}T10:30:00-03:00`);
+    const sessions = await Promise.all(teams.map(team => login(team)));
     if (missionId === 'spin-off') {
-      const view = await call('team-status', { token:teams[0].link });
+      await call('team-status', { token:firstTeam },401);
+      const view = await call('team-status', { token:sessions[0].token });
       assert.equal(view.missions[index].title, 'Spin-off');
       assert.equal(view.videos[index].materials.briefing, 'Briefing reservado');
     }
     for (const team of teams) {
-      const data = { token:team.link, missionId };
+      const data = { token:sessions[Number(team.id) - 1].token, missionId };
       const fields = { ...data, checklist:true, choices:'Decisão de teste' };
       if (team.id === '1' && missionId === 'campanha') {
         const { uploadUrl, receipt } = await call('upload-ticket', { ...data, bytes:2048 });
@@ -123,7 +144,7 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
       }
       const { submittedAt } = await call('submit-video', fields);
       assert.equal((await call('submit-video', fields)).submittedAt, submittedAt);
-      await call('play-video', { token:teams[(Number(team.id) % 5)].link, role:'team', team:team.id, missionId }, 403);
+      await call('play-video', { token:sessions[Number(team.id) % 5].token, role:'team', team:team.id, missionId }, 403);
     }
   }
 
@@ -148,6 +169,7 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   assert.equal(result.results[0].total / 6, 93);
   const view = await call('reviewer-status', { token:reviewers[0].link });
   assert.equal(view.teams[0].videos.length, 3);
+  assert.equal(view.teams[0].videos[0].submittedBy, roster[0].lider);
   assert.equal(view.teams[0].presentation.url, 'https://example.test/apresentacao');
   assert.equal(view.teams[0].members[0].profile.course, 'Design');
   assert.equal(view.teams[0].members[0].profile.period, '4º');
@@ -158,5 +180,6 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   ]);
   assert.equal('results' in view, false);
   await call('save-grade', { token:reviewers[0].link, team:'1', points:[0,0,0,0,0] }, 409);
-  await call('submit-presentation', { token:teams[0].link, link:'https://example.test/nova' }, 409);
+  const { token:closedTeam } = await login(teams[0]);
+  await call('submit-presentation', { token:closedTeam, link:'https://example.test/nova' }, 409);
 });
