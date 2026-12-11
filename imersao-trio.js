@@ -57,7 +57,7 @@
   const questions = [
     { key:'videoUrl', label:'Link do vídeo no YouTube', short:'Link do vídeo', type:'url',
       help:'Publique como não listado. O vídeo deve ser vertical e ter até 1 minuto.',
-      reminder:'Para um vídeo acessível, revise as legendas, o contraste e a legibilidade no celular.' },
+      reminder:'Garanta a acessibilidade do vídeo. Confira o contraste e revise a qualidade e a fluidez das legendas.' },
     { key:'tools', label:'Quais ferramentas de IA vocês usaram?', short:'Ferramentas de IA', type:'tools' },
     { key:'choices', label:'Quais foram as escolhas criativas do trio?', short:'Escolhas criativas', type:'textarea', max:1600 },
     { key:'checklist', label:videoChecklistLabel, short:'Conferência do vídeo', type:'checkbox' },
