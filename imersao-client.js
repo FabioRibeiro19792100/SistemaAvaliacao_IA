@@ -1,5 +1,6 @@
 window.Imersao = {
   adminKey: 'imersao_2026_admin',
+  videoChecklistLabel: 'Confirmamos que o link abre sem login e que o vídeo inclui legendas e recursos de acessibilidade.',
   escape(value) {
     return String(value ?? '').replace(/[&<>"']/g, char => ({
       '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;',

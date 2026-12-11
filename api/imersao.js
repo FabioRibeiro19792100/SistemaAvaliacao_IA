@@ -1,6 +1,7 @@
 const { createHmac, createHash, randomUUID, timingSafeEqual } = require('node:crypto');
 const AI_TOOLS = require('../workshop-ai-tools.js');
 const { workshopEvaluationView } = require('./workshop.js');
+const youtubeVideoId = require('../imersao-youtube.js');
 const OTHER_TOOL = 'Outra ferramenta';
 
 const missions = [
@@ -81,17 +82,12 @@ function participantAge(value, now) {
 }
 
 function youtubeVideoUrl(value) {
-  let parsed;
-  try { parsed = new URL(value); } catch { return null; }
-  if (parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.port) return null;
-  let videoId;
-  if (parsed.hostname === 'youtu.be') videoId = parsed.pathname.slice(1);
-  if (['youtube.com', 'www.youtube.com', 'm.youtube.com'].includes(parsed.hostname)) {
-    videoId = parsed.pathname === '/watch' ? parsed.searchParams.get('v') :
-      parsed.pathname.match(/^\/(?:shorts|live|embed)\/([\w-]+)\/?$/)?.[1];
-  }
-  return /^[\w-]{11}$/.test(videoId || '') ? `https://www.youtube.com/watch?v=${videoId}` : null;
+  const id = youtubeVideoId(value);
+  return id ? `https://www.youtube.com/watch?v=${id}` : null;
 }
+
+// A API já exigia a confirmação antes de passar a gravá-la explicitamente.
+const confirmedVideoChecklist = delivery => delivery?.submittedAt ? (delivery.checklist ?? true) : undefined;
 
 function httpsLink(value) {
   if (typeof value !== 'string' || value.length > 2048) return null;
@@ -244,6 +240,7 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
       return {
         id:mission.id, submittedAt:submission?.submittedAt || null,
         tools:submission?.tools, toolUses:submission?.toolUses, choices:submission?.choices, url:submission?.url,
+        checklist:confirmedVideoChecklist(submission),
         submittedBy:state.teams[team]?.members.find(person => person.id === submission?.memberId)?.name,
         released:now >= Date.parse(mission.opensAt),
         open:deliveryIsOpen(state, team, mission, now),
@@ -409,7 +406,7 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
     }
     const tools = toolUses ? toolUses.map(entry => `${entry.name} — ${entry.use}`).join('\n')
       : stringField(body.tools, 600, 'ferramentas de IA');
-    return { tools, toolUses, choices:stringField(body.choices, 1600, 'escolhas criativas') };
+    return { tools, toolUses, choices:stringField(body.choices, 1600, 'escolhas criativas'), checklist:body.checklist };
   }
 
   function gradeSheet(body) {
@@ -426,7 +423,7 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
     return { ...rehearsalTeam, presentation:test.presentation || null,
       videos:missions.map(({ id,closesAt }) => {
         const saved = test.videos?.[id];
-        return { id, ...(saved || {}), open:!saved, closesAt };
+        return { id, ...(saved || {}), checklist:confirmedVideoChecklist(saved), open:!saved, closesAt };
       }),
     };
   }
@@ -700,7 +697,8 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
             receipt:ticket({ role:'upload', id, memberId:person.id, mission:mission.id, path, bytes:body.bytes, version:state.teams[id].version, expires:clock() + 2 * 3600_000 }),
           });
         }
-        const { tools,toolUses,choices } = videoAnswers(body);
+        const answers = videoAnswers(body);
+        const { tools,choices } = answers;
         let source;
         let upload;
         if (body.receipt) {
@@ -731,7 +729,7 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
           assertDeliveryEdit(current,key,token,body.editId);
           const submittedAt = new Date(clock()).toISOString();
           current.submissions[cell] = {
-            ...source, tools, toolUses, choices, submittedAt, memberId:person.id,
+            ...source, ...answers, submittedAt, memberId:person.id,
             previousPaths:[...(previous?.previousPaths || []), ...(previous?.path ? [previous.path] : [])],
             previousUrls:[...(previous?.previousUrls || []), ...(previous?.url ? [previous.url] : [])],
           };

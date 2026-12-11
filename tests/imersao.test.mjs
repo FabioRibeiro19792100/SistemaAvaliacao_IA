@@ -2,6 +2,20 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import imersao from '../api/imersao.js';
+import youtubeVideoId from '../imersao-youtube.js';
+
+test('Extrai o ID dos links aceitos para o player da Imersão', () => {
+  const id = 'abcdef12345';
+  for (const url of [
+    `https://www.youtube.com/watch?v=${id}&t=10`, `https://youtu.be/${id}?si=teste`,
+    `https://m.youtube.com/shorts/${id}`, `https://www.youtube.com/live/${id}`,
+    `https://www.youtube.com/embed/${id}`, `https://www.youtube-nocookie.com/embed/${id}`,
+  ]) assert.equal(youtubeVideoId(url),id);
+  for (const url of [
+    `https://youtube.com.example.test/watch?v=${id}`, `https://example.test/shorts/${id}`,
+    `https://alguem@youtube.com/watch?v=${id}`, 'https://youtu.be/curto',
+  ]) assert.equal(youtubeVideoId(url),null);
+});
 
 test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', async () => {
   let now = Date.parse('2026-12-15T10:30:00-03:00');
@@ -113,6 +127,7 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
     toolUses:[{tool:'ChatGPT',use:'Roteiro de demonstração'}], choices:'Teste da ficha', checklist:true };
   await call('rehearsal-submit-video', { ...sample, checklist:false }, 400);
   const testSubmission = await call('rehearsal-submit-video', sample);
+  assert.equal(testSubmission.checklist,true);
   assert.equal((await call('rehearsal-submit-video',sample)).submittedAt,testSubmission.submittedAt);
   await call('rehearsal-submit-video',{ ...sample, choices:'Sobrescrita inesperada' },409);
   await call('rehearsal-submit-presentation', { ...otherTestSession, editId:testPitchId, link:'https://example.test/apresentacao-de-teste' });
@@ -120,6 +135,8 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   const testReviewer = { token:configured.rehearsalReviewerAccess };
   assert.equal(testReview.readOnly,true);
   assert.equal(testReview.teams[0].videos[1].choices,'Teste da ficha');
+  assert.equal(testReview.teams[0].videos[1].checklist,true);
+  assert.equal((await call('rehearsal-status',testSession)).videos[1].checklist,true);
   assert.equal(testReview.teams[0].videos[1].submittedBy,'Pessoa 2');
   assert.equal(testReview.teams[0].presentation.submittedBy,'Pessoa 3');
   await call('admin-final-results', {}, 401);
@@ -286,6 +303,9 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   await call('reserve-delivery',{ token:pitchTeam,delivery:'apresentacao',editId:pitchEditId });
   await call('submit-presentation', { token:pitchTeam, editId:pitchEditId, link:'https://example.test/apresentacao' });
   const savedPitch = (await call('team-status',{ token:pitchTeam })).presentation;
+  assert.equal(row.state.submissions['1:campanha'].checklist,true);
+  delete row.state.submissions['1:campanha'].checklist;
+  assert.equal((await call('team-status',{ token:pitchTeam })).videos[0].checklist,true);
   assert.equal(savedPitch.url, 'https://example.test/apresentacao');
   assert.equal(savedPitch.submittedBy, roster[0].lider);
 
@@ -322,6 +342,7 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   const view = await call('reviewer-status', { token:reviewers[0].link });
   assert.equal(view.teams[0].videos.length, 3);
   assert.equal(view.teams[0].videos[0].submittedBy, roster[0].lider);
+  assert.equal(view.teams[0].videos[0].checklist,true);
   assert.equal(view.teams[0].presentation.url, 'https://example.test/apresentacao');
   assert.deepEqual(view.teams[0].members[0], { id:'1', name:roster[0].lider });
   await call('reviewer-profile', { token:reviewers[0].link, team:'1', memberId:'4' }, 404);

@@ -76,6 +76,35 @@
 .imersao-tool-uses div{display:grid;grid-template-columns:minmax(0,112px) minmax(0,1fr);gap:10px;padding:5px 0}
 .imersao-tool-uses dt{font-size:13px;font-weight:650;overflow-wrap:anywhere}
 .imersao-player{display:block;width:100%;max-height:52vh;background:#130e20}
+.imersao-delivery-dialog{
+  --player-height:min(calc(100dvh - 182px),850px);
+  width:min(calc(100% - 32px),980px);
+  max-width:none;
+  max-height:calc(100dvh - 32px);
+  padding:0;
+  margin:auto;
+  border:1px solid #E6E2F2;
+  border-top:3px solid #6A48F0;
+  background:#fff;
+  color:#241440;
+  box-shadow:0 16px 48px rgba(21,12,39,.2);
+  overflow:auto;
+}
+.imersao-delivery-dialog::backdrop{background:rgba(21,12,39,.54)}
+.imersao-delivery-head{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 18px;background:#fff;border-bottom:1px solid #E6E2F2}
+.imersao-delivery-head h2{margin:0;font-size:19px;line-height:1.25}
+.imersao-delivery-head .imersao-media-action{width:36px;padding:0;font-size:22px}
+.imersao-delivery-layout{display:grid;grid-template-columns:minmax(200px,calc(var(--player-height) * .5625)) minmax(0,1fr);gap:20px;align-items:start;padding:18px}
+.imersao-delivery-media{display:grid;gap:8px;justify-items:start;min-width:0;color:#514564}
+.imersao-delivery-media :is(iframe,video){display:block;width:100%;aspect-ratio:9 / 16;max-height:none;border:0;background:#130e20;object-fit:contain}
+.imersao-delivery-media [role=status]:empty{display:none}
+.imersao-delivery-answers{border:1px solid #E6E2F2;max-height:var(--player-height);overflow:auto}
+@media(max-width:640px){
+  .imersao-delivery-dialog{width:calc(100% - 20px);max-height:calc(100dvh - 20px)}
+  .imersao-delivery-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;padding:12px}
+  .imersao-delivery-media :is(iframe,video){width:min(100%,max(200px,calc(var(--player-height) * .5625)));justify-self:center}
+  .imersao-delivery-answers{max-height:none;overflow:visible}
+}
 #view-avaliacao.imersao-reviewer #layoutSplit .imersao-review-content { display:block }
 #view-avaliacao.imersao-reviewer.reviewer-direct-mode .reviewer-eval-topbar{gap:14px}
 #view-avaliacao.imersao-reviewer.reviewer-direct-mode #reviewerEvalIdentity{flex:0 1 auto;min-width:0;text-align:right;white-space:normal;line-height:1.3}

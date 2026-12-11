@@ -1,5 +1,5 @@
 (() => {
-  const { adminKey, escape:e, date, request, link:accessLink } = Imersao;
+  const { adminKey, escape:e, date, request, link:accessLink, videoChecklistLabel } = Imersao;
   const params = new URLSearchParams(location.search);
   const preview = params.get('area') === 'previa';
   const simulateAccess = preview && params.get('simular') === '1';
@@ -57,7 +57,7 @@
       help:'Publique como não listado. O vídeo deve ser vertical e ter até 1 minuto.' },
     { key:'tools', label:'Quais ferramentas de IA vocês usaram?', short:'Ferramentas de IA', type:'tools' },
     { key:'choices', label:'Quais foram as escolhas criativas do trio?', short:'Escolhas criativas', type:'textarea', max:1600 },
-    { key:'checklist', label:'Confirmamos que o link abre sem login e que o vídeo inclui legendas e recursos de acessibilidade.', short:'Conferência do vídeo', type:'checkbox' },
+    { key:'checklist', label:videoChecklistLabel, short:'Conferência do vídeo', type:'checkbox' },
   ];
   const pitch = [{ key:'link', label:'Link da apresentação final', short:'Link da apresentação', type:'url',
     help:'Cole o link do arquivo ou dos slides. Se estiver no Google Drive, confirme que a banca tem acesso.' }];
@@ -193,7 +193,10 @@
     const value = draft?.[field.key] || '';
     const id = `delivery-${field.key}`;
     const label = `<label for="${id}">${e(field.label)}${readonly ? '' : ' <span class="req" aria-label="obrigatória">*</span>'}</label>`;
-    if (field.type === 'checkbox') return readonly ? '' : `<div class="field" id="field-${field.key}"><div class="fh">
+    if (field.type === 'checkbox') return readonly ? `<div class="field" id="field-${field.key}">
+      <div class="fh"><span class="fn">${i + 1}</span><span class="q">Conferência do vídeo</span></div>
+      <div class="body"><p class="team-copy">${value ? e(field.label) : 'Confirmação indisponível.'}</p></div></div>` :
+      `<div class="field" id="field-${field.key}"><div class="fh">
       <span class="fn">${i + 1}</span><label class="o" for="${id}">
       <input id="${id}" type="checkbox" name="${field.key}" required ${value ? 'checked' : ''}>
       <span>${e(field.label)} <span class="req" aria-label="obrigatória">*</span></span></label></div></div>`;
@@ -298,8 +301,9 @@
         ${deliveryEdit?.error ? '<button class="linkbtn" data-action="retry-edit" type="button">Tentar novamente</button>' : ''}</div>`;
     }
     if (open || delivery?.submittedAt) {
-      const data = drafts.get(selected) || (isPitch() ? { link:delivery?.url } :
-        { videoUrl:delivery?.url, choices:delivery?.choices, ...toolDraft(delivery) });
+      const savedData = isPitch() ? { link:delivery?.url } :
+        { videoUrl:delivery?.url, choices:delivery?.choices, checklist:delivery?.checklist, ...toolDraft(delivery) };
+      const data = open ? drafts.get(selected) || savedData : savedData;
       html += `<form id="deliveryForm" ${open ? '' : 'data-readonly="1"'}>${open ? '<p class="legend"><span class="req">*</span> Indica pergunta obrigatória.</p>' : ''}
         <div class="group"><h3>${isPitch() ? 'Apresentação do trio' : 'Entrega da missão'}</h3>
         ${fields().map((field,i) => fieldMarkup(field,i,data,!open)).join('')}</div>
@@ -563,7 +567,7 @@
       const { values, toolUses, pitch:final, index } = pending;
       if (!ownsEdit()) throw new Error('A edição foi liberada. Volte e abra a entrega novamente para continuar.');
       if (preview) {
-        const item = { url:final ? values.link : values.videoUrl, submittedAt:new Date().toISOString(), toolUses, choices:values.choices };
+        const item = { url:final ? values.link : values.videoUrl, submittedAt:new Date().toISOString(), toolUses, choices:values.choices, checklist:values.checklist === 'on' };
         if (final) current.presentation = item;
         else current.videos[index] = { ...current.videos[index], ...item, open:false };
       } else if (final) {

@@ -33,28 +33,30 @@
   let current;
   let disabledMessage = '';
   let currentTeam = rehearsal ? 'mastertech' : '1';
+  let refreshTask;
+  let saving = false;
+  const draftKey = `${tokenKey}:draft:${token?.split('.')[1] || ''}:${search.get('parecerista') || ''}`;
+  let drafts = {};
+  try { drafts = JSON.parse(sessionStorage.getItem(draftKey)) || {}; } catch {}
+  function persistDrafts() {
+    try {
+      if (Object.keys(drafts).length) sessionStorage.setItem(draftKey,JSON.stringify(drafts));
+      else sessionStorage.removeItem(draftKey);
+    } catch {}
+  }
   const drawer = document.createElement('dialog');
   drawer.className = 'results-stats-drawer imersao-member-drawer open';
   drawer.setAttribute('aria-labelledby','imersaoProfileName');
   document.body.append(drawer);
-  const esc = value => String(value ?? '').replace(/[&<>"']/g, char => (
-    { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[char]
-  ));
-  const date = value => new Date(value).toLocaleString('pt-BR', {
-    timeZone:'America/Sao_Paulo', day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit',
-  });
-  async function api(action, body = {}) {
-    const response = await fetch('./api/imersao', {
-      method:'POST', headers:{ 'Content-Type':'application/json' },
-      body:JSON.stringify({ action, token, ...body }),
-    });
-    const data = await response.json().catch(() => null);
-    if (!response.ok || !data) {
-      const error = new Error(data?.error || 'A API da Imersão está indisponível.');
-      error.status = response.status;
-      throw error;
-    }
-    return data;
+  const { escape:esc, date, videoChecklistLabel, request } = Imersao;
+  const deliveryDialog = document.createElement('dialog');
+  deliveryDialog.className = 'imersao-delivery-dialog';
+  deliveryDialog.setAttribute('aria-labelledby','imersaoDeliveryTitle');
+  document.body.append(deliveryDialog);
+  let youtubeApi;
+  let closePlayer;
+  function api(action, { token:access = token, ...fields } = {}) {
+    return request(action,access,fields);
   }
 
   function mediaLink(url, label, icon = 'ti-external-link', inline = false) {
@@ -76,19 +78,127 @@
   function videoCard(video, team) {
     const mission = current.missions.find(item => item.id === video.id);
     const action = !video.submittedAt ? '<button type="button" class="imersao-media-action" disabled><i class="ti ti-player-play" aria-hidden="true"></i>Vídeo pendente</button>'
-      : video.url ? mediaLink(video.url,'Ver vídeo','ti-player-play')
-      : `<button type="button" class="imersao-media-action" data-action="play" data-team="${team}" data-mission="${video.id}"><i class="ti ti-player-play" aria-hidden="true"></i>Ver vídeo</button>`;
+      : `<button type="button" class="imersao-media-action" data-action="play" data-team="${team}" data-mission="${video.id}" aria-haspopup="dialog"><i class="ti ti-player-play" aria-hidden="true"></i>Ver vídeo</button>`;
     return `<article class="imersao-mission" data-mission="${video.id}">
       <header><div><h3>${esc(mission?.title)}</h3>${video.submittedBy ? `<p>${esc(video.submittedBy)}</p>` : ''}</div>
         ${action}</header>
-      <div class="imersao-delivery" data-video-slot>
-        <section><h4>Ferramentas de IA</h4>
-          ${video.toolUses?.length ? `<dl class="imersao-tool-uses">${video.toolUses.map(entry =>
-            `<div><dt>${esc(entry.name)}</dt><dd>${esc(entry.use)}</dd></div>`).join('')}</dl>` :
-            video.tools ? `<p>${esc(video.tools)}</p>` : '<p class="imersao-pending">Aguardando resposta</p>'}</section>
-        <section><h4>Escolhas criativas</h4>${video.choices ? `<p>${esc(video.choices)}</p>` : '<p class="imersao-pending">Aguardando resposta</p>'}</section>
-      </div></article>`;
+      <div class="imersao-delivery">${deliveryAnswers(video)}</div></article>`;
   }
+
+  function deliveryAnswers(video) {
+    const pending = '<p class="imersao-pending">Aguardando resposta</p>';
+    return `<section><h4>Ferramentas de IA</h4>
+      ${video.toolUses?.length ? `<dl class="imersao-tool-uses">${video.toolUses.map(entry =>
+        `<div><dt>${esc(entry.name)}</dt><dd>${esc(entry.use)}</dd></div>`).join('')}</dl>` :
+        video.tools ? `<p>${esc(video.tools)}</p>` : pending}</section>
+      <section><h4>Escolhas criativas</h4>${video.choices ? `<p>${esc(video.choices)}</p>` : pending}</section>
+      ${video.checklist === true ? `<section><h4>Confirmação de acessibilidade</h4><p>${esc(videoChecklistLabel)}</p></section>` : ''}`;
+  }
+
+  function loadYouTubeApi() {
+    if (window.YT?.Player) return Promise.resolve(window.YT);
+    if (!youtubeApi) {
+      youtubeApi = new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        const timeout = setTimeout(() => fail(),8000);
+        function fail() {
+          clearTimeout(timeout);
+          script.remove();
+          reject(new Error('Player do YouTube indisponível.'));
+        }
+        window.onYouTubeIframeAPIReady = () => {
+          clearTimeout(timeout);
+          resolve(window.YT);
+        };
+        script.src = 'https://www.youtube.com/iframe_api';
+        script.async = true;
+        script.addEventListener('error',fail,{ once:true });
+        document.head.append(script);
+      }).catch(error => {
+        youtubeApi = null;
+        throw error;
+      });
+    }
+    return youtubeApi;
+  }
+
+  async function embedYouTube(slot, notice, id, title) {
+    const url = new URL(`https://www.youtube-nocookie.com/embed/${id}`);
+    url.search = new URLSearchParams({ enablejsapi:'1', origin:location.origin, playsinline:'1', autoplay:'1' });
+    const iframe = document.createElement('iframe');
+    Object.assign(iframe,{ src:url.href, title, allow:'autoplay; encrypted-media; picture-in-picture; fullscreen',
+      allowFullscreen:true, referrerPolicy:'strict-origin-when-cross-origin' });
+    const showError = message => {
+      if (notice.isConnected) notice.textContent = message;
+    };
+    try {
+      const YT = await loadYouTubeApi();
+      if (!slot.isConnected || !deliveryDialog.open) return;
+      slot.prepend(iframe);
+      const player = new YT.Player(iframe,{ events:{
+        onReady:() => { if (notice.textContent === 'Carregando o vídeo…') notice.textContent = ''; },
+        onError:({ data }) => showError([101,150].includes(data)
+          ? 'O responsável pelo vídeo bloqueou a reprodução incorporada.'
+          : 'O vídeo não pôde ser reproduzido aqui.'),
+      } });
+      closePlayer = () => player.destroy();
+    } catch {
+      if (slot.isConnected && deliveryDialog.open && !iframe.isConnected) slot.prepend(iframe);
+      showError('O player do YouTube está indisponível. Você pode abrir o vídeo pelo link abaixo.');
+    }
+  }
+
+  async function openDelivery(teamId, missionId) {
+    const team = current?.teams.find(item => item.id === teamId);
+    const isPresentation = missionId === 'apresentacao';
+    const delivery = isPresentation ? team?.presentation : team?.videos.find(video => video.id === missionId);
+    if (!delivery?.submittedAt) return;
+    const title = isPresentation ? 'Apresentação final' : current.missions.find(item => item.id === missionId).title;
+    deliveryDialog.innerHTML = `<header class="imersao-delivery-head">
+      <h2 id="imersaoDeliveryTitle">${esc(title)}</h2>
+      <form method="dialog"><button type="submit" class="imersao-media-action" aria-label="Fechar" autofocus>×</button></form>
+    </header>
+    <div class="imersao-delivery-layout">
+      <div class="imersao-delivery-media"><div role="status">Carregando a entrega…</div></div>
+      <div class="imersao-delivery imersao-delivery-answers">
+        <section><h4>Envio</h4><p>${esc([delivery.submittedBy,date(delivery.submittedAt)].filter(Boolean).join(' · '))}</p></section>
+        ${isPresentation ? '' : deliveryAnswers(delivery)}
+      </div>
+    </div>`;
+    deliveryDialog.showModal();
+    const slot = deliveryDialog.querySelector('.imersao-delivery-media');
+    const notice = slot.querySelector('[role=status]');
+    try {
+      const url = delivery.url || (await api('play-video', { team:teamId, role:preview ? 'admin' : 'reviewer', missionId })).url;
+      if (!slot.isConnected || !deliveryDialog.open) return;
+      const id = imersaoYoutubeVideoId(url);
+      if (id) {
+        notice.textContent = 'Carregando o vídeo…';
+        slot.insertAdjacentHTML('beforeend',mediaLink(`https://www.youtube.com/watch?v=${id}`,'Abrir no YouTube'));
+        await embedYouTube(slot,notice,id,title);
+      } else if (isPresentation) {
+        notice.textContent = '';
+        slot.insertAdjacentHTML('beforeend',mediaLink(url,'Abrir arquivo ou slides'));
+      } else {
+        notice.textContent = '';
+        const video = videoPlayer(url);
+        video.addEventListener('error',() => { notice.textContent = 'O vídeo não pôde ser reproduzido aqui.'; },{ once:true });
+        slot.prepend(video);
+      }
+    } catch (error) { if (notice.isConnected) notice.textContent = error.message; }
+  }
+
+  let backdropPress = false;
+  deliveryDialog.addEventListener('pointerdown',event => { backdropPress = event.target === deliveryDialog; });
+  deliveryDialog.addEventListener('click',event => {
+    if (backdropPress && event.target === deliveryDialog) deliveryDialog.close();
+    backdropPress = false;
+  });
+  deliveryDialog.addEventListener('close',() => {
+    closePlayer?.();
+    closePlayer = undefined;
+    deliveryDialog.replaceChildren();
+  });
 
   function memberList(team) {
     return `<ul class="imersao-member-list" id="imersao-members-${team.id}">
@@ -173,6 +283,7 @@
     const locked = current?.status !== 'aberta' || current.readOnly;
     const evidence = document.getElementById('avalGridSplit');
     const grade = document.getElementById('critGridSplit');
+    const openForm = grade.querySelector('#imersaoGradeForm');
     const identity = document.getElementById('reviewerEvalIdentity');
     identity.querySelector('b').textContent = current?.name || '';
     identity.hidden = !current?.name;
@@ -185,7 +296,8 @@
       <span class="reviewer-queue-name">${item.label ? esc(item.label) : `Trio ${item.id}`}${item.sheet ? ' · Avaliado' : ''}</span>
     </button>${item.id === team.id ? memberList(item) : ''}</div>`).join('');
     document.getElementById('footerBar').style.display = team && !locked ? 'flex' : 'none';
-    nextButton.disabled = !teams.some(item => !item.sheet && item.id !== team?.id);
+    saveButton.disabled = !team || locked || saving;
+    nextButton.disabled = saving || !teams.some(item => !item.sheet && item.id !== team?.id);
     if (!team) {
       const text = rehearsal ? disabledMessage || 'Abra o link da ficha de teste pelo painel da Imersão.' : preview ? 'Entre no painel para abrir a prévia da ficha.' :
         current ? 'A banca ainda está em preparação.' : 'Abra o link individual enviado pela organização.';
@@ -200,29 +312,31 @@
         ${team.videos.map(video => videoCard(video,team.id)).join('')}
         <div class="imersao-presentation"><div><h3>Apresentação final</h3>
           ${team.presentation?.submittedBy ? `<p>${esc(team.presentation.submittedBy)} · ${esc(date(team.presentation.submittedAt))}</p>` : ''}</div>
-          ${mediaLink(team.presentation?.url,'Abrir apresentação') || '<button type="button" class="imersao-media-action" disabled><i class="ti ti-presentation" aria-hidden="true"></i>Apresentação pendente</button>'}</div>
+          ${team.presentation?.submittedAt ? `<button type="button" class="imersao-media-action" data-action="play" data-team="${team.id}"
+            data-mission="apresentacao" aria-haspopup="dialog"><i class="ti ti-presentation" aria-hidden="true"></i>Abrir apresentação</button>`
+            : '<button type="button" class="imersao-media-action" disabled><i class="ti ti-presentation" aria-hidden="true"></i>Apresentação pendente</button>'}</div>
       </section>
     </div>`;
+    const draft = locked ? null : drafts[team.id];
+    if (draft && openForm?.dataset.team === team.id && openForm.dataset.locked === 'false') return;
     grade.innerHTML = `${team.sheet ? `<p class="badge b-ok">Ficha registrada em ${date(team.sheet.savedAt)}</p>` : ''}
-      <form id="imersaoGradeForm" data-action="grade" data-team="${team.id}">
+      <form id="imersaoGradeForm" data-team="${team.id}" data-locked="${locked}" ${saving ? 'inert' : ''}>
         ${current.criteria.map((criterion, i) => `<section class="criterio crit" aria-labelledby="imersao-criterion-${i}">
           <div class="criterio-visivel">
             <div class="criterio-visivel-cab"><span class="crit-nome" id="imersao-criterion-${i}">${esc(criterion.label)}</span></div>
             <p class="crit-desc">${esc(criterion.hint)}</p>
           </div>
           ${evaluationScaleHTML({ name:`score${i}`,idPrefix:`imersao-nota-${i}-`,
-            selected:REVIEWER_SCORE_LABELS[(team.sheet?.scores?.[i] ?? 0) - 1],disabled:locked,required:!locked })}
+            selected:draft ? draft[`score${i}`] : REVIEWER_SCORE_LABELS[(team.sheet?.scores?.[i] ?? 0) - 1],disabled:locked,required:!locked })}
         </section>`).join('')}
         ${team.sheet?.points && !locked ? '<p class="workshop-evidence-sub">Ficha da escala anterior. Para editar, escolha as novas notas.</p>' : ''}
-        <div class="parecer-box"><textarea aria-label="Observação opcional" placeholder="Registre uma observação complementar sobre esta avaliação." name="comment" maxlength="1600" ${locked ? 'disabled' : ''}>${esc(team.sheet?.comment)}</textarea></div>
+        <div class="parecer-box"><textarea aria-label="Observação opcional" placeholder="Registre uma observação complementar sobre esta avaliação." name="comment" maxlength="1600" ${locked ? 'disabled' : ''}>${esc(draft ? draft.comment : team.sheet?.comment)}</textarea></div>
         ${current.readOnly ? '<p>Ficha de teste disponível para consulta.</p>' : locked ? '<p>A banca foi encerrada.</p>' : ''}
       </form>`;
   }
 
   function selectTeam(id) {
-    if (currentTeam === id) return;
-    const form = document.getElementById('imersaoGradeForm');
-    if (form?.dataset.dirty && !confirm('Trocar de trio sem salvar as alterações desta ficha?')) return;
+    if (saving || currentTeam === id) return;
     currentTeam = id;
     reviewerPage();
     app.querySelector(`[data-action="select-team"][data-team="${id}"]`)?.focus();
@@ -230,7 +344,12 @@
     if (matchMedia('(max-width: 900px)').matches) document.getElementById('appScroll').scrollTop = 0;
   }
 
-  async function refresh() {
+  function refresh() {
+    refreshTask ||= loadReviewer().finally(() => { refreshTask = undefined; });
+    return refreshTask;
+  }
+
+  async function loadReviewer() {
     if (token) {
       try {
         const data = await api(rehearsal ? 'rehearsal-reviewer' : preview ? 'admin-status' : 'reviewer-status');
@@ -271,7 +390,9 @@
 
   app.addEventListener('input', event => {
     const form = event.target.closest('#imersaoGradeForm');
-    if (form) form.dataset.dirty = '1';
+    if (!form || saving) return;
+    drafts[form.dataset.team] = Object.fromEntries(new FormData(form));
+    persistDrafts();
   });
 
   app.addEventListener('click', async event => {
@@ -280,18 +401,11 @@
     const { action, team, mission, member } = button.dataset;
     if (action === 'select-team') return selectTeam(team);
     if (action === 'profile') return showProfile(team,member);
-    if (!['refresh','play'].includes(action)) return;
+    if (action === 'play') return openDelivery(team,mission);
+    if (action !== 'refresh' || saving) return;
     button.disabled = true;
-    try {
-      if (action === 'refresh') await refresh();
-      else {
-        const { url } = await api('play-video', { team, role:preview ? 'admin' : 'reviewer', missionId:mission });
-        const video = videoPlayer(url);
-        button.closest('.imersao-mission').querySelector('[data-video-slot]').prepend(video);
-        button.hidden = true;
-        video.focus();
-      }
-    } catch (error) { notify(error.message); }
+    try { await refresh(); }
+    catch (error) { notify(error.message); }
     finally { button.disabled = false; }
   });
 
@@ -299,34 +413,49 @@
     const form = event.target;
     if (form.id !== 'imersaoGradeForm') return;
     event.preventDefault();
-    if (current?.readOnly || current?.status !== 'aberta') return;
-    saveButton.disabled = true;
+    if (saving || current?.readOnly || current?.status !== 'aberta') return;
+    saving = true;
+    saveButton.disabled = nextButton.disabled = form.inert = true;
     const fields = new FormData(form);
+    const team = form.dataset.team;
+    let reload = false;
     try {
+      await refreshTask;
+      if (current?.readOnly || current?.status !== 'aberta' || !current.teams.some(item => item.id === team)) return;
       const scores = current.criteria.map((_, i) => REVIEWER_SCORE_LABELS.indexOf(fields.get(`score${i}`)) + 1);
-      const team = form.dataset.team;
       const comment = fields.get('comment');
       const testTeam = team === 'mastertech';
       const sheet = testTeam
         ? (await api('rehearsal-save-grade', { team, scores, comment, token:rehearsal ? token : current.rehearsalReviewerAccess })).sheet
         : preview ? { scores, comment, savedAt:new Date().toISOString() } : (await api('save-grade', { team, scores, comment })).sheet;
       current.teams.find(item => item.id === team).sheet = sheet;
-      delete form.dataset.dirty;
+      delete drafts[team];
+      persistDrafts();
       reviewerPage();
       notify(testTeam ? 'Avaliação de teste registrada.' : preview ? 'Nota preenchida na prévia.' : `Avaliação do Trio ${team} registrada.`);
     } catch(error) {
       notify(error.message);
-      if (form.dataset.team === 'mastertech' && error.status === 403) await refresh().catch(failure => notify(failure.message));
+      reload = team === 'mastertech' && error.status === 403;
     }
-    finally { saveButton.disabled = false; }
+    finally {
+      saving = false;
+      const activeForm = document.getElementById('imersaoGradeForm');
+      if (activeForm) activeForm.inert = false;
+      saveButton.disabled = !activeForm || activeForm.dataset.locked === 'true';
+      nextButton.disabled = !current?.teams.some(item => !item.sheet && item.id !== currentTeam);
+    }
+    if (reload) await refresh().catch(error => notify(error.message));
   });
 
+  document.getElementById('critGridSplit').replaceChildren();
+  document.getElementById('avalGridSplit').innerHTML = '<p class="goup-loading-state" role="status">Carregando a ficha…</p>';
+  saveButton.disabled = nextButton.disabled = true;
   refresh().catch(error => {
     reviewerPage();
     document.getElementById('avalGridSplit').textContent = error.message;
     notify(error.message);
   });
   if (preview) window.addEventListener('focus', () => {
-    if (!document.getElementById('imersaoGradeForm')?.dataset.dirty) void refresh().catch(error => notify(error.message));
+    if (!saving && !deliveryDialog.open && !drawer.open) void refresh().catch(error => notify(error.message));
   });
 })();
