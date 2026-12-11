@@ -20,12 +20,12 @@ As planilhas de inscrições são entradas locais e não devem ser versionadas.
 
 A opção Imersão em `avaliacao.html` abre `imersao-admin.html`.
 Controle, Pessoas, Respostas e Estatísticas usam a mesma folha de estilo
-do painel do Workshop. Os links dos trios ficam em Controle. Cada trio
-usa o mesmo link para as três missões e para a apresentação final. O integrante
-escolhe seu nome e confirma o ano de nascimento cadastrado no Workshop.
-O painel registra quem enviou cada entrega.
-O botão “Ver formulário do trio” abre uma prévia autenticada que simula
-o envio. Os links dos pareceristas usam a tela de avaliação do sistema.
+do painel do Workshop. Em Controle, a organização confere os cinco trios e
+confirma a composição para liberar o link comum aos 15 finalistas. Cada pessoa
+escolhe seu nome, confirma o ano de nascimento cadastrado no Workshop e acessa
+as entregas do próprio trio. O painel registra quem enviou cada entrega.
+O botão “Simular acesso do trio” abre uma prévia autenticada com o ano fictício
+2000. Os links dos pareceristas usam a tela de avaliação do sistema.
 A área exige a
 função `/api/imersao`, então o servidor HTTP estático não atende ao fluxo de
 envio e banca. Para homologar o fluxo, use o ambiente Node da Vercel com as

@@ -25,6 +25,7 @@ const maxBytes = 50 * 1024 * 1024;
 const bucket = 'imersao-2026';
 const loginWindowMs = 15 * 60_000;
 const maxFailedLogins = 5;
+const accessClosesAt = Date.parse('2026-12-21T00:00:00-03:00');
 
 class RequestError extends Error {
   constructor(status, message) {
@@ -118,7 +119,7 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
     check(data.environment === environment && data.role === role && data.expires > clock(), 401, 'Acesso à Imersão expirado ou inválido.');
     return data;
   }
-  const accessLink = (role, id, version) => ticket({ role, id, version, expires:Date.parse('2026-12-21T00:00:00-03:00') });
+  const accessLink = (role, id, version) => ticket({ role, id, version, expires:accessClosesAt });
   const addLink = (role, id, item) => ({ id, ...item, link:item.version ? accessLink(role, id, item.version) : null });
 
   async function upstream(path, options = {}) {
@@ -171,19 +172,30 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
     const { id,name } = person;
     check(/^[a-z0-9_]+$/i.test(id), 400, 'Integrante inválido.');
     const [entries, workshop] = await Promise.allSettled([
-      upstream(`/rest/v1/inscricoes?environment=eq.${rosterEnvironment}&ativo=eq.true&id_curto=eq.${id}&select=id_curto,instituicao,curso,uf,ia_descricao,defesa_conceitual,video_url,raw_json`),
-      upstream(`/rest/v1/workshop_respostas?environment=eq.${workshopEnvironment}&workshop_participantes.inscricao_id_externo=in.(${id},MARATONA-${id})&select=atividade,enviado_at,respostas,workshop_participantes!inner(inscricao_id_externo)`),
+      upstream(`/rest/v1/inscricoes?environment=eq.${rosterEnvironment}&ativo=eq.true&id_curto=eq.${id}&select=id_curto,instituicao,curso,ia_descricao,defesa_conceitual,video_url,roteiro_30_url,campanha_url,raw_json`),
+      upstream(`/rest/v1/workshop_respostas?environment=eq.${workshopEnvironment}&workshop_participantes.environment=eq.${workshopEnvironment}&workshop_participantes.ativo=eq.true&workshop_participantes.inscricao_id_externo=in.(${id},MARATONA-${id})&select=atividade,enviado_at,respostas,workshop_participantes!inner(inscricao_id_externo)&order=enviado_at.asc`),
     ]);
     const row = (entries.status === 'fulfilled' && entries.value.find(item => item.id_curto === id)) || {};
     const raw = row.raw_json || {};
     const responses = workshop.status === 'fulfilled'
       ? workshopEvaluationView({ nome:name, inscricao_id_externo:id }, workshop.value).responses
       : null;
+    const materials = [
+      { label:'Vídeo da inscrição', url:httpsLink(row.video_url) || httpsLink(raw['Anexar vídeo criativo']) },
+      { label:'Comprovante acadêmico', url:httpsLink(raw['Comprovante de vínculo estudantil (matrícula ou declaração escolar)']) },
+      { label:'Anexo da inscrição', url:httpsLink(row.roteiro_30_url) },
+      { label:'Roteiro da campanha', url:httpsLink(row.campanha_url) },
+    ];
+    const used = new Set();
     return {
-      name, institution:row.instituicao, course:row.curso, state:row.uf,
+      name, institution:row.instituicao, course:row.curso,
       tools:row.ia_descricao, introduction:row.defesa_conceitual,
       period:raw['Qual período do curso você está cursando?'] || raw['Período do curso'] || raw.periodo || '',
-      originalVideo:httpsLink(row.video_url), responses,
+      materials:materials.filter(item => {
+        if (!item.url || used.has(item.url)) return false;
+        used.add(item.url);
+        return true;
+      }), responses,
     };
   }
 
@@ -250,18 +262,32 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
     return record && record.expires > clock() ? record : { count:0, expires:clock() + loginWindowMs };
   }
 
+  function sharedAccessMembers(state) {
+    check(clock() < accessClosesAt, 409, 'O acesso à Imersão foi encerrado.');
+    check(teamIds.every(id => state.teams[id]?.version && state.teams[id].members?.length === 3),
+      409, 'O acesso será liberado assim que a organização confirmar os trios.');
+    return teamIds.flatMap(id => {
+      const team = state.teams[id];
+      return team.members.map(person => ({ id, person, choice:sign(`team-entry:${environment}:${team.version}:${person.id}`) }));
+    });
+  }
+
   async function identifyMember(state, token, memberId, year) {
-    const id = access(state, 'team', token);
+    const invite = token ? readTicket(token, 'team') : null;
+    const sharedMember = invite ? null : sharedAccessMembers(state).find(entry => entry.choice === memberId);
+    const id = invite ? access(state, 'team', token) : sharedMember?.id;
     const team = state.teams[id];
-    const person = team.members.find(member => member.id === memberId);
+    const person = invite ? team.members.find(member => member.id === memberId) : sharedMember?.person;
     check(person && Number.isInteger(year) && year >= 1900 && year <= 2100, 400, 'Escolha seu nome e informe o ano de nascimento.');
     const attemptKey = `${id}:${team.version}:${person.id}`;
     const limited = 'Muitas tentativas para este integrante. Aguarde 15 minutos e tente novamente.';
+    const checkAssignment = current => check(current.teams[id]?.version === team.version,
+      401, 'Os trios foram atualizados. Atualize a página e escolha seu nome novamente.');
     check(loginFailures(state, attemptKey).count < maxFailedLogins, 429, limited);
     const entries = await upstream(`/rest/v1/workshop_participantes?environment=eq.${workshopEnvironment}&ativo=eq.true&inscricao_id_externo=in.(${person.id},MARATONA-${person.id})&select=ano_nascimento`);
     if (entries.length !== 1 || entries[0].ano_nascimento !== year) {
       await update(current => {
-        access(current, 'team', token);
+        checkAssignment(current);
         const failures = loginFailures(current, attemptKey);
         check(failures.count < maxFailedLogins, 429, limited);
         current.teamLoginFailures[attemptKey] = { count:failures.count + 1, expires:failures.expires };
@@ -270,13 +296,12 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
     }
     if (state.teamLoginFailures[attemptKey]) {
       await update(current => {
-        access(current, 'team', token);
+        checkAssignment(current);
         delete current.teamLoginFailures[attemptKey];
       });
     }
-    const invite = readTicket(token, 'team');
     return ticket({ role:'team-session', id, memberId:person.id, version:team.version,
-      expires:Math.min(invite.expires, clock() + 8 * 3600_000) });
+      expires:Math.min(invite?.expires ?? accessClosesAt, clock() + 8 * 3600_000) });
   }
 
   function stringField(value, max, label) {
@@ -385,8 +410,9 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
       }
       const { state } = await load();
       if (action === 'team-access') {
-        const id = access(state, 'team', token);
-        return send(200, { members:state.teams[id].members });
+        if (token) return send(200, { members:state.teams[access(state, 'team', token)].members });
+        const members = sharedAccessMembers(state).map(({ choice,person }) => ({ id:choice, name:person.name }));
+        return send(200, { members:members.sort((a,b) => a.name.localeCompare(b.name,'pt-BR')) });
       }
       if (action === 'team-login') {
         const session = await identifyMember(state, token, body.memberId, Number(body.birthYear));

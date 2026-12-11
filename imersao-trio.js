@@ -10,9 +10,9 @@
   if (!preview && direct) {
     if (direct !== sessionStorage.getItem(inviteKey)) sessionStorage.removeItem(sessionKey);
     sessionStorage.setItem(inviteKey, direct);
-    history.replaceState(null, '', '?area=trio');
+    history.replaceState(null, '', '?area=trio&convite=1');
   }
-  const invitation = preview ? null : sessionStorage.getItem(inviteKey);
+  const invitation = !preview && (direct || params.get('convite') === '1') ? sessionStorage.getItem(inviteKey) : null;
   let token = sessionStorage.getItem(preview ? adminKey : sessionKey);
   const nav = document.getElementById('tabs');
   const formRoot = document.getElementById('form');
@@ -26,7 +26,8 @@
   const teamSession = document.getElementById('teamSession');
   const drafts = new Map();
   let current;
-  let simulatedTeam;
+  let simulatedGroups;
+  let simulatedDeliveries;
   let selected;
   let pending;
   let releaseTimer;
@@ -159,8 +160,8 @@
       title.textContent = 'Imersão';
       names.hidden = teamSession.hidden = side.hidden = mobile.hidden = true;
       formRoot.innerHTML = preview
-        ? '<section class="intro"><h2>Prévia da Imersão</h2><p>Entre no painel e use “Ver formulário do trio” para abrir a prévia.</p><a href="./imersao-admin.html">Abrir painel</a></section>'
-        : '<section class="intro"><h2>Acesso do trio</h2><p>Abra o link que a organização enviou para o seu trio.</p></section>';
+        ? '<section class="intro"><h2>Prévia da Imersão</h2><p>Entre no painel para abrir a simulação de acesso.</p><a href="./imersao-admin.html">Abrir painel</a></section>'
+        : '<section class="intro"><h2>Acesso à Imersão</h2><p>Identifique-se para acessar as entregas do seu trio.</p></section>';
       return;
     }
     title.textContent = current.id ? `Trio ${current.id}` : 'Formulário do trio';
@@ -213,9 +214,13 @@
 
   async function openAccess() {
     render();
-    if (!invitation) return;
     const { members } = await request('team-access', invitation);
     renderAccess(members);
+  }
+
+  function simulateLogin() {
+    const members = simulatedGroups.flatMap(team => team.members);
+    renderAccess(members.sort((a,b) => a.name.localeCompare(b.name,'pt-BR')));
   }
 
   function renderAccess(members) {
@@ -233,17 +238,19 @@
     if (!accessDialog.open) accessDialog.showModal();
   }
 
-  async function previewTeam(data) {
-    const group = data.teams.find(team => team.id === params.get('trio')) || data.teams[0];
-    if (group.members?.length) return group;
-    const selection = new URLSearchParams(location.hash.slice(1)).get('integrantes')?.split(',');
-    if (selection || data.hasDraft) {
-      const { finalists, proposal } = await request('admin-finalists', token);
-      const ids = selection || proposal?.[Number(group.id) - 1];
-      const members = ids?.map(id => finalists.find(person => person.id === id));
-      if (new Set(ids).size === 3 && members?.length === 3 && members.every(Boolean)) return { id:group.id, members };
-    }
-    return { id:null, members:[] };
+  async function previewGroups(data) {
+    const hash = new URLSearchParams(location.hash.slice(1));
+    const selected = hash.get('integrantes')?.split(',');
+    const draft = hash.get('trios')?.split(';').map(group => group.split(','));
+    const needsDraft = data.teams.some(team => !team.members?.length) && (selected || draft || data.hasDraft);
+    const { finalists, proposal } = needsDraft ? await request('admin-finalists', token) : {};
+    const roster = new Map((finalists || []).map(person => [person.id,person]));
+    return data.teams.map((team,i) => {
+      if (team.members?.length) return team;
+      const ids = team.id === params.get('trio') && selected ? selected : (draft || proposal)?.[i];
+      const members = ids?.map(id => roster.get(id));
+      return { id:team.id, members:members?.length === 3 && new Set(ids).size === 3 && members.every(Boolean) ? members : [] };
+    });
   }
 
   async function refresh() {
@@ -260,15 +267,15 @@
     }
     const requested = Number(params.get('missao')) - 1;
     if (preview) {
-      const team = await previewTeam(data);
+      const teams = await previewGroups(data);
       if (simulateAccess) {
-        if (!team.members.length) {
+        if (!teams.every(team => team.members.length === 3) || new Set(teams.flatMap(team => team.members.map(person => person.id))).size !== 15) {
           render();
-          throw new Error('Confira a composição dos três integrantes no painel para simular o acesso.');
+          throw new Error('Confira a composição dos cinco trios no painel para simular o acesso.');
         }
+        simulatedGroups = teams;
         const firstMission = data.missions[0];
-        simulatedTeam = {
-          ...team,
+        simulatedDeliveries = {
           missions:data.missions.map((mission,i) => i ? {
             title:`Entrega ${i + 1}`, day:mission.day, opensAt:mission.opensAt, locked:true,
           } : firstMission),
@@ -277,11 +284,12 @@
         };
         if (!current) {
           render();
-          return renderAccess(simulatedTeam.members);
+          return simulateLogin();
         }
       } else {
+        const team = teams.find(group => group.id === params.get('trio')) || teams[0];
         current = {
-          ...team, missions:data.missions,
+          id:team.members.length ? team.id : null, members:team.members, missions:data.missions,
           videos:data.missions.map(mission => ({ open:true, materials:data.materials[mission.id] })),
           presentationOpen:true,
         };
@@ -320,9 +328,10 @@
     try {
       const credentials = Object.fromEntries(new FormData(form));
       if (simulateAccess) {
-        const member = simulatedTeam?.members.find(person => person.id === credentials.memberId);
+        const team = simulatedGroups.find(group => group.members.some(person => person.id === credentials.memberId));
+        const member = team?.members.find(person => person.id === credentials.memberId);
         if (!member || credentials.birthYear !== simulatedYear) throw new Error(`Para simular, confira o nome escolhido e use o ano ${simulatedYear}.`);
-        current = { ...simulatedTeam, videos:[...simulatedTeam.videos], signedInAs:member.name };
+        current = { ...team, ...simulatedDeliveries, videos:[...simulatedDeliveries.videos], signedInAs:member.name };
         selected = 0;
         accessDialog.close();
         render();
@@ -353,7 +362,7 @@
     message();
     if (simulateAccess) {
       render();
-      return renderAccess(simulatedTeam.members);
+      return simulateLogin();
     }
     refresh().catch(error => message(error.message,true));
   });

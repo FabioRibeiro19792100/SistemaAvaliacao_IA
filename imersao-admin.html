@@ -15,8 +15,15 @@
     .imersao-fields{display:grid;gap:12px}
     .imersao-fields textarea,.imersao-fields input,.imersao-fields select{width:100%;min-width:0;font:inherit;padding:8px;color:var(--ink);background:var(--card);border:1px solid var(--rule)}
     .imersao-fields textarea{min-height:110px;resize:vertical}
-    .imersao-link-list{display:grid;gap:12px}
-    .imersao-link-list .link{max-width:420px}
+    .imersao-shared-link{display:grid;grid-template-columns:1fr minmax(220px,390px);align-items:center;gap:16px;margin:0 0 18px;padding:16px;border:1px solid var(--rule);background:var(--card)}
+    .imersao-shared-link p{margin:4px 0 0;font-size:14px}
+    .imersao-team-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(205px,100%),1fr));gap:12px;margin:14px 0 18px}
+    .imersao-team-grid article{padding:13px 15px;border:1px solid var(--rule);border-top:3px solid var(--key);background:var(--card)}
+    .imersao-team-grid h3{margin:0 0 8px}
+    .imersao-team-grid ul{list-style:none;margin:0;padding:0}
+    .imersao-team-grid li{padding:6px 0;line-height:1.35}
+    .imersao-team-grid li+li{border-top:1px solid var(--rule)}
+    @media(max-width:620px){.imersao-shared-link{grid-template-columns:1fr}}
     .imersao-lista{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr))}
     .imersao-lista label{display:grid;gap:4px;font-size:13px}
     .imersao-feedback{margin:0}

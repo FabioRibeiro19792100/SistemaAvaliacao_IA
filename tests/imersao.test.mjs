@@ -8,7 +8,8 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   const objects = new Map();
   const roster = Array.from({ length:15 }, (_, i) => ({
     id_curto:String(i + 1), lider:`Finalista de teste ${i + 1}`, instituicao:'Universidade fictícia',
-    curso:'Design', raw_json:{ periodo:'4º' },
+    curso:'Design', video_url:'https://example.test/inscricao.mp4', roteiro_30_url:'https://example.test/comprovante.pdf',
+    campanha_url:'https://example.test/roteiro.pdf', raw_json:{ periodo:'4º', 'Comprovante de vínculo estudantil (matrícula ou declaração escolar)':'https://example.test/comprovante.pdf' },
   }));
   const db = async (address, options) => {
     const url = new URL(address);
@@ -21,7 +22,8 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
       return Response.json(roster);
     }
     if (url.pathname.endsWith('/workshop_respostas')) {
-      return Response.json([{ atividade:'fase2', respostas:{ link:'https://example.test/prototipo' }, workshop_participantes:{ inscricao_id_externo:'1' } }]);
+      assert.equal(url.searchParams.get('workshop_participantes.ativo'), 'eq.true');
+      return Response.json([{ atividade:'fase2', respostas:{ q1:'Vídeo de até 30 segundos', link:'https://example.test/prototipo' }, workshop_participantes:{ inscricao_id_externo:'1' } }]);
     }
     if (url.pathname.endsWith('/workshop_participantes')) {
       assert.equal(url.searchParams.get('environment'), 'eq.producao');
@@ -76,8 +78,24 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   assert.equal(availableFinalists.finalists.length, 15);
   assert.deepEqual(availableFinalists.proposal, assignments);
   assert.ok((await call('admin-status', admin())).teams.every(team => !team.link));
+  await call('team-access', {}, 409);
   await call('admin-teams', admin({ assignments:[...assignments.slice(0,4), assignments[0]] }), 400);
   const { teams } = await call('admin-teams', admin({ assignments }));
+  const { members:sharedMembers } = await call('team-access', {});
+  assert.equal(sharedMembers.length, 15);
+  assert.deepEqual(Object.keys(sharedMembers[0]).sort(), ['id','name']);
+  assert.equal(sharedMembers.every(member => !ids.includes(member.id)), true);
+  const publicChoice = id => sharedMembers.find(member => member.name === roster[Number(id)-1].lider).id;
+  await call('team-login', { memberId:'4', birthYear:2001 }, 400);
+  await call('team-login', { memberId:publicChoice('4'), birthYear:2000 }, 401);
+  const sharedSession = await call('team-login', { memberId:publicChoice('4'), birthYear:2001 });
+  const sharedTeam = await call('team-status', { token:sharedSession.token });
+  assert.equal(sharedTeam.id, '2');
+  assert.deepEqual(sharedTeam.members.map(member => member.id), ['4','5','6']);
+  for (let attempt = 0; attempt < 5; ++attempt) {
+    await call('team-login', { memberId:publicChoice('15'), birthYear:2000 }, 401);
+  }
+  await call('team-login', { token:teams[4].link, memberId:'15', birthYear:2001 }, 429);
   const access = await call('team-access',{ token:teams[0].link });
   assert.deepEqual(access.members.map(person => person.id), ['1','2','3']);
   assert.doesNotMatch(JSON.stringify(access), /2001|ano_nascimento|Campanha/);
@@ -185,6 +203,7 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   const { profile } = await call('reviewer-profile', { token:reviewers[0].link, team:'1', memberId:'1' });
   assert.equal(profile.course, 'Design');
   assert.equal(profile.period, '4º');
+  assert.deepEqual(profile.materials.map(item => item.label), ['Vídeo da inscrição','Comprovante acadêmico','Roteiro da campanha']);
   assert.equal(profile.responses.find(response => response.activity === 'fase2').fields.find(field => field.id === 'link').value, 'https://example.test/prototipo');
   assert.deepEqual(view.teams[0].sheet.scores, [3,4,3,2,2]);
   assert.deepEqual(view.teams[1].videos[0].toolUses.map(({name,use}) => [name,use]), [

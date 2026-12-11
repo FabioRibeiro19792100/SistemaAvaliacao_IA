@@ -14,7 +14,8 @@
   let search = '';
   const draftFromLink = new URLSearchParams(location.hash.slice(1)).get('trios')?.split(';').map(group => group.split(','));
   let draftGroups;
-  let draftReviewed = false;
+  let editingTeams = false;
+  const participantLink = new URL('./imersao.html?area=trio', location.href).href;
   const api = (action, fields) => request(action, token, fields);
 
   function notify(message, error = false) {
@@ -42,19 +43,38 @@
     return `./imersao.html?area=previa&missao=${index + 1}`;
   }
 
-  function simulateAccess(team = '') {
-    return `${preview()}&simular=1${team ? `&trio=${team}` : ''}`;
+  function simulateAccess() {
+    const draft = draftGroups ? `#trios=${encodeURIComponent(draftGroups.map(group => group.join(',')).join(';'))}` : '';
+    return `${preview()}&simular=1${draft}`;
   }
 
   function reviewerPreview(id = '') {
     return `./avaliacao.html?etapa=imersao-parecerista&previa=1${id ? '&parecerista=' + id : ''}`;
   }
 
-  function compositionSummary(groups) {
-    return groups.map((group,index) => `<div class="colx"><h3>Trio ${index+1}</h3>
-      ${group.map(id => `<span>${e(roster.find(person => person.id === id)?.name)}</span>`).join('')}
-      ${group.length === 3 ? `<a class="alink" href="${preview()}&trio=${index+1}#integrantes=${encodeURIComponent(group.join(','))}">Ver formulário</a>
-        <a class="alink" href="${simulateAccess(index+1)}#integrantes=${encodeURIComponent(group.join(','))}">Simular acesso</a>` : ''}</div>`).join('');
+  function teamsSection() {
+    const confirmed = current.teams.every(team => team.members?.length === 3);
+    const mayEdit = current.status === 'preparacao' && !current.teams.some(team => team.presentation || team.videos.some(video => video.submittedAt));
+    const groups = current.teams.map((team,i) => confirmed ? team.members : (draftGroups?.[i] || []).map(id => roster.find(person => person.id === id)));
+    const hasTeams = confirmed || Boolean(draftGroups);
+    return `<section id="links"><h2>Trios</h2>
+      ${confirmed ? `<div class="imersao-shared-link"><div><strong>Link dos participantes</strong>
+        <p>Envie o mesmo link aos 15 finalistas. Cada um escolhe o nome e informa o ano de nascimento para acessar seu trio.</p></div>
+        <div class="link"><input type="url" readonly value="${e(participantLink)}" aria-label="Link dos participantes">
+        <button class="btn" type="button" data-copy-team>Copiar link</button></div></div>` :
+        `<p class="cap">${hasTeams ? 'Confira a proposta abaixo. O link compartilhado fica disponível depois de confirmar os trios.' : 'Defina a composição dos cinco trios para liberar o link dos participantes.'}</p>`}
+      ${hasTeams ? `<div id="draftGroups" class="imersao-team-grid">${groups.map((group,i) => `<article><h3>Trio ${i+1}</h3>
+        <ul>${group.map(person => `<li>${e(person.name)}</li>`).join('')}</ul></article>`).join('')}</div>` : ''}
+      ${editingTeams ? `<form class="imersao-fields" data-form="teams"><div class="imersao-lista">${roster.map(person => {
+        const assigned = groups.findIndex(group => group.some(member => member.id === person.id)) + 1;
+        return `<label>${e(person.name)}<select name="${e(person.id)}" required><option value="">Selecione o trio</option>${current.teams.map(team =>
+          `<option value="${team.id}" ${String(assigned) === team.id ? 'selected' : ''}>Trio ${team.id}</option>`).join('')}</select></label>`;
+      }).join('')}</div><div class="row"><button class="btn" type="submit">Salvar composição</button><button class="btn ghost" type="button" data-action="cancel-teams">Cancelar</button></div></form>` :
+        `<div class="row">
+          ${draftGroups && mayEdit ? '<button class="btn" type="button" data-action="confirm-teams">Confirmar trios e liberar o link</button>' : ''}
+          ${mayEdit ? `<button class="btn ghost" type="button" data-action="load-finalists">${hasTeams ? 'Editar composição' : 'Montar trios'}</button>` : ''}
+          ${hasTeams ? `<a class="btn ghost" href="${simulateAccess()}">Simular acesso do trio</a>` : ''}
+        </div>`}</section>`;
   }
 
   function readAssignments(form) {
@@ -72,36 +92,17 @@
         <td data-l="Situação"><span class="pill ${available ? 'on' : 'off'}">${available ? 'Aberta' : mission.scheduled ? 'Programada' : 'Fechada'}</span></td>
         <td data-l="Envios"><div class="env"><span class="v">${got} de 5 <small>(${got * 20}%)</small></span><div class="bar"><i style="width:${got * 20}%"></i></div></div></td>
         <td data-l="Último envio" class="num">${latest ? e(date(latest)) : '—'}</td>
-        <td data-l="Link para os trios"><a class="alink" href="#links">Links por trio</a></td>
-        <td data-l="Ações"><div class="acts"><a class="alink" href="${preview(index)}">Ver como participante</a>
+        <td data-l="Ações"><div class="acts"><a class="alink" href="${preview(index)}">Prévia da etapa</a>
           <button class="alink" type="button" data-missing="${index}">Ver quem falta (${5 - got})</button>
           <button class="alink" type="button" data-instructions="${mission.id}">Editar missão</button></div></td>
       </tr>`;
     }).join('');
-    const prepared = current.teams.filter(team => team.link);
-    const mayEdit = current.status === 'preparacao' && !current.teams.some(team => team.presentation || team.videos.some(video => video.submittedAt));
-    return `<section><div class="row"><a class="btn ghost" href="#links">Links dos trios</a><a class="btn ghost" href="#pareceristas">Pareceristas</a></div>
+    return `<section><div class="row"><a class="btn ghost" href="#links">Trios</a><a class="btn ghost" href="#pareceristas">Pareceristas</a></div>
       <h2>Liberação das etapas</h2><div class="tbl"><table class="ctl">
-      <colgroup><col class="c-et"><col class="c-ch"><col class="c-en"><col class="c-ul"><col class="c-lk"><col class="c-ac"></colgroup>
-      <thead><tr><th>Etapa</th><th>Situação</th><th>Envios</th><th>Último envio</th><th>Link para os trios</th><th>Ações</th></tr></thead><tbody>${rows}</tbody>
+      <colgroup><col class="c-et"><col class="c-ch"><col class="c-en"><col class="c-ul"><col class="c-ac"></colgroup>
+      <thead><tr><th>Etapa</th><th>Situação</th><th>Envios</th><th>Último envio</th><th>Ações</th></tr></thead><tbody>${rows}</tbody>
       </table></div></section>
-      <section id="links"><h2>Links dos trios</h2><div class="row"><a class="btn ghost" href="${preview()}">Ver formulário do trio</a>
-      <a class="btn ghost" href="${simulateAccess()}">Simular acesso do trio</a>
-      ${mayEdit && !roster ? `<button class="btn" data-action="load-finalists" type="button">${prepared.length ? 'Editar trios' : 'Cadastrar a composição dos trios'}</button>` : ''}</div>
-      ${prepared.length ? `<div class="imersao-link-list">${prepared.map(team => `<div class="row"><b>Trio ${team.id}</b><span class="cap">${members(team)}</span>
-        <div class="link"><input type="url" readonly value="${e(link('team', team.link))}" aria-label="Link do Trio ${team.id}"><button class="btn sm" data-copy-team="${team.id}" type="button">Copiar</button></div>
-        <a class="alink" href="${e(link('team', team.link))}" target="_blank" rel="noopener">Abrir formulário</a>
-        <a class="alink" href="${simulateAccess(team.id)}">Simular acesso</a></div>`).join('')}</div>`
-        : '<p class="cap">Cadastre quais finalistas pertencem a cada trio para gerar os cinco links.</p>'}
-      ${prepared.length ? '<p class="cap">Envie o mesmo link aos três integrantes. Eles o usam para todas as entregas.</p>' : ''}
-      ${roster ? `<form class="imersao-fields" data-form="teams">
-        ${draftReviewed && !prepared.length ? `<div class="cols3" id="draftGroups">${compositionSummary(draftGroups)}</div>` : ''}
-        <div class="imersao-lista">${roster.map(person => {
-        const assigned = prepared.find(team => team.members.some(member => member.id === person.id))?.id ||
-          (draftReviewed ? String(draftGroups.findIndex(group => group.includes(person.id)) + 1) : '');
-        return `<label>${e(person.name)}<select name="${e(person.id)}" required><option value="">Selecione o trio</option>${current.teams.map(team =>
-          `<option value="${team.id}" ${assigned === team.id ? 'selected' : ''}>Trio ${team.id}</option>`).join('')}</select></label>`;
-      }).join('')}</div><div class="row"><button class="btn" type="submit">Salvar composição</button><button class="btn ghost" type="button" data-action="cancel-teams">Cancelar</button></div></form>` : ''}</section>
+      ${teamsSection()}
       ${reviewers()}`;
   }
 
@@ -217,13 +218,22 @@
   async function loadDraft() {
     if (current.teams.some(team => team.link) || (!draftFromLink && !current.hasDraft)) return;
     const { finalists, proposal } = await api('admin-finalists');
-    draftGroups = draftFromLink || proposal;
-    if (draftGroups?.length !== 5 || !draftGroups.every(group => group.length === 3)) return;
-    const ids = new Set(draftGroups.flat());
+    const groups = draftFromLink || proposal;
+    if (groups?.length !== 5 || !groups.every(group => group.length === 3)) return;
+    const ids = new Set(groups.flat());
     if (ids.size !== 15) return;
     if (!finalists.every(person => ids.has(person.id))) throw new Error('A composição do plano não corresponde aos 15 finalistas da base.');
     roster = finalists;
-    draftReviewed = true;
+    draftGroups = groups;
+  }
+
+  async function saveTeams(assignments) {
+    current = await api('admin-teams', { assignments });
+    editingTeams = false;
+    draftGroups = null;
+    history.replaceState(null, '', '#links');
+    notify('Trios confirmados. O link dos participantes está disponível.');
+    render();
   }
 
   function editMission(id) {
@@ -263,17 +273,22 @@
     if (missing !== undefined) { screen = 'pessoas'; filter = missing; search = ''; return render(); }
     if (newFilter) { filter = newFilter; return render(); }
     if (newStage !== undefined) { stage = Number(newStage); return render(); }
-    if (action === 'cancel-teams') { roster = null; return render(); }
+    if (action === 'cancel-teams') { editingTeams = false; return render(); }
     if (action === 'close' && !confirm('Encerrar a apuração e bloquear novas alterações nas fichas?')) return;
     if (reopen && !confirm(`Liberar ${current.missions[stage].title} para o Trio ${reopen} por 30 minutos?`)) return;
-    if (!action && !copyTeam && !copyReviewer && !reopen && !detail && !play) return;
+    if (!action && copyTeam === undefined && !copyReviewer && !reopen && !detail && !play) return;
     run(button, async () => {
-      if (action === 'load-finalists') { roster = (await api('admin-finalists')).finalists; return render(); }
+      if (action === 'load-finalists') {
+        if (!roster) roster = (await api('admin-finalists')).finalists;
+        editingTeams = true;
+        render();
+        return view.querySelector('[data-form=teams] select')?.focus();
+      }
+      if (action === 'confirm-teams') return saveTeams(draftGroups);
       if (action === 'close') { current = await api('admin-banca', { open:false }); return render(); }
-      if (copyTeam || copyReviewer) {
-        const team = current.teams.find(t => t.id === copyTeam);
+      if (copyTeam !== undefined || copyReviewer) {
         const reviewer = current.reviewers.find(r => r.id === copyReviewer);
-        const address = link(team ? 'team' : 'reviewer', (team || reviewer).link);
+        const address = copyTeam !== undefined ? participantLink : link('reviewer', reviewer.link);
         try { await navigator.clipboard.writeText(address); notify('Link copiado.'); }
         catch {
           const input = button.parentElement.querySelector('input');
@@ -304,13 +319,6 @@
     document.getElementById('peopleRows').innerHTML = peopleRows();
   });
 
-  view.addEventListener('change', event => {
-    const summary = document.getElementById('draftGroups');
-    if (summary && event.target.form?.dataset.form === 'teams') {
-      summary.innerHTML = compositionSummary(readAssignments(event.target.form));
-    }
-  });
-
   document.addEventListener('submit', event => {
     const form = event.target;
     if (!form.dataset.form) return;
@@ -325,12 +333,7 @@
         catch (error) { notify(error.message, true); }
       }
       if (form.dataset.form === 'teams') {
-        const assignments = readAssignments(form);
-        current = await api('admin-teams', { assignments });
-        roster = null;
-        if (draftReviewed) history.replaceState(null, '', location.pathname + location.search);
-        draftReviewed = false;
-        notify('Composição salva. Os links dos trios estão prontos.');
+        return saveTeams(readAssignments(form));
       }
       if (form.dataset.form === 'materials') {
         current = await api('admin-materials', { ...fields, missionId:form.dataset.mission });
@@ -346,11 +349,15 @@
         current = await api('admin-banca', { open:true, rulesConfirmed:true });
       }
       render();
-      if (form.dataset.form === 'login' && draftReviewed && draftFromLink) document.getElementById('links').scrollIntoView();
+      if (form.dataset.form === 'login') scrollToSection();
     });
   });
 
   dialog.addEventListener('close', () => { dialog.replaceChildren(); });
+  function scrollToSection() {
+    if (location.hash === '#links' || (draftGroups && draftFromLink)) document.getElementById('links')?.scrollIntoView();
+    if (location.hash === '#pareceristas') document.getElementById('pareceristas')?.scrollIntoView();
+  }
   (async () => {
     try {
       if (token) {
@@ -363,7 +370,6 @@
       else notify(error.message, true);
     }
     render();
-    if (draftReviewed && draftFromLink) document.getElementById('links').scrollIntoView();
-    else if (location.hash === '#pareceristas') document.getElementById('pareceristas')?.scrollIntoView();
+    scrollToSection();
   })();
 })();

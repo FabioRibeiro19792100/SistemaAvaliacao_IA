@@ -14,13 +14,6 @@
   }
   app.classList.add('imersao-reviewer');
   app.querySelector('.reviewer-eval-topbar strong').textContent = 'MARATONA IA 2026 · Banca final da Imersão';
-  if (preview) {
-    const back = document.createElement('a');
-    back.className = 'imersao-preview-back';
-    back.href = './imersao-admin.html#pareceristas';
-    back.textContent = '← Voltar ao painel';
-    app.querySelector('.reviewer-eval-topbar').append(back);
-  }
   app.querySelector('.intro-avaliacao p').textContent = 'Selecione uma nota de 1 a 4 para cada critério.';
   app.querySelector('#layoutSplit .parecer-box').hidden = true;
   app.querySelector('#layoutSplit .aval-progress-meta').hidden = true;
@@ -61,19 +54,35 @@
     return data;
   }
 
-  function videoCard(video, team, index) {
+  function mediaLink(url, label, icon = 'ti-external-link', inline = false) {
+    try {
+      const parsed = new URL(url);
+      if (!['https:', 'http:'].includes(parsed.protocol) || parsed.username || parsed.password) return '';
+      const playable = inline && parsed.protocol === 'https:' && /\.(mp4|webm|ogv|m4v)$/i.test(parsed.pathname);
+      return `<a class="imersao-media-action" href="${esc(parsed.href)}" target="_blank" rel="noopener noreferrer"${playable ? ' data-inline-video' : ''}><i class="ti ${icon}" aria-hidden="true"></i>${esc(label)}</a>`;
+    } catch { return ''; }
+  }
+
+  function videoPlayer(url) {
+    const video = document.createElement('video');
+    Object.assign(video,{ src:url, controls:true, playsInline:true, preload:'metadata', tabIndex:0 });
+    video.className = 'imersao-player';
+    return video;
+  }
+
+  function videoCard(video, team) {
     const mission = current.missions.find(item => item.id === video.id);
-    const action = preview ? '<span class="workshop-artifact-pending">Vídeo da missão</span>'
-      : video.url ? `<a class="workshop-artifact-link" href="${esc(video.url)}" target="_blank" rel="noopener noreferrer">Abrir vídeo no YouTube</a>`
-      : `<button type="button" class="btn btn-secondary btn-sm" data-action="play" data-team="${team}" data-mission="${video.id}">Carregar vídeo</button>`;
-    return `<details class="workshop-evidence-stage ${index > 0 ? 'stage-fase' + index : ''}">
-      <summary><span class="workshop-stage-heading"><strong class="workshop-stage-title">${esc(mission?.title)}</strong></span>
-      <span class="workshop-stage-meta"><span class="workshop-stage-status ${video.submittedAt ? 'is-sent' : ''}">${video.submittedAt ? 'Entrega registrada' : 'Ainda não enviado'}</span></span></summary>
-      <div class="workshop-evidence-stage-body imersao-delivery">
-        ${video.submittedAt ? `${action}
-          <p><strong>Ferramentas de IA</strong><br>${esc(video.toolUses?.map(entry => `${entry.name} — ${entry.use}`).join('\n') || video.tools)}</p>
-          <p><strong>Escolhas criativas</strong><br>${esc(video.choices)}</p>` : '<p>Aguardando envio.</p>'}
-      </div></details>`;
+    const action = video.url ? mediaLink(video.url,'Ver vídeo','ti-player-play')
+      : `<button type="button" class="imersao-media-action" data-action="play" data-team="${team}" data-mission="${video.id}"><i class="ti ti-player-play" aria-hidden="true"></i>Ver vídeo</button>`;
+    return `<article class="imersao-mission" data-mission="${video.id}">
+      <header><div><h3>${esc(mission?.title)}</h3>${video.submittedBy ? `<p>${esc(video.submittedBy)}</p>` : ''}</div>
+        ${video.submittedAt ? action : '<span class="imersao-pending">Aguardando envio</span>'}</header>
+      ${video.submittedAt ? `<div class="imersao-delivery" data-video-slot>
+        ${video.toolUses?.length || video.tools ? `<section><h4>Ferramentas de IA</h4>
+          ${video.toolUses?.length ? `<dl class="imersao-tool-uses">${video.toolUses.map(entry =>
+            `<div><dt>${esc(entry.name)}</dt><dd>${esc(entry.use)}</dd></div>`).join('')}</dl>` : `<p>${esc(video.tools)}</p>`}</section>` : ''}
+        ${video.choices ? `<section><h4>Escolhas criativas</h4><p>${esc(video.choices)}</p></section>` : ''}
+      </div>` : ''}</article>`;
   }
 
   function memberList(team) {
@@ -84,23 +93,33 @@
   }
 
   function profileBody(profile) {
-    const fields = [
-      ['Universidade',profile.institution], ['Curso',profile.course], ['Período',profile.period], ['UF',profile.state],
-    ].filter(([,value]) => value);
-    const link = (url,label) => typeof url === 'string' && url.startsWith('https://')
-      ? `<a class="btn btn-secondary btn-sm" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${label}</a>` : '';
-    return `<section><h3>Inscrição</h3>
-      ${fields.length ? `<dl class="imersao-profile-data">${fields.map(([label,value]) => `<div><dt>${label}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>` : ''}
-      ${profile.introduction ? `<p><strong>Apresentação pessoal</strong><br>${esc(profile.introduction)}</p>` : ''}
-      ${profile.tools ? `<p><strong>Uso de IA</strong><br>${esc(profile.tools)}</p>` : ''}
-      <div class="imersao-profile-links">${link(profile.originalVideo,'Vídeo da inscrição')}</div></section>
-      <section><h3>Workshop</h3>
+    const prototype = profile.responses?.find(response => response.activity === 'fase2');
+    const format = prototype?.fields.find(field => field.id === 'q1')?.value;
+    const prototypeUrl = prototype?.fields.find(field => field.id === 'link')?.value;
+    const originalVideo = profile.materials?.find(item => item.label === 'Vídeo da inscrição');
+    const highlights = [
+      { title:'Vídeo da inscrição', detail:'Seleção inicial', url:originalVideo?.url, icon:'ti-player-play' },
+      { title:'Protótipo do Workshop', detail:format, url:prototypeUrl, icon:/vídeo/i.test(format) ? 'ti-player-play' : 'ti-file' },
+    ];
+    const attachments = (profile.materials || []).filter(item => item !== originalVideo);
+    const academic = [profile.institution, profile.course, profile.period].filter(Boolean);
+    return `${academic.length ? `<p class="imersao-profile-academic">${academic.map(esc).join(' · ')}</p>` : ''}
+      <section class="imersao-profile-highlights" aria-label="Vídeo e protótipo">
+        ${highlights.map(item => `<div><h3>${item.title}</h3>${item.detail ? `<p>${esc(item.detail)}</p>` : ''}
+          ${mediaLink(item.url,/player/.test(item.icon) ? 'Ver vídeo' : 'Abrir protótipo',item.icon,true) || '<span class="imersao-pending">Arquivo indisponível</span>'}</div>`).join('')}
+        <div class="imersao-profile-player" hidden></div>
+      </section>
+      ${attachments.length ? `<section class="imersao-profile-attachments"><h3>Anexos da inscrição</h3><div>
+        ${attachments.map(item => mediaLink(item.url,item.label,'ti-file')).join('')}</div></section>` : ''}
+      ${profile.introduction || profile.tools ? `<section class="imersao-profile-section"><h3>Inscrição</h3>
+        ${profile.introduction ? `<div><h4>Apresentação pessoal</h4><p>${esc(profile.introduction)}</p></div>` : ''}
+        ${profile.tools ? `<div><h4>Uso de IA</h4><p>${esc(profile.tools)}</p></div>` : ''}</section>` : ''}
+      <section class="imersao-profile-section"><h3>Workshop</h3>
       ${profile.responses ? profile.responses.map(response => `<details class="workshop-evidence-stage">
         <summary><strong class="workshop-stage-title">${esc(response.label)}</strong>
           <span class="workshop-stage-status ${response.submitted ? 'is-sent' : ''}">${response.submitted ? 'Enviado' : 'Pendente'}</span></summary>
         <div class="workshop-evidence-stage-body">
-          ${response.submitted ? workshopFieldsHTML(response) + response.fields.filter(field => field.type === 'url').map(field => link(field.value,'Abrir entrega')).join('')
-            : '<p>Aguardando envio.</p>'}
+          ${response.submitted ? workshopFieldsHTML(response) : '<p class="workshop-evidence-empty">Aguardando envio.</p>'}
         </div></details>`).join('') : '<p>As respostas do Workshop estão indisponíveis no momento.</p>'}
       </section>`;
   }
@@ -109,8 +128,7 @@
     const team = current.teams.find(item => item.id === teamId);
     const person = team?.members.find(item => item.id === memberId);
     if (!person) return;
-    drawer.innerHTML = `<div class="results-drawer-head"><div><span class="workshop-evidence-sub">Trio ${teamId}</span>
-      <h2 class="workshop-evidence-title" id="imersaoProfileName">${esc(person.name)}</h2></div>
+    drawer.innerHTML = `<div class="results-drawer-head"><h2 class="workshop-evidence-title" id="imersaoProfileName">${esc(person.name)}</h2>
       <form method="dialog"><button class="btn btn-secondary btn-sm" type="submit" autofocus>Fechar</button></form></div>
       <div class="results-drawer-body" aria-live="polite">Carregando perfil…</div>`;
     drawer.showModal();
@@ -121,6 +139,17 @@
     } catch (error) { if (body.isConnected) body.textContent = error.message; }
   }
   drawer.addEventListener('close', () => drawer.replaceChildren());
+  drawer.addEventListener('click', event => {
+    const source = event.target.closest('a[data-inline-video]');
+    if (!source || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    const slot = drawer.querySelector('.imersao-profile-player');
+    const video = videoPlayer(source.href);
+    slot.innerHTML = mediaLink(source.href,'Abrir vídeo em outra aba');
+    slot.prepend(video);
+    slot.hidden = false;
+    video.focus();
+  });
 
   function reviewerPage() {
     const teams = current?.teams || [];
@@ -128,7 +157,9 @@
     const locked = current?.status !== 'aberta';
     const evidence = document.getElementById('avalGridSplit');
     const grade = document.getElementById('critGridSplit');
-    document.querySelector('#reviewerEvalIdentity b').textContent = current?.name || 'Parecerista';
+    const identity = document.getElementById('reviewerEvalIdentity');
+    identity.querySelector('b').textContent = current?.name || '';
+    identity.hidden = !current?.name;
     document.getElementById('reviewerQueueProgress').textContent = team ? `${teams.filter(item => item.sheet).length} de ${teams.length} avaliados` : '';
     document.getElementById('reviewerQueueList').innerHTML = teams.map(item => `<div class="imersao-queue-trio"><button type="button"
       class="reviewer-queue-item${item.id === team.id ? ' active' : ''}${item.sheet ? ' completed' : ''}"
@@ -146,14 +177,11 @@
       return;
     }
     evidence.innerHTML = `<div class="imersao-review-content">
-      ${preview ? '<p class="workshop-evidence-sub">Prévia da ficha · notas de exemplo</p>' : ''}
-      <div class="goup-proposal-head"><h2 class="goup-candidate-name">Trio ${team.id}</h2></div>
-      <section class="workshop-evidence">
-        <div class="workshop-evidence-artifacts"><span class="workshop-evidence-artifacts-label">Apresentação final</span>
-        ${preview ? '<span class="workshop-artifact-pending">Link da apresentação</span>'
-          : team.presentation ? `<a class="workshop-artifact-link" href="${esc(team.presentation.url)}" target="_blank" rel="noopener noreferrer">Abrir apresentação</a>`
-          : '<span class="workshop-artifact-pending">Aguardando envio</span>'}</div>
-        ${team.videos.map((video,index) => videoCard(video, team.id, index)).join('')}
+      <section class="imersao-team-evidence" aria-labelledby="imersao-deliveries">
+        <h2 id="imersao-deliveries">Entregas do trio</h2>
+        <div class="imersao-presentation"><h3>Apresentação final</h3>
+          ${mediaLink(team.presentation?.url,'Abrir apresentação') || '<span class="imersao-pending">Aguardando envio</span>'}</div>
+        ${team.videos.map(video => videoCard(video,team.id)).join('')}
       </section>
     </div>`;
     grade.innerHTML = `${team.sheet ? `<p class="badge b-ok">Ficha registrada em ${date(team.sheet.savedAt)}</p>` : ''}
@@ -192,15 +220,11 @@
           const draft = data.hasDraft && data.teams.some(team => !team.members?.length) ? await api('admin-finalists') : null;
           const finalists = new Map(draft?.finalists.map(person => [person.id,person]) || []);
           current = {
-            status:'aberta', name:reviewer?.name || 'Prévia da banca', missions:data.missions, criteria:data.criteria,
+            status:'aberta', name:reviewer?.name, missions:data.missions, criteria:data.criteria,
             teams:data.teams.map(team => ({
               id:team.id, sheet:null,
               members:team.members?.length ? team.members : (draft?.proposal?.[Number(team.id) - 1] || []).map(id => finalists.get(id)).filter(Boolean),
-              videos:data.missions.map(mission => ({
-                id:mission.id, submittedAt:true,
-                toolUses:[{ name:'ChatGPT', use:'Rascunho e revisão do roteiro.' }],
-                choices:'Escolhas criativas registradas pelo trio.',
-              })),
+              videos:team.videos, presentation:team.presentation,
             })),
           };
         } else current = data;
@@ -232,11 +256,11 @@
     try {
       if (action === 'refresh') await refresh();
       else {
-        const { url } = await api('play-video', { team, role:'reviewer', missionId:mission });
-        const video = document.createElement('video');
-        Object.assign(video,{ src:url, controls:true, playsInline:true });
-        video.className = 'imersao-player';
-        button.replaceWith(video);
+        const { url } = await api('play-video', { team, role:preview ? 'admin' : 'reviewer', missionId:mission });
+        const video = videoPlayer(url);
+        button.closest('.imersao-mission').querySelector('[data-video-slot]').prepend(video);
+        button.hidden = true;
+        video.focus();
       }
     } catch (error) { notify(error.message); }
     finally { button.disabled = false; }
