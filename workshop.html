@@ -3,6 +3,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="./workshop-form.css">
+<script src="./workshop-ai-tools.js"></script>
 
 <header class="band">
   <svg class="burst" viewBox="0 0 200 200" aria-hidden="true"><g transform="translate(100 100)"></g></svg>
@@ -79,7 +80,7 @@ const FORMS = [
     ]},
     {title:"Uso de inteligência artificial", fields:[
       {id:"q2", n:"2", type:"check", req:true, cols:true, short:"Ferramentas usadas", q:"Quais ferramentas de IA e/ou programas de edição você utilizou para criar o seu teaser?",
-       options:["ChatGPT","Gemini","Claude","Microsoft Copilot","Midjourney","Adobe Firefly","Runway","Google Veo / Flow","Sora","Kling AI","Pika","CapCut","Canva","ElevenLabs","Adobe Premiere Pro"], other:"Outra ferramenta", otherLabel:"Outra ferramenta (especifique)"},
+       options:WORKSHOP_AI_TOOLS, other:"Outra ferramenta", otherLabel:"Outra ferramenta (especifique)"},
       {id:"q3", n:"3", type:"long", max:750, req:true, short:"Como usou cada ferramenta", q:"Conte como você utilizou a(s) ferramenta(s) assinalada(s) na criação do seu protótipo.",
        help:"Para cada ferramenta selecionada na pergunta anterior, informe a modalidade de acesso (gratuita, paga, teste, estudantil ou institucional) e explique brevemente a sua finalidade.",
        example:"Exemplo. ChatGPT gratuito para gerar prompts; Canva pago para montar o storyboard; CapCut gratuito para editar o vídeo.", toolsHint:true},

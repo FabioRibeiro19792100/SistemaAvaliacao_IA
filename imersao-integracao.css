@@ -3,6 +3,7 @@
 #view-avaliacao.imersao-reviewer .imersao-delivery .workshop-artifact-link{justify-self:start}
 #view-avaliacao.imersao-reviewer .imersao-profile-links{display:flex;flex-wrap:wrap;gap:8px}
 #view-avaliacao.imersao-reviewer .imersao-player{display:block;width:100%;max-height:52vh;background:#130e20}
+#view-avaliacao.imersao-reviewer .imersao-preview-back{color:#fff;border:1px solid #AC90E4;padding:5px 8px;text-decoration:none;font-size:12px;white-space:nowrap}
 #view-avaliacao.imersao-reviewer .imersao-points { width:92px; height:38px; border:1px solid #2B0A5A; color:#2B0A5A; background:#fff; padding:6px 10px; font:inherit; font-weight:600 }
 #view-avaliacao.imersao-reviewer #layoutSplit .imersao-review-content { display:block }
 body:has(#view-avaliacao.imersao-reviewer.active) #footerBar .footer-actions { display:flex; gap:10px }

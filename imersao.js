@@ -2,10 +2,11 @@
   'use strict';
   const search = new URLSearchParams(location.search);
   if (search.get('etapa') !== 'imersao-parecerista') return;
+  const preview = search.get('previa') === '1';
   const params = new URLSearchParams(location.hash.slice(1));
   const app = document.getElementById('view-avaliacao');
-  const tokenKey = 'imersao_2026_reviewer';
-  const directToken = params.get('role') === 'reviewer' ? params.get('acesso') : null;
+  const tokenKey = preview ? 'imersao_2026_admin' : 'imersao_2026_reviewer';
+  const directToken = !preview && params.get('role') === 'reviewer' ? params.get('acesso') : null;
   let token = directToken || sessionStorage.getItem(tokenKey);
   if (directToken) {
     sessionStorage.setItem(tokenKey, token);
@@ -13,6 +14,13 @@
   }
   app.classList.add('imersao-reviewer');
   app.querySelector('.reviewer-eval-topbar strong').textContent = 'MARATONA IA 2026 · Banca final da Imersão';
+  if (preview) {
+    const back = document.createElement('a');
+    back.className = 'imersao-preview-back';
+    back.href = './imersao-admin.html#pareceristas';
+    back.textContent = '← Voltar ao painel';
+    app.querySelector('.reviewer-eval-topbar').append(back);
+  }
   app.querySelector('.intro-avaliacao p').textContent = 'Atribua pontos para cada critério.';
   app.querySelector('#layoutSplit .parecer-box').hidden = true;
   app.querySelector('#layoutSplit .aval-progress-meta').hidden = true;
@@ -51,14 +59,15 @@
 
   function videoCard(video, team, index) {
     const mission = current.missions.find(item => item.id === video.id);
-    const action = video.url ? `<a class="workshop-artifact-link" href="${esc(video.url)}" target="_blank" rel="noopener noreferrer">Abrir vídeo no YouTube</a>`
+    const action = preview ? '<span class="workshop-artifact-pending">Vídeo da missão</span>'
+      : video.url ? `<a class="workshop-artifact-link" href="${esc(video.url)}" target="_blank" rel="noopener noreferrer">Abrir vídeo no YouTube</a>`
       : `<button type="button" class="btn btn-secondary btn-sm" data-action="play" data-team="${team}" data-mission="${video.id}">Carregar vídeo</button>`;
     return `<details class="workshop-evidence-stage ${index > 0 ? 'stage-fase' + index : ''}">
       <summary><span class="workshop-stage-heading"><strong class="workshop-stage-title">${esc(mission?.title)}</strong></span>
       <span class="workshop-stage-meta"><span class="workshop-stage-status ${video.submittedAt ? 'is-sent' : ''}">${video.submittedAt ? 'Entrega registrada' : 'Ainda não enviado'}</span></span></summary>
       <div class="workshop-evidence-stage-body imersao-delivery">
         ${video.submittedAt ? `${action}
-          <p><strong>Ferramentas de IA</strong><br>${esc(video.tools)}</p>
+          <p><strong>Ferramentas de IA</strong><br>${esc(video.toolUses?.map(entry => `${entry.name} — ${entry.use}`).join('\n') || video.tools)}</p>
           <p><strong>Escolhas criativas</strong><br>${esc(video.choices)}</p>` : '<p>Aguardando envio.</p>'}
       </div></details>`;
   }
@@ -97,16 +106,20 @@
     document.getElementById('footerBar').style.display = team && !locked ? 'flex' : 'none';
     nextButton.disabled = !teams.some(item => !item.sheet && item.id !== team?.id);
     if (!team) {
-      const text = current ? 'A banca ainda está em preparação.' : 'Abra o link individual enviado pela organização.';
+      const text = preview ? 'Entre no painel para abrir a prévia da ficha.' :
+        current ? 'A banca ainda está em preparação.' : 'Abra o link individual enviado pela organização.';
       evidence.innerHTML = `<p class="goup-loading-state">${text}</p>${current ? '<button type="button" class="btn btn-secondary" data-action="refresh">Atualizar</button>' : ''}`;
       grade.innerHTML = '';
       return;
     }
     evidence.innerHTML = `<div class="imersao-review-content">
+      ${preview ? '<p class="workshop-evidence-sub">Prévia da ficha · notas de exemplo</p>' : ''}
       <div class="goup-proposal-head"><h2 class="goup-candidate-name">Trio ${team.id}</h2></div>
       <section class="workshop-evidence">
         <div class="workshop-evidence-artifacts"><span class="workshop-evidence-artifacts-label">Apresentação final</span>
-        ${team.presentation ? `<a class="workshop-artifact-link" href="${esc(team.presentation.url)}" target="_blank" rel="noopener noreferrer">Abrir apresentação</a>` : '<span class="workshop-artifact-pending">Aguardando envio</span>'}</div>
+        ${preview ? '<span class="workshop-artifact-pending">Link da apresentação</span>'
+          : team.presentation ? `<a class="workshop-artifact-link" href="${esc(team.presentation.url)}" target="_blank" rel="noopener noreferrer">Abrir apresentação</a>`
+          : '<span class="workshop-artifact-pending">Aguardando envio</span>'}</div>
         ${team.videos.map((video,index) => videoCard(video, team.id, index)).join('')}
         ${profiles(team)}
       </section>
@@ -137,7 +150,26 @@
 
   async function refresh() {
     if (token) {
-      try { current = await api('reviewer-status'); }
+      try {
+        const data = await api(preview ? 'admin-status' : 'reviewer-status');
+        if (preview) {
+          const reviewer = data.reviewers.find(item => item.id === search.get('parecerista'));
+          current = {
+            status:'aberta', name:reviewer?.name || 'Prévia da banca', missions:data.missions, criteria:data.criteria,
+            teams:data.teams.map(team => ({
+              id:team.id, sheet:null,
+              members:['Pessoa 1','Pessoa 2','Pessoa 3'].map(name => ({
+                name, profile:{ institution:'Universidade de exemplo', course:'Curso de exemplo' },
+              })),
+              videos:data.missions.map(mission => ({
+                id:mission.id, submittedAt:true,
+                toolUses:[{ name:'ChatGPT', use:'Rascunho e revisão do roteiro.' }],
+                choices:'Escolhas criativas registradas pelo trio.',
+              })),
+            })),
+          };
+        } else current = data;
+      }
       catch (error) {
         if (error.status !== 401) throw error;
         sessionStorage.removeItem(tokenKey);
@@ -183,11 +215,13 @@
     try {
       const points = current.criteria.map((_, i) => Number(fields.get(`point${i}`)));
       const team = form.dataset.team;
-      const { sheet } = await api('save-grade', { team, points, comment:fields.get('comment') });
+      const comment = fields.get('comment');
+      const sheet = preview ? { points, comment, savedAt:new Date().toISOString() }
+        : (await api('save-grade', { team, points, comment })).sheet;
       current.teams.find(item => item.id === team).sheet = sheet;
       delete form.dataset.dirty;
       reviewerPage();
-      notify(`Avaliação do Trio ${team} registrada.`);
+      notify(preview ? 'Nota preenchida na prévia.' : `Avaliação do Trio ${team} registrada.`);
     } catch(error) { notify(error.message); }
     finally { saveButton.disabled = false; }
   });

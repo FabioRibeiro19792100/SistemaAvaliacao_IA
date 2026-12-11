@@ -1,4 +1,6 @@
 const { createHmac, createHash, randomUUID, timingSafeEqual } = require('node:crypto');
+const AI_TOOLS = require('../workshop-ai-tools.js');
+const OTHER_TOOL = 'Outra ferramenta';
 
 const missions = [
   { id:'campanha', title:'Campanha', day:15, summary:'Crie uma peça digital de divulgação da série.' },
@@ -17,7 +19,7 @@ const criteria = [
   { label:'Apresentação do processo criativo', max:5, hint:'Clareza ao apresentar decisões, ferramentas, desafios e aprendizados.' },
 ];
 const teamIds = ['1', '2', '3', '4', '5'];
-const reviewerIds = ['1', '2', '3'];
+const reviewerIds = ['1', '2', '3', '4', '5', '6'];
 const maxBytes = 50 * 1024 * 1024;
 const bucket = 'imersao-2026';
 
@@ -73,7 +75,7 @@ function tally(state) {
   return teamIds.map(id => {
     const sheets = reviewerIds.map(reviewer => state.grades[`${reviewer}:${id}`] || null);
     const done = sheets.filter(Boolean).length;
-    const points = done === 3 ? criteria.map((_, i) => sheets.reduce((sum, sheet) => sum + sheet.points[i], 0)) : null;
+    const points = done === reviewerIds.length ? criteria.map((_, i) => sheets.reduce((sum, sheet) => sum + sheet.points[i], 0)) : null;
     const total = points?.reduce((sum, points) => sum + points, 0) ?? null;
     return { id, done, points, total };
   }).sort((a, b) => (b.total ?? -1) - (a.total ?? -1) || (b.points?.[0] ?? -1) - (a.points?.[0] ?? -1));
@@ -131,7 +133,7 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
 
   // A revisão garante que dois pareceristas não sobrescrevam a ficha um do outro.
   async function update(change) {
-    for (let attempt = 0; attempt < 4; attempt += 1) {
+    for (let attempt = 0; attempt < reviewerIds.length + 2; attempt += 1) {
       const { revision, state } = await load();
       const data = change(state);
       if (data?.unchanged) return data.result;
@@ -184,11 +186,13 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
     const now = clock();
     return missions.map(mission => {
       const submission = state.submissions[`${team}:${mission.id}`];
+      const override = state.overrides[`${team}:${mission.id}`];
       return {
         id:mission.id, submittedAt:submission?.submittedAt || null,
-        tools:submission?.tools, choices:submission?.choices, url:submission?.url,
+        tools:submission?.tools, toolUses:submission?.toolUses, choices:submission?.choices, url:submission?.url,
         released:now >= Date.parse(mission.opensAt),
         open:deliveryIsOpen(state, team, mission, now),
+        closesAt:now < Date.parse(override) ? override : mission.closesAt,
         materials:now >= Date.parse(mission.opensAt) ? state.materials[mission.id] : undefined,
       };
     });
@@ -275,11 +279,11 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
         if (action === 'admin-materials') {
           check(mission, 400, 'Missão inválida.');
           const briefing = stringField(body.briefing, 6000, 'briefing');
-          let asset;
-          try { asset = new URL(body.asset); } catch {}
-          check(asset?.protocol === 'https:' && !asset.username && !asset.password, 400, 'Informe um endereço HTTPS para o acervo.');
+          check(body.asset == null || typeof body.asset === 'string', 400, 'Informe um link HTTPS para os materiais.');
+          const asset = body.asset?.trim() ? httpsLink(body.asset.trim()) : '';
+          check(asset !== null, 400, 'Informe um link HTTPS para os materiais.');
           return send(200, await update(state => {
-            state.materials[mission.id] = { briefing, asset:asset.href };
+            state.materials[mission.id] = { briefing, asset };
             return adminView(state);
           }));
         }
@@ -299,10 +303,10 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
               check(state.status === 'preparacao' && body.rulesConfirmed === true, 409, 'Confirme as regras de apuração antes de abrir a banca.');
               check(reviewerIds.every(id => state.reviewers[id]) &&
                 teamIds.every(id => state.teams[id] && missions.every(m => state.submissions[`${id}:${m.id}`])),
-                409, 'Cadastre os três pareceristas e confira as 15 entregas antes de abrir a banca.');
+                409, 'Cadastre os seis pareceristas e confira as 15 entregas antes de abrir a banca.');
               state.status = 'aberta';
             } else {
-              check(state.status === 'aberta' && tally(state).every(row => row.done === 3), 409, 'A banca só pode ser encerrada após as 15 fichas.');
+              check(state.status === 'aberta' && tally(state).every(row => row.done === reviewerIds.length), 409, 'A banca só pode ser encerrada após as 30 fichas.');
               state.status = 'encerrada';
             }
             return adminView(state);
@@ -351,7 +355,21 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
           });
         }
         check(body.checklist === true, 400, 'Confirme o checklist do vídeo.');
-        const tools = stringField(body.tools, 600, 'ferramentas de IA');
+        let toolUses;
+        if (body.toolUses !== undefined) {
+          check(Array.isArray(body.toolUses) && body.toolUses.length > 0 &&
+            body.toolUses.length <= AI_TOOLS.length + 1 &&
+            new Set(body.toolUses.map(entry => entry?.tool)).size === body.toolUses.length,
+            400, 'Selecione pelo menos uma ferramenta e descreva como ela foi usada.');
+          toolUses = body.toolUses.map(entry => {
+            const tool = entry?.tool;
+            check(AI_TOOLS.includes(tool) || tool === OTHER_TOOL, 400, 'Selecione uma ferramenta válida.');
+            const name = tool === OTHER_TOOL ? stringField(entry.name, 100, 'nome da outra ferramenta') : tool;
+            return { tool, name, use:stringField(entry.use, 600, `uso de ${name}`) };
+          });
+        }
+        const tools = toolUses ? toolUses.map(entry => `${entry.name} — ${entry.use}`).join('\n')
+          : stringField(body.tools, 600, 'ferramentas de IA');
         const choices = stringField(body.choices, 1600, 'escolhas criativas');
         let source;
         let upload;
@@ -381,7 +399,7 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
           check(deliveryIsOpen(current, id, mission, clock()), 409, 'O envio fechou ou outra pessoa do trio já enviou.');
           const submittedAt = new Date(clock()).toISOString();
           current.submissions[cell] = {
-            ...source, tools, choices, submittedAt,
+            ...source, tools, toolUses, choices, submittedAt,
             previousPaths:[...(previous?.previousPaths || []), ...(previous?.path ? [previous.path] : [])],
             previousUrls:[...(previous?.previousUrls || []), ...(previous?.url ? [previous.url] : [])],
           };

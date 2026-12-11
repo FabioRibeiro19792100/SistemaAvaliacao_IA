@@ -1,4 +1,5 @@
 const crypto = require('crypto');
+const AI_TOOLS = require('../workshop-ai-tools.js');
 
 const ENVIRONMENT = process.env.WORKSHOP_ENVIRONMENT || 'producao';
 const SUPABASE_URL = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '';
@@ -42,7 +43,7 @@ const FORM_DEFINITIONS = {
       { id:'email', label:'E-mail utilizado na inscrição', type:'email', required:true },
       { id:'q1', label:'1. O protótipo do seu teaser está em qual dos formatos abaixo?', type:'radio', required:true, options:['Vídeo de até 30 segundos','Sequência de imagens / storyboard','Slide(s) estático(s) acompanhado de explicação por escrito'] },
       { id:'link', label:'Link para o arquivo ou protótipo', type:'url', required:true, help:'Garanta que a banca avaliadora tenha permissão para acessar seu conteúdo.' },
-      { id:'q2', label:'2. Quais ferramentas de IA e/ou programas de edição você utilizou para criar o seu teaser?', type:'checkbox', required:true, options:['ChatGPT','Gemini','Claude','Microsoft Copilot','Midjourney','Adobe Firefly','Runway','Google Veo / Flow','Sora','Kling AI','Pika','CapCut','Canva','ElevenLabs','Adobe Premiere Pro','Outra ferramenta'], other:{ option:'Outra ferramenta', field:'q2_other', error:'Informe qual é a outra ferramenta utilizada.' } },
+      { id:'q2', label:'2. Quais ferramentas de IA e/ou programas de edição você utilizou para criar o seu teaser?', type:'checkbox', required:true, options:[...AI_TOOLS,'Outra ferramenta'], other:{ option:'Outra ferramenta', field:'q2_other', error:'Informe qual é a outra ferramenta utilizada.' } },
       { id:'q3', label:'3. Conte como você utilizou a(s) ferramenta(s) assinalada(s) na criação do seu protótipo.', type:'textarea', required:true, max:750, help:'Para cada ferramenta, informe acesso gratuito, pago, teste, estudantil ou institucional e sua finalidade.' },
       { id:'q4', label:'4. Como foi a supervisão humana do seu processo de criação com uma ou mais ferramentas de IA?', type:'textarea', required:true, max:750, help:'Descreva prompts, testes, ajustes, intervenções e o papel das ferramentas, sem dados sensíveis.' },
       { id:'q5', label:'5. Quais limitações você encontrou durante a criação do seu protótipo?', type:'checkbox', required:true, options:['Limite de créditos ou tokens','Limitações da versão gratuita','Tempo insuficiente para concluir a proposta','Erros ou inconsistências geradas pela IA','Dificuldade para manter a consistência visual dos personagens','Dificuldade com prompts ou configurações','Problemas técnicos ou de conexão','Não encontrei limitações relevantes','Outro'], other:{ option:'Outro', field:'q5_other', error:'Informe qual foi a outra limitação encontrada.' } },

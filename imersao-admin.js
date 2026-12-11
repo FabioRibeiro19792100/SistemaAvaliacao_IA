@@ -12,6 +12,8 @@
   let stage = 0;
   let filter = 'todos';
   let search = '';
+  const draftGroups = new URLSearchParams(location.hash.slice(1)).get('trios')?.split(';').map(group => group.split(','));
+  let draftReviewed = false;
   const api = (action, fields) => request(action, token, fields);
 
   function notify(message, error = false) {
@@ -38,6 +40,20 @@
     return `./imersao.html?area=previa&missao=${index + 1}`;
   }
 
+  function reviewerPreview(id = '') {
+    return `./avaliacao.html?etapa=imersao-parecerista&previa=1${id ? '&parecerista=' + id : ''}`;
+  }
+
+  function compositionSummary(groups) {
+    return groups.map((group,index) => `<div class="colx"><h3>Trio ${index+1}</h3>
+      ${group.map(id => `<span>${e(roster.find(person => person.id === id)?.name)}</span>`).join('')}</div>`).join('');
+  }
+
+  function readAssignments(form) {
+    const fields = new FormData(form);
+    return current.teams.map(team => roster.filter(person => fields.get(person.id) === team.id).map(person => person.id));
+  }
+
   function control() {
     const rows = current.missions.map((mission, index) => {
       const got = count(index);
@@ -49,32 +65,48 @@
         <td data-l="Envios"><div class="env"><span class="v">${got} de 5 <small>(${got * 20}%)</small></span><div class="bar"><i style="width:${got * 20}%"></i></div></div></td>
         <td data-l="Último envio" class="num">${latest ? e(date(latest)) : '—'}</td>
         <td data-l="Link para os trios"><a class="alink" href="#links">Links por trio</a></td>
-        <td data-l="Ações"><div class="acts"><a class="alink" href="${preview(index)}">Ver como participante</a><button class="alink" type="button" data-missing="${index}">Ver quem falta (${5 - got})</button></div></td>
+        <td data-l="Ações"><div class="acts"><a class="alink" href="${preview(index)}">Ver como participante</a>
+          <button class="alink" type="button" data-missing="${index}">Ver quem falta (${5 - got})</button>
+          <button class="alink" type="button" data-instructions="${mission.id}">Editar missão</button></div></td>
       </tr>`;
     }).join('');
     const prepared = current.teams.filter(team => team.link);
     const mayEdit = current.status === 'preparacao' && !current.teams.some(team => team.presentation || team.videos.some(video => video.submittedAt));
-    return `<section><h2>Liberação das etapas</h2><div class="tbl"><table class="ctl">
+    return `<section><div class="row"><a class="btn ghost" href="#links">Links dos trios</a><a class="btn ghost" href="#pareceristas">Pareceristas</a></div>
+      <h2>Liberação das etapas</h2><div class="tbl"><table class="ctl">
       <colgroup><col class="c-et"><col class="c-ch"><col class="c-en"><col class="c-ul"><col class="c-lk"><col class="c-ac"></colgroup>
       <thead><tr><th>Etapa</th><th>Situação</th><th>Envios</th><th>Último envio</th><th>Link para os trios</th><th>Ações</th></tr></thead><tbody>${rows}</tbody>
       </table></div></section>
       <section id="links"><h2>Links dos trios</h2><div class="row"><a class="btn ghost" href="${preview()}">Ver formulário do trio</a>
-      ${mayEdit && !roster ? `<button class="btn" data-action="load-finalists" type="button">${prepared.length ? 'Editar composição' : 'Montar os cinco trios'}</button>` : ''}</div>
+      ${mayEdit && !roster ? `<button class="btn" data-action="load-finalists" type="button">${prepared.length ? 'Editar trios' : 'Cadastrar a composição dos trios'}</button>` : ''}</div>
       ${prepared.length ? `<div class="imersao-link-list">${prepared.map(team => `<div class="row"><b>Trio ${team.id}</b><span class="cap">${members(team)}</span>
         <div class="link"><input type="url" readonly value="${e(link('team', team.link))}" aria-label="Link do Trio ${team.id}"><button class="btn sm" data-copy-team="${team.id}" type="button">Copiar</button></div>
         <a class="alink" href="${e(link('team', team.link))}" target="_blank" rel="noopener">Abrir formulário</a></div>`).join('')}</div>`
-        : '<p class="cap">Os links aparecem aqui depois de salvar a composição dos cinco trios.</p>'}
-      ${roster ? `<form class="imersao-fields" data-form="teams"><div class="imersao-lista">${roster.map(person => {
-        const assigned = prepared.find(team => team.members.some(member => member.id === person.id));
+        : '<p class="cap">Cadastre quais finalistas pertencem a cada trio para gerar os cinco links.</p>'}
+      ${prepared.length ? '<p class="cap">Envie o mesmo link aos três integrantes. Eles o usam para todas as entregas.</p>' : ''}
+      ${roster ? `<form class="imersao-fields" data-form="teams">
+        ${draftReviewed && !prepared.length ? `<div class="cols3" id="draftGroups">${compositionSummary(draftGroups)}</div>` : ''}
+        <div class="imersao-lista">${roster.map(person => {
+        const assigned = prepared.find(team => team.members.some(member => member.id === person.id))?.id ||
+          (draftReviewed ? String(draftGroups.findIndex(group => group.includes(person.id)) + 1) : '');
         return `<label>${e(person.name)}<select name="${e(person.id)}" required><option value="">Selecione o trio</option>${current.teams.map(team =>
-          `<option value="${team.id}" ${assigned?.id === team.id ? 'selected' : ''}>Trio ${team.id}</option>`).join('')}</select></label>`;
+          `<option value="${team.id}" ${assigned === team.id ? 'selected' : ''}>Trio ${team.id}</option>`).join('')}</select></label>`;
       }).join('')}</div><div class="row"><button class="btn" type="submit">Salvar composição</button><button class="btn ghost" type="button" data-action="cancel-teams">Cancelar</button></div></form>` : ''}</section>
-      <section><h2>Briefings e acervo</h2>${current.missions.map(mission => `<details><summary>${e(mission.title)}</summary>
-        <form class="imersao-fields" data-form="materials" data-mission="${mission.id}">
-          <label class="confirm-field">Briefing<textarea name="briefing" maxlength="6000" required>${e(current.materials[mission.id]?.briefing)}</textarea></label>
-          <label class="confirm-field">Link do acervo<input type="url" name="asset" value="${e(current.materials[mission.id]?.asset)}" required></label>
-          <div><button class="btn" type="submit">Salvar materiais</button></div>
-        </form></details>`).join('')}</section>`;
+      ${reviewers()}`;
+  }
+
+  function reviewers() {
+    return `<section id="pareceristas"><h2>Pareceristas</h2><div class="row"><p class="cap">Cada parecerista avalia os cinco trios.</p>
+      <a class="btn ghost" href="${reviewerPreview()}">Ver prévia da ficha</a></div>
+      <div class="tbl"><table><thead><tr><th>Parecerista</th><th>Link individual</th><th>Ações</th></tr></thead><tbody>
+      ${current.reviewers.map((reviewer,index) => {
+        const canEdit = current.status !== 'encerrada' && !current.teams.some(team => team.reviews[index]);
+        return `<tr><td><b>${e(reviewer.name || `Parecerista ${index + 1}`)}</b>${reviewer.name ? '' : '<span class="em">A cadastrar</span>'}</td>
+          <td>${reviewer.link ? `<div class="link"><input type="url" readonly value="${e(link('reviewer',reviewer.link))}" aria-label="Link de ${e(reviewer.name)}">
+          <button class="btn sm" type="button" data-copy-reviewer="${reviewer.id}">Copiar</button></div>` : '—'}</td>
+          <td><div class="acts">${canEdit ? `<button class="alink" type="button" data-edit-reviewer="${reviewer.id}">${reviewer.link ? 'Editar nome' : 'Cadastrar'}</button>` : ''}
+          ${reviewer.link ? `<a class="alink" href="${reviewerPreview(reviewer.id)}">Ver ficha</a>` : ''}</div></td></tr>`;
+      }).join('')}</tbody></table></div></section>`;
   }
 
   function peopleRows() {
@@ -117,23 +149,18 @@
 
   function statistics() {
     const done = current.results.reduce((sum,row) => sum + row.done, 0);
+    const reviewers = current.reviewers.length;
+    const totalSheets = reviewers * current.teams.length;
     return `<section><h2>Estatísticas da Imersão</h2><div class="hl">${current.missions.map((mission,index) =>
       `<div><span class="v">${count(index)}<small> de 5</small></span><span class="c">${e(mission.title)}</span></div>`).join('')}
       <div><span class="v">${current.teams.filter(t => t.presentation).length}<small> de 5</small></span><span class="c">Apresentação final</span></div></div></section>
-      <section><h2>Banca final</h2><p class="cap">${done} de 15 fichas registradas</p>
-      <div class="cols3">${current.reviewers.map((reviewer,index) => `<form class="imersao-fields colx" data-form="reviewer" data-reviewer="${reviewer.id}">
-        <label class="confirm-field">Parecerista ${index + 1}<input name="name" maxlength="120" required value="${e(reviewer.name)}"></label>
-        ${reviewer.link ? `<div class="row"><button class="btn sm ghost" type="button" data-copy-reviewer="${reviewer.id}">Copiar link</button>
-        <a class="alink" href="${e(link('reviewer', reviewer.link))}" target="_blank" rel="noopener">Abrir ficha</a></div>` : ''}
-        ${current.status !== 'encerrada' && !current.teams.some(team => team.reviews[index])
-          ? `<div><button class="btn sm" type="submit">${reviewer.link ? 'Atualizar parecerista' : 'Cadastrar parecerista'}</button></div>` : ''}
-      </form>`).join('')}</div>
+      <section><h2>Banca final</h2><p class="cap">${done} de ${totalSheets} fichas registradas</p>
       <div class="tbl"><table><thead><tr><th>Trio</th><th>Fichas</th><th>Nota geral / 100</th></tr></thead><tbody>${current.results.map(row =>
-        `<tr><td>Trio ${row.id}</td><td>${row.done} de 3</td><td>${row.total == null ? '—' : (row.total / 3).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}</td></tr>`).join('')}</tbody></table></div>
+        `<tr><td>Trio ${row.id}</td><td>${row.done} de ${reviewers}</td><td>${row.total == null ? '—' : (row.total / reviewers).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}</td></tr>`).join('')}</tbody></table></div>
       ${current.status === 'preparacao' ? `<form class="imersao-fields" data-form="open">
-        <label><input type="checkbox" required> A Globo validou a ficha por trio, a média das três fichas e o desempate pelo primeiro critério.</label>
+        <label><input type="checkbox" required> Confirmo a média das seis fichas por trio e o desempate pelo primeiro critério.</label>
         <div><button class="btn" type="submit" ${current.reviewers.every(r => r.link) && current.teams.every(team => team.videos.every(v => v.submittedAt)) ? '' : 'disabled'}>Abrir banca</button></div></form>`
-      : current.status === 'aberta' ? `<div><button class="btn" data-action="close" type="button" ${done === 15 ? '' : 'disabled'}>Encerrar apuração</button></div>`
+      : current.status === 'aberta' ? `<div><button class="btn" data-action="close" type="button" ${done === totalSheets ? '' : 'disabled'}>Encerrar apuração</button></div>`
       : '<p class="cap">Apuração encerrada.</p>'}</section>`;
   }
 
@@ -164,16 +191,57 @@
       else if (error.status === 401) {
         sessionStorage.removeItem(adminKey);
         current = null;
+        if (dialog.open) dialog.close();
         render();
         view.querySelector('#loginError').textContent = error.message;
+      } else if (dialog.open && dialog.querySelector('#dialogError')) {
+        dialog.querySelector('#dialogError').textContent = error.message;
       } else notify(error.message, true);
     } finally { button.disabled = false; }
+  }
+
+  async function loadDraft() {
+    if (current.teams.some(team => team.link) || draftGroups?.length !== 5 || !draftGroups.every(group => group.length === 3)) return;
+    const ids = new Set(draftGroups.flat());
+    if (ids.size !== 15) return;
+    const { finalists } = await api('admin-finalists');
+    if (!finalists.every(person => ids.has(person.id))) throw new Error('A composição do plano não corresponde aos 15 finalistas da base.');
+    roster = finalists;
+    draftReviewed = true;
+  }
+
+  function editMission(id) {
+    const mission = current.missions.find(item => item.id === id);
+    const material = current.materials[id];
+    dialog.innerHTML = `<h2 id="detailsTitle">${e(mission.title)}</h2><p class="cap">Este conteúdo aparece no formulário do trio quando a missão abre.</p>
+      <form class="imersao-fields" data-form="materials" data-mission="${id}">
+        <label class="confirm-field">Instruções da missão<textarea name="briefing" maxlength="6000" required>${e(material?.briefing)}</textarea></label>
+        <label class="confirm-field">Link dos materiais (opcional)<input type="url" name="asset" value="${e(material?.asset)}"></label>
+        <p class="confirm-error" id="dialogError" role="status"></p>
+        <div class="row"><button class="btn" type="submit">Salvar missão</button><button class="btn ghost" type="button" data-close-dialog>Cancelar</button></div>
+      </form>`;
+    dialog.showModal();
+  }
+
+  function editReviewer(id) {
+    const person = current.reviewers.find(reviewer => reviewer.id === id);
+    dialog.innerHTML = `<h2 id="detailsTitle">${person.link ? 'Editar parecerista' : 'Cadastrar parecerista'}</h2>
+      <form class="imersao-fields" data-form="reviewer" data-reviewer="${id}">
+        <label class="confirm-field">Nome<input name="name" maxlength="120" required value="${e(person.name)}"></label>
+        <p class="confirm-error" id="dialogError" role="status"></p>
+        <div class="row"><button class="btn" type="submit">${person.link ? 'Salvar nome' : 'Cadastrar e gerar link'}</button><button class="btn ghost" type="button" data-close-dialog>Cancelar</button></div>
+      </form>`;
+    dialog.showModal();
   }
 
   document.addEventListener('click', event => {
     const button = event.target.closest('button');
     if (!button || !current) return;
-    const { screen:newScreen, action, copyTeam, copyReviewer, missing, filter:newFilter, stage:newStage, reopen, detail, play } = button.dataset;
+    const { screen:newScreen, action, copyTeam, copyReviewer, missing, filter:newFilter, stage:newStage,
+      reopen, detail, play, instructions, editReviewer:reviewer, closeDialog } = button.dataset;
+    if (closeDialog !== undefined) return dialog.close();
+    if (instructions) return editMission(instructions);
+    if (reviewer) return editReviewer(reviewer);
     if (newScreen) { screen = newScreen; notify(''); return render(); }
     if (missing !== undefined) { screen = 'pessoas'; filter = missing; search = ''; return render(); }
     if (newFilter) { filter = newFilter; return render(); }
@@ -219,7 +287,14 @@
     document.getElementById('peopleRows').innerHTML = peopleRows();
   });
 
-  view.addEventListener('submit', event => {
+  view.addEventListener('change', event => {
+    const summary = document.getElementById('draftGroups');
+    if (summary && event.target.form?.dataset.form === 'teams') {
+      summary.innerHTML = compositionSummary(readAssignments(event.target.form));
+    }
+  });
+
+  document.addEventListener('submit', event => {
     const form = event.target;
     if (!form.dataset.form) return;
     event.preventDefault();
@@ -229,32 +304,49 @@
         ({ token } = await api('admin-login', fields));
         current = await api('admin-status');
         sessionStorage.setItem(adminKey, token);
+        try { await loadDraft(); }
+        catch (error) { notify(error.message, true); }
       }
       if (form.dataset.form === 'teams') {
-        const assignments = current.teams.map(team => roster.filter(person => fields[person.id] === team.id).map(person => person.id));
+        const assignments = readAssignments(form);
         current = await api('admin-teams', { assignments });
         roster = null;
+        if (draftReviewed) history.replaceState(null, '', location.pathname + location.search);
+        draftReviewed = false;
         notify('Composição salva. Os links dos trios estão prontos.');
       }
       if (form.dataset.form === 'materials') {
         current = await api('admin-materials', { ...fields, missionId:form.dataset.mission });
-        notify('Materiais salvos.');
+        dialog.close();
+        notify('Missão salva.');
       }
-      if (form.dataset.form === 'reviewer') current = await api('admin-reviewer', { ...fields, reviewer:form.dataset.reviewer });
-      if (form.dataset.form === 'open' && confirm('Abrir as fichas para os três pareceristas?')) {
+      if (form.dataset.form === 'reviewer') {
+        current = await api('admin-reviewer', { ...fields, reviewer:form.dataset.reviewer });
+        dialog.close();
+        notify('Parecerista salvo. O link individual está no Controle.');
+      }
+      if (form.dataset.form === 'open' && confirm('Abrir as fichas para os seis pareceristas?')) {
         current = await api('admin-banca', { open:true, rulesConfirmed:true });
       }
       render();
+      if (form.dataset.form === 'login' && draftReviewed) document.getElementById('links').scrollIntoView();
     });
   });
 
   dialog.addEventListener('close', () => { dialog.replaceChildren(); });
   (async () => {
-    try { if (token) current = await api('admin-status'); }
+    try {
+      if (token) {
+        current = await api('admin-status');
+        await loadDraft();
+      }
+    }
     catch (error) {
       if (error.status === 401) sessionStorage.removeItem(adminKey);
       else notify(error.message, true);
     }
     render();
+    if (draftReviewed) document.getElementById('links').scrollIntoView();
+    else if (location.hash === '#pareceristas') document.getElementById('pareceristas')?.scrollIntoView();
   })();
 })();

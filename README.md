@@ -40,10 +40,10 @@ variáveis do projeto.
   `IMERSAO_ROSTER_ENVIRONMENT` para essa leitura. As entregas, fichas e links
   da Imersão continuam vinculados ao ambiente definido em `IMERSAO_ENVIRONMENT`.
 - No controle da Imersão, carregar os finalistas, conferir a composição
-  proposta e salvar os trios. Cadastrar os três pareceristas e os materiais
+  proposta e salvar os trios. Cadastrar os seis pareceristas e os materiais
   autorizados de cada missão antes de distribuir os links individuais.
 - Ensaiar o envio de um vídeo vertical não listado pelo YouTube e a
   reprodução em celulares. Os temas e materiais ficam visíveis a partir
   da abertura de cada missão, às 10h30 de Brasília. Confirmar
-  a regra da ficha, a média simples e o desempate com a Globo antes de abrir
-  a banca. O painel habilita o encerramento quando as 15 fichas estiverem salvas.
+  a regra da ficha, a média simples das seis fichas e o desempate com a Globo
+  antes de abrir a banca. O encerramento fica disponível após as 30 fichas.

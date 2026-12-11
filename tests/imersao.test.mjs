@@ -69,7 +69,7 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   const assignments = Array.from({ length:5 }, (_, i) => ids.slice(i * 3, i * 3 + 3));
   await call('admin-teams', admin({ assignments:[...assignments.slice(0,4), assignments[0]] }), 400);
   const { teams } = await call('admin-teams', admin({ assignments }));
-  for (const reviewer of ['1','2','3']) {
+  for (const reviewer of ['1','2','3','4','5','6']) {
     await call('admin-reviewer', admin({ reviewer, name:`Parecerista ${reviewer}` }));
   }
   const { reviewers } = await call('admin-status', admin());
@@ -101,15 +101,21 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
     }
     for (const team of teams) {
       const data = { token:team.link, missionId };
-      const fields = { ...data, checklist:true, tools:'Ferramenta de teste', choices:'Decisão de teste' };
+      const fields = { ...data, checklist:true, choices:'Decisão de teste' };
       if (team.id === '1' && missionId === 'campanha') {
         const { uploadUrl, receipt } = await call('upload-ticket', { ...data, bytes:2048 });
         const path = new URL(uploadUrl).pathname.split('/sign/')[1];
         objects.set(path, { size:2048, contentType:'video/mp4' });
         fields.receipt = receipt;
+        fields.tools = 'Ferramenta de teste';
       } else {
-        await call('submit-video', { ...fields, videoUrl:'https://example.test/watch?v=abcdef12345' }, 400);
+        fields.toolUses = [
+          { tool:'ChatGPT', use:'Rascunho de roteiro' },
+          { tool:'Outra ferramenta', name:'Editor local', use:'Montagem' },
+        ];
         fields.videoUrl = 'https://youtu.be/abcdef12345?si=exemplo';
+        await call('submit-video', { ...fields, videoUrl:'https://example.test/watch?v=abcdef12345' }, 400);
+        await call('submit-video', { ...fields, toolUses:[{ tool:'ChatGPT', use:' ' }] }, 400);
       }
       const { submittedAt } = await call('submit-video', fields);
       assert.equal((await call('submit-video', fields)).submittedAt, submittedAt);
@@ -133,9 +139,9 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   }
   const result = await call('admin-banca', admin({ open:false }));
   assert.equal(result.status, 'encerrada');
-  assert.deepEqual(result.results.map(r => r.done), [3,3,3,3,3]);
+  assert.deepEqual(result.results.map(r => r.done), [6,6,6,6,6]);
   assert.equal(result.results[0].id, '2');
-  assert.equal(result.results[0].total / 3, 93);
+  assert.equal(result.results[0].total / 6, 93);
   const view = await call('reviewer-status', { token:reviewers[0].link });
   assert.equal(view.teams[0].videos.length, 3);
   assert.equal(view.teams[0].presentation.url, 'https://example.test/apresentacao');
@@ -143,6 +149,9 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   assert.equal(view.teams[0].members[0].profile.period, '4º');
   assert.equal(view.teams[0].members[0].profile.prototype, 'https://example.test/prototipo');
   assert.equal(view.teams[0].sheet.points[0], 48);
+  assert.deepEqual(view.teams[1].videos[0].toolUses.map(({name,use}) => [name,use]), [
+    ['ChatGPT','Rascunho de roteiro'],['Editor local','Montagem'],
+  ]);
   assert.equal('results' in view, false);
   await call('save-grade', { token:reviewers[0].link, team:'1', points:[0,0,0,0,0] }, 409);
   await call('submit-presentation', { token:teams[0].link, link:'https://example.test/nova' }, 409);

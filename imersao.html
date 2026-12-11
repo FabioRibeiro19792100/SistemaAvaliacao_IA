@@ -21,21 +21,34 @@
   <style>
     body{margin:0}
     [hidden]{display:none!important}
-    .team-back{justify-self:start;color:var(--lav)}
+    .team-back{position:absolute;top:24px;right:24px;z-index:2;border:1px solid var(--lav2);padding:7px 10px;color:var(--lav);background:var(--band);font-size:13px;font-weight:600;text-decoration:none}
+    .team-back:hover{color:#fff;border-color:#fff}
+    .team-submit{margin-left:40px}
+    .team-deadline{border-left-color:var(--lime)}
+    .team-deadline b{font-size:17px}
+    .tool-uses{display:grid;gap:16px}
+    .tool-use{display:grid;gap:6px}
+    .tool-use label{font-size:14px;font-weight:600}
+    .tool-use textarea{min-height:88px}
     .team-copy{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
     .team-review{border:0;border-top:4px solid var(--key);width:min(640px,calc(100% - 32px));max-height:calc(100% - 48px)}
     .team-review:not([open]){display:none}
     .team-review::backdrop{background:rgba(18,8,46,.6)}
+    @media(max-width:690px){
+      .band:has(.team-back:not([hidden])) .band-in{padding-top:65px}
+      .team-back{top:14px;right:16px}
+    }
+    @media(max-width:600px){.team-submit{margin-left:0}}
   </style>
 </head>
 <body>
   <header class="band">
+    <a class="team-back" href="./imersao-admin.html" id="back" hidden>← Voltar ao painel</a>
     <svg class="burst" viewBox="0 0 200 200" aria-hidden="true"><g transform="translate(100 100)"></g></svg>
     <div class="band-in">
       <div class="brand"><b>Maratona de IA</b><span>Academia LED Globo</span><span>Imersão</span></div>
       <h1 id="title">Imersão</h1>
       <p class="sub" id="teamMembers" hidden></p>
-      <a class="team-back" href="./imersao-admin.html" id="back" hidden>← Voltar ao painel</a>
       <nav class="tabs" id="tabs" aria-label="Entregas do trio" hidden></nav>
     </div>
   </header>
@@ -47,6 +60,7 @@
   <div class="mbar" id="mbar" hidden></div>
   <dialog class="modal team-review" id="review" aria-labelledby="reviewTitle"></dialog>
   <script defer src="./imersao-client.js"></script>
+  <script defer src="./workshop-ai-tools.js"></script>
   <script defer src="./imersao-trio.js"></script>
 </body>
 </html>

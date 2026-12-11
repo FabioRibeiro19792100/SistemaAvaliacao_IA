@@ -21,12 +21,14 @@
   let current;
   let selected;
   let pending;
+  const otherTool = 'Outra ferramenta';
+  const toolOptions = [...WORKSHOP_AI_TOOLS, otherTool];
   const questions = [
     { key:'videoUrl', label:'Link do vídeo no YouTube', short:'Link do vídeo', type:'url',
       help:'Publique como não listado. O vídeo deve ser vertical e ter até 1 minuto.' },
-    { key:'tools', label:'Quais ferramentas de IA vocês usaram?', short:'Ferramentas de IA', type:'text', max:600 },
+    { key:'tools', label:'Quais ferramentas de IA vocês usaram?', short:'Ferramentas de IA', type:'tools' },
     { key:'choices', label:'Quais foram as escolhas criativas do trio?', short:'Escolhas criativas', type:'textarea', max:1600 },
-    { key:'checklist', label:'Conferimos que o link abre sem login e que o vídeo inclui legendas e recursos de acessibilidade.', short:'Conferência do vídeo', type:'checkbox' },
+    { key:'checklist', label:'Confirmamos que o link abre sem login e que o vídeo inclui legendas e recursos de acessibilidade.', short:'Conferência do vídeo', type:'checkbox' },
   ];
   const pitch = [{ key:'link', label:'Link da apresentação final', short:'Link da apresentação', type:'url',
     help:'Confiram se a banca consegue abrir o link.' }];
@@ -39,14 +41,51 @@
     feedback.hidden = !text;
   }
 
+  function selectedTools(values) {
+    return toolOptions.flatMap((tool,index) => values?.[`tool-${index}`] ? [{
+      tool, index, name:tool === otherTool ? (values.otherToolName || '').trim() : tool,
+      use:(values[`tool-use-${index}`] || '').trim(),
+    }] : []);
+  }
+
+  function usageFields(values) {
+    return selectedTools(values).map(({ tool,index,name,use }) => `<div class="tool-use">
+      ${tool === otherTool ? `<label for="otherToolName">Nome da outra ferramenta</label><input id="otherToolName" type="text" name="otherToolName" maxlength="100" value="${e(name)}" required>` : ''}
+      <label for="tool-use-${index}">Como usaram ${tool === otherTool ? 'essa ferramenta' : e(tool)}?</label>
+      <textarea id="tool-use-${index}" name="tool-use-${index}" maxlength="600" required>${e(use)}</textarea></div>`).join('');
+  }
+
+  function toolSummary(entries, legacy = '') {
+    return entries?.length ? entries.map(entry => `${entry.name} — ${entry.use}`).join('\n') : legacy;
+  }
+
+  function toolDraft(delivery) {
+    const values = { tools:delivery?.tools, toolUses:delivery?.toolUses };
+    for (const entry of delivery?.toolUses || []) {
+      const index = toolOptions.indexOf(entry.tool);
+      if (index < 0) continue;
+      values[`tool-${index}`] = 'on';
+      values[`tool-use-${index}`] = entry.use;
+      if (entry.tool === otherTool) values.otherToolName = entry.name;
+    }
+    return values;
+  }
+
   const formName = () => isPitch() ? 'Apresentação final' : current.missions[selected].title;
   function fieldMarkup(field, i, draft, readonly) {
     const value = draft?.[field.key] || '';
     const id = `delivery-${field.key}`;
     const label = `<label for="${id}">${e(field.label)}${readonly ? '' : ' <span class="req" aria-label="obrigatória">*</span>'}</label>`;
     if (field.type === 'checkbox') return readonly ? '' : `<div class="field" id="field-${field.key}"><div class="fh">
-      <span class="fn">${i + 1}</span>${label}</div><div class="body"><div class="opts"><label class="o">
-      <input id="${id}" type="checkbox" name="${field.key}" required ${value ? 'checked' : ''}> Confirmo a conferência do vídeo</label></div></div></div>`;
+      <span class="fn">${i + 1}</span><label class="o" for="${id}">
+      <input id="${id}" type="checkbox" name="${field.key}" required ${value ? 'checked' : ''}>
+      <span>${e(field.label)} <span class="req" aria-label="obrigatória">*</span></span></label></div></div>`;
+    if (field.type === 'tools') return `<div class="field" id="field-tools"><div class="fh">
+      <span class="fn">${i + 1}</span><span class="q" id="tools-label">${e(field.label)}${readonly ? '' : ' <span class="req" aria-label="obrigatória">*</span>'}</span></div>
+      <div class="body">${readonly ? `<p class="team-copy">${e(toolSummary(draft.toolUses,value))}</p>` : `
+        <div class="opts cols" role="group" aria-labelledby="tools-label">${toolOptions.map((tool,index) => `<label class="o"><input type="checkbox"
+          name="tool-${index}" data-tool="${index}" ${draft[`tool-${index}`] ? 'checked' : ''}><span>${e(tool)}</span></label>`).join('')}</div>
+        <div class="tool-uses" id="tool-uses">${usageFields(draft)}</div>`}</div></div>`;
     const control = field.type === 'textarea'
       ? `<textarea id="${id}" name="${field.key}" maxlength="${field.max}" ${readonly ? 'readonly' : 'required'}>${e(value)}</textarea>`
       : `<input id="${id}" name="${field.key}" type="${field.type}" value="${e(value)}" ${field.max ? `maxlength="${field.max}"` : ''} ${readonly ? 'readonly' : 'required'}>`;
@@ -65,7 +104,12 @@
       sink.textContent = `${String(values[field.key] || '').length} de ${field.max}`;
     }
     if (form.dataset.readonly) return;
-    const done = field => form.elements[field.key].validity.valid && String(values[field.key] || '').trim();
+    const tools = selectedTools(values);
+    const firstTool = form.querySelector('[data-tool="0"]');
+    firstTool?.setCustomValidity(tools.length ? '' : 'Selecione pelo menos uma ferramenta.');
+    const done = field => field.type === 'tools'
+      ? tools.length && tools.every(entry => entry.name && entry.use)
+      : form.elements[field.key].validity.valid && String(values[field.key] || '').trim();
     const total = fields().filter(done).length;
     const length = fields().length;
     const button = '<button class="btn" type="submit" form="deliveryForm">Revisar e enviar</button>';
@@ -98,12 +142,13 @@
     const delivery = isPitch() ? current.presentation : current.videos[selected];
     const open = isPitch() ? current.presentationOpen : delivery?.open;
     const intro = isPitch() ? 'Envie o link da apresentação que o trio vai usar na banca de sexta.' : mission.summary;
-    let html = preview ? '<div class="attn"><b>Prévia para a organização</b><span>Você pode testar a revisão e o envio.</span></div>' : '';
-    html += `<section class="intro"><h2>${e(formName())}</h2>${intro ? `<p>${e(intro)}</p>` : ''}
-      ${mission && !mission.locked ? `<p class="legend">Prazo de envio em ${e(date(mission.closesAt))} · horário de Brasília</p>` : ''}</section>`;
+    let html = `<section class="intro"><h2>${e(formName())}</h2>${intro ? `<p>${e(intro)}</p>` : ''}</section>`;
+    if (mission && !mission.locked && open) {
+      html += `<div class="attn team-deadline"><b>Prazo de entrega · ${e(date(delivery?.closesAt || mission.closesAt))}</b><span>Horário de Brasília</span></div>`;
+    }
     if (delivery?.materials) {
-      html += `<div class="attn"><b>Briefing</b><p class="team-copy">${e(delivery.materials.briefing)}</p>
-        <a class="linkbtn" href="${e(delivery.materials.asset)}" target="_blank" rel="noopener noreferrer">Abrir o acervo da missão</a></div>`;
+      html += `<div class="attn"><b>Instruções da missão</b><p class="team-copy">${e(delivery.materials.briefing)}</p>
+        ${delivery.materials.asset ? `<a class="linkbtn" href="${e(delivery.materials.asset)}" target="_blank" rel="noopener noreferrer">Abrir os materiais da missão</a>` : ''}</div>`;
     }
     if (delivery?.submittedAt) {
       html += `<div class="sentbar"><b>${preview ? 'Envio simulado' : 'Entrega registrada'}</b><span>${e(date(delivery.submittedAt))} · horário de Brasília</span>
@@ -111,11 +156,11 @@
     }
     if (open || delivery?.submittedAt) {
       const data = drafts.get(selected) || (isPitch() ? { link:delivery?.url } :
-        { videoUrl:delivery?.url, tools:delivery?.tools, choices:delivery?.choices });
+        { videoUrl:delivery?.url, choices:delivery?.choices, ...toolDraft(delivery) });
       html += `<form id="deliveryForm" ${open ? '' : 'data-readonly="1"'}>${open ? '<p class="legend"><span class="req">*</span> Indica pergunta obrigatória.</p>' : ''}
         <div class="group"><h3>${isPitch() ? 'Apresentação do trio' : 'Entrega da missão'}</h3>
         ${fields().map((field,i) => fieldMarkup(field,i,data,!open)).join('')}</div>
-        ${open ? '<div class="actions"><button class="btn" type="submit">Revisar e enviar</button><span class="legend">Você confere todas as respostas antes do envio.</span></div>' : ''}</form>`;
+        ${open ? '<div class="actions team-submit"><button class="btn" type="submit">Revisar e enviar</button><span class="legend">Você confere todas as respostas antes do envio.</span></div>' : ''}</form>`;
     } else {
       html += `<div class="attn"><b>${mission?.locked ? 'Envio ainda não liberado' : 'Envio fechado'}</b>
         ${mission?.locked ? `<span>Disponível em ${e(date(mission.opensAt))} · horário de Brasília</span>` : ''}
@@ -152,7 +197,11 @@
 
   formRoot.addEventListener('input', event => {
     if (event.target.form?.id !== 'deliveryForm') return;
-    drafts.set(selected, Object.fromEntries(new FormData(event.target.form)));
+    const form = event.target.form;
+    if (event.target.hasAttribute('data-tool')) {
+      form.querySelector('#tool-uses').innerHTML = usageFields(Object.fromEntries(new FormData(form)));
+    }
+    drafts.set(selected, Object.fromEntries(new FormData(form)));
     renderProgress();
   });
 
@@ -184,9 +233,15 @@
       return;
     }
     message();
-    pending = { values, pitch:isPitch(), index:selected };
+    const toolUses = selectedTools(values).map(({ tool,name,use }) => ({ tool,name,use }));
+    if (!isPitch() && (!toolUses.length || toolUses.some(entry => !entry.name || !entry.use))) {
+      message('Selecione uma ferramenta e descreva como cada uma foi usada.',true);
+      event.target.querySelector('#field-tools').scrollIntoView({ block:'center' });
+      return;
+    }
+    pending = { values, toolUses, pitch:isPitch(), index:selected };
     review.innerHTML = `<h2 id="reviewTitle">Revise antes de enviar</h2><div class="mb"><p>${e(formName())}</p><div class="rev">
-      ${fields().map((field,i) => `<div><span class="rn">${i+1}</span><span class="rq">${e(field.short)}</span><span class="ra">${e(field.type === 'checkbox' ? 'Confirmado' : values[field.key])}</span></div>`).join('')}</div></div>
+      ${fields().map((field,i) => `<div><span class="rn">${i+1}</span><span class="rq">${e(field.short)}</span><span class="ra">${e(field.type === 'checkbox' ? 'Confirmado' : field.type === 'tools' ? toolSummary(toolUses) : values[field.key])}</span></div>`).join('')}</div></div>
       <p class="err" id="reviewError" role="status"></p><div class="ma"><button class="btn ghost" type="button" value="edit">Voltar e editar</button>
       <button class="btn" type="button" value="confirm">Confirmar envio</button></div>`;
     review.showModal();
@@ -203,15 +258,18 @@
     const buttons = [...review.querySelectorAll('button')];
     buttons.forEach(item => { item.disabled = true; });
     try {
-      const { values, pitch:final, index } = pending;
+      const { values, toolUses, pitch:final, index } = pending;
       if (preview) {
-        const item = { url:final ? values.link : values.videoUrl, submittedAt:new Date().toISOString(), tools:values.tools, choices:values.choices };
+        const item = { url:final ? values.link : values.videoUrl, submittedAt:new Date().toISOString(), toolUses, choices:values.choices };
         if (final) current.presentation = item;
         else current.videos[index] = { ...current.videos[index], ...item, open:false };
       } else if (final) {
         await request('submit-presentation', token, { link:values.link });
       } else {
-        await request('submit-video', token, { ...values, missionId:current.missions[index].id, checklist:values.checklist === 'on' });
+        await request('submit-video', token, {
+          videoUrl:values.videoUrl, choices:values.choices, toolUses, missionId:current.missions[index].id,
+          checklist:values.checklist === 'on',
+        });
       }
       drafts.delete(index);
       pending = null;
