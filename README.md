@@ -24,7 +24,7 @@ do painel do Workshop. Em Controle, a organização confere os cinco trios e
 confirma a composição para liberar o link comum aos 15 finalistas. Cada pessoa
 escolhe seu nome, confirma o ano de nascimento cadastrado no Workshop e acessa
 as entregas do próprio trio. O painel registra quem enviou cada entrega.
-O botão “Simular acesso do trio” abre uma prévia autenticada com o ano fictício
+O botão “Simular identificação” abre uma prévia autenticada com o ano fictício
 2000. Os links dos pareceristas usam a tela de avaliação do sistema.
 A área exige a
 função `/api/imersao`, então o servidor HTTP estático não atende ao fluxo de

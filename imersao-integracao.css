@@ -1,5 +1,9 @@
-#view-avaliacao.imersao-reviewer .imersao-member-list{list-style:none;margin:0;padding:4px 14px 10px 34px}
-#view-avaliacao.imersao-reviewer .imersao-member-list button{display:block;width:100%;text-align:left;padding:8px 9px;border:0;background:none;color:#38255D;font-family:inherit;font-size:12px;font-weight:600;line-height:1.4;text-transform:uppercase;cursor:pointer}
+#view-avaliacao.imersao-reviewer .imersao-queue-trio{--queue-pad:24px;--queue-gap:7px;--queue-status:18px;--queue-edge:3px;min-width:0}
+#view-avaliacao.imersao-reviewer .imersao-queue-trio .reviewer-queue-item{display:grid;grid-template-columns:var(--queue-status) minmax(0,1fr);gap:var(--queue-gap);padding-inline:var(--queue-pad);border-left-width:var(--queue-edge)}
+#view-avaliacao.imersao-reviewer .imersao-queue-trio .reviewer-queue-item .reviewer-queue-status{width:var(--queue-status)}
+#view-avaliacao.imersao-reviewer .imersao-member-list{list-style:none;margin:0;padding:2px 0 8px}
+#view-avaliacao.imersao-reviewer.reviewer-direct-mode .imersao-member-list button{display:block;width:100%;min-width:0;padding:6px var(--queue-pad) 6px calc(var(--queue-pad) + var(--queue-status) + var(--queue-gap) + var(--queue-edge));border:0;background:none;color:#584671;font-family:inherit;font-size:13px;font-weight:500;line-height:1.4;text-align:left;text-transform:uppercase;cursor:pointer}
+#view-avaliacao.imersao-reviewer .imersao-member-list button span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #view-avaliacao.imersao-reviewer .imersao-member-list button:hover{background:#EDE6F8}
 #view-avaliacao.imersao-reviewer .imersao-member-list button:focus-visible{outline:2px solid #6A48F0;outline-offset:0}
 .results-stats-drawer.imersao-member-drawer{inset:0 0 0 auto;width:min(880px,100%);height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;color:#241B31;font-family:Inter,system-ui,sans-serif}
@@ -57,8 +61,7 @@ body:has(#view-avaliacao.imersao-reviewer.active) #footerBar :is(#btnSalvarAvali
   #view-avaliacao.imersao-reviewer.reviewer-direct-mode .aval-split-grid { display:grid; grid-template-columns:minmax(0,1fr) }
   #view-avaliacao.imersao-reviewer.reviewer-direct-mode .reviewer-eval-queue { height:auto; padding:10px 0 }
   #view-avaliacao.imersao-reviewer.reviewer-direct-mode .reviewer-queue-list { display:flex; overflow-x:auto; overflow-y:hidden }
-  #view-avaliacao.imersao-reviewer .imersao-queue-trio { flex:0 0 auto; min-width:105px; max-width:240px }
-  #view-avaliacao.imersao-reviewer.reviewer-direct-mode .fila button { width:auto; flex:0 0 auto; padding:6px 14px }
+  #view-avaliacao.imersao-reviewer .imersao-queue-trio { --queue-pad:14px; flex:0 0 auto; min-width:105px; max-width:240px }
   #view-avaliacao.imersao-reviewer.reviewer-direct-mode .imersao-queue-trio button { width:100% }
   #view-avaliacao.imersao-reviewer.reviewer-direct-mode .aval-side-panel,
   #view-avaliacao.imersao-reviewer.reviewer-direct-mode .aval-main-panel,

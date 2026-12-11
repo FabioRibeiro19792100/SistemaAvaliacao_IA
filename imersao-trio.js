@@ -160,7 +160,7 @@
       title.textContent = 'Imersão';
       names.hidden = teamSession.hidden = side.hidden = mobile.hidden = true;
       formRoot.innerHTML = preview
-        ? '<section class="intro"><h2>Prévia da Imersão</h2><p>Entre no painel para abrir a simulação de acesso.</p><a href="./imersao-admin.html">Abrir painel</a></section>'
+        ? '<section class="intro"><h2>Prévia da Imersão</h2><p>Entre no painel para abrir a simulação de acesso.</p><a href="./imersao-admin.html#simular">Abrir painel</a></section>'
         : '<section class="intro"><h2>Acesso à Imersão</h2><p>Identifique-se para acessar as entregas do seu trio.</p></section>';
       return;
     }

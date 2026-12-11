@@ -88,7 +88,7 @@
   function memberList(team) {
     return `<ul class="imersao-member-list" id="imersao-members-${team.id}">
       ${team.members.map(person => `<li><button type="button" data-action="profile" data-team="${team.id}"
-        data-member="${esc(person.id)}" aria-haspopup="dialog">${esc(person.name)}</button></li>`).join('')}
+        data-member="${esc(person.id)}" aria-haspopup="dialog" title="${esc(person.name)}"><span>${esc(person.name)}</span></button></li>`).join('')}
     </ul>`;
   }
 
