@@ -56,7 +56,8 @@
   const dayFormatter = new Intl.DateTimeFormat('pt-BR', { timeZone:'America/Sao_Paulo', day:'2-digit', month:'2-digit' });
   const questions = [
     { key:'videoUrl', label:'Link do vídeo no YouTube', short:'Link do vídeo', type:'url',
-      help:'Publique como não listado. O vídeo deve ser vertical e ter até 1 minuto.' },
+      help:'Publique como não listado. O vídeo deve ser vertical e ter até 1 minuto.',
+      reminder:'Antes de enviar, revise as legendas e confira se os textos do vídeo estão legíveis e têm bom contraste na tela do celular.' },
     { key:'tools', label:'Quais ferramentas de IA vocês usaram?', short:'Ferramentas de IA', type:'tools' },
     { key:'choices', label:'Quais foram as escolhas criativas do trio?', short:'Escolhas criativas', type:'textarea', max:1600 },
     { key:'checklist', label:videoChecklistLabel, short:'Conferência do vídeo', type:'checkbox' },
@@ -208,11 +209,13 @@
         <div class="opts cols" role="group" aria-labelledby="tools-label">${toolOptions.map((tool,index) => `<label class="o"><input type="checkbox"
           name="tool-${index}" data-tool="${index}" ${draft[`tool-${index}`] ? 'checked' : ''}><span>${e(tool)}</span></label>`).join('')}</div>
         <div class="tool-uses" id="tool-uses">${usageFields(draft)}</div>`}</div></div>`;
+    const reminder = !readonly && field.reminder;
     const control = field.type === 'textarea'
       ? `<textarea id="${id}" name="${field.key}" maxlength="${field.max}" ${readonly ? 'readonly' : 'required'}>${e(value)}</textarea>`
-      : `<input id="${id}" name="${field.key}" type="${field.type}" value="${e(value)}" ${field.max ? `maxlength="${field.max}"` : ''} ${readonly ? 'readonly' : 'required'}>`;
+      : `<input id="${id}" name="${field.key}" type="${field.type}" value="${e(value)}" ${field.max ? `maxlength="${field.max}"` : ''} ${reminder ? `aria-describedby="${id}-help ${id}-reminder"` : ''} ${readonly ? 'readonly' : 'required'}>`;
     return `<div class="field" id="field-${field.key}"><div class="fh"><span class="fn">${i + 1}</span>${label}</div>
-      <div class="body">${field.help && !readonly ? `<p class="help">${e(field.help)}</p>` : ''}${control}
+      <div class="body">${field.help && !readonly ? `<p class="help" id="${id}-help">${e(field.help)}</p>` : ''}${control}
+      ${reminder ? `<p class="help" id="${id}-reminder">${e(reminder)}</p>` : ''}
       ${field.max ? `<div class="count"><span>Até ${field.max} caracteres</span><span class="n" data-count="${field.key}"></span></div>` : ''}</div></div>`;
   }
 
