@@ -102,16 +102,21 @@ function httpsLink(value) {
   }
 }
 
+function averageScores(sheets) {
+  // Fichas antigas já trazem a parcela ponderada na escala de 0 a 100.
+  const sums = criteria.map(({ weight }, i) => sheets.reduce((sum, sheet) =>
+    sum + (sheet.scores ? sheet.scores[i] * weight : sheet.points[i] * 4), 0));
+  return {
+    scores:sums.map((sum,i) => sum / (sheets.length * criteria[i].weight)),
+    total:sums.reduce((sum,value) => sum + value,0) / (sheets.length * 100),
+  };
+}
+
 function tally(state) {
   return teamIds.map(id => {
     const sheets = reviewerIds.map(reviewer => state.grades[`${reviewer}:${id}`]).filter(Boolean);
     const done = sheets.length;
-    // Fichas antigas já trazem a parcela ponderada na escala de 0 a 100.
-    const sums = done === reviewerIds.length ? criteria.map(({ weight }, i) => sheets.reduce((sum, sheet) =>
-      sum + (sheet.scores ? sheet.scores[i] * weight : sheet.points[i] * 4), 0)) : null;
-    const weightedTotal = sums?.reduce((sum, value) => sum + value, 0) ?? null;
-    const scores = sums?.map((sum,i) => sum / (reviewerIds.length * criteria[i].weight)) ?? null;
-    return { id, done, scores, total:weightedTotal == null ? null : weightedTotal / (reviewerIds.length * 100) };
+    return { id, done, ...(done === reviewerIds.length ? averageScores(sheets) : { scores:null,total:null }) };
   }).sort((a, b) => (b.total ?? -1) - (a.total ?? -1) || (b.scores?.[0] ?? -1) - (a.scores?.[0] ?? -1));
 }
 
@@ -144,7 +149,8 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
     const parts = typeof value === 'string' ? value.split('.') : [];
     check(parts.length === 2 && equalSecret(parts[1], sign(parts[0])), 401, 'Acesso à Imersão inválido.');
     const data = JSON.parse(Buffer.from(parts[0], 'base64url'));
-    check(data.environment === environment && data.role === role && data.expires > clock(), 401, 'Acesso à Imersão expirado ou inválido.');
+    const allowedRoles = Array.isArray(role) ? role : [role];
+    check(data.environment === environment && allowedRoles.includes(data.role) && data.expires > clock(), 401, 'Acesso à Imersão expirado ou inválido.');
     return data;
   }
   const accessLink = (role, id, version) => ticket({ role, id, version, expires:accessClosesAt });
@@ -261,6 +267,7 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
       })),
       reviewers:reviewerIds.map(id => addLink('reviewer', id, state.reviewers[id] || {})),
       rehearsalAccess:ticket({ role:'rehearsal-invite', expires:now + 24 * 3600_000 }),
+      rehearsalReviewerAccess:ticket({ role:'rehearsal-reviewer', expires:now + 24 * 3600_000 }),
       results:tally(state),
     };
   }
@@ -405,6 +412,15 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
     return { tools, toolUses, choices:stringField(body.choices, 1600, 'escolhas criativas') };
   }
 
+  function gradeSheet(body) {
+    check(Array.isArray(body.scores) && body.scores.length === criteria.length &&
+      body.scores.every(score => Number.isInteger(score) && score >= 1 && score <= 4),
+      400, 'Selecione uma nota de 1 a 4 em cada critério.');
+    const comment = String(body.comment || '').trim();
+    check(comment.length <= 1600, 400, 'A observação aceita até 1.600 caracteres.');
+    return { scores:body.scores, comment, savedAt:new Date(clock()).toISOString() };
+  }
+
   function rehearsalView(state) {
     const test = state.rehearsal || {};
     return { ...rehearsalTeam, presentation:test.presentation || null,
@@ -416,12 +432,24 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
   }
 
   async function rehearse(action, token, body) {
-    if (['rehearsal-access','rehearsal-login','rehearsal-reviewer'].includes(action)) {
+    if (action === 'rehearsal-reviewer') {
+      const access = readTicket(token,['rehearsal-reviewer','rehearsal-invite']);
+      const { state } = await load(rehearsalEvent);
+      return { missions, criteria, status:'aberta', name:'Parecerista de teste', readOnly:access.role !== 'rehearsal-reviewer',
+        teams:[{ ...rehearsalView(state), sheet:state.rehearsal?.sheet || null }] };
+    }
+    if (action === 'rehearsal-save-grade') {
+      readTicket(token,'rehearsal-reviewer');
+      check(body.team === rehearsalTeam.id, 400, 'Trio de teste inválido.');
+      const sheet = gradeSheet(body);
+      return update(state => {
+        (state.rehearsal ||= {}).sheet = sheet;
+        return { sheet };
+      }, rehearsalEvent);
+    }
+    if (['rehearsal-access','rehearsal-login'].includes(action)) {
       const invite = readTicket(token,'rehearsal-invite');
       if (action === 'rehearsal-access') return { members:rehearsalTeam.members };
-      if (action === 'rehearsal-reviewer') {
-        return { missions, criteria, status:'aberta', name:'Ficha de teste', teams:[rehearsalView((await load(rehearsalEvent)).state)] };
-      }
       check(rehearsalTeam.members.some(person => person.id === body.memberId), 400, 'Escolha um integrante do trio de teste.');
       check(Number(body.birthYear) === 2000, 401, 'Use o ano de teste 2000.');
       return { token:ticket({ role:'rehearsal-session', memberId:body.memberId, nonce:randomUUID(), expires:Math.min(invite.expires,clock() + 8 * 3600_000) }) };
@@ -483,6 +511,23 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
       if (typeof action === 'string' && action.startsWith('admin-')) {
         readTicket(token, 'admin');
         if (action === 'admin-status') return send(200, adminView((await load()).state));
+        if (action === 'admin-final-results') {
+          const [{ state }, { state:test }] = await Promise.all([load(),load(rehearsalEvent)]);
+          const sheet = test.rehearsal?.sheet;
+          let rank = null;
+          const result = tally(state);
+          const teams = result.map((entry,i) => {
+            if (state.status === 'encerrada' && entry.total != null) {
+              const previous = result[i - 1];
+              if (!previous || previous.total !== entry.total || previous.scores?.[0] !== entry.scores?.[0]) rank = i + 1;
+            }
+            return { ...entry, rank, members:state.teams[entry.id]?.members || [] };
+          });
+          return send(200, { status:state.status, criteria, reviewerCount:reviewerIds.length, teams,
+            rehearsal:sheet ? { ...averageScores([sheet]), savedAt:sheet.savedAt } : null,
+            rehearsalReviewerAccess:ticket({ role:'rehearsal-reviewer', expires:clock() + 24 * 3600_000 }),
+          });
+        }
         if (action === 'admin-finalists') {
           const roster = await finalists();
           return send(200, { finalists:roster, proposal:proposedTeams(roster) });
@@ -676,15 +721,11 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
             })),
           });
         }
-        check(teamIds.includes(team) && Array.isArray(body.scores) && body.scores.length === criteria.length &&
-          body.scores.every(score => Number.isInteger(score) && score >= 1 && score <= 4),
-          400, 'Selecione uma nota de 1 a 4 em cada critério.');
-        const comment = String(body.comment || '').trim();
-        check(comment.length <= 1600, 400, 'A observação aceita até 1.600 caracteres.');
+        check(teamIds.includes(team), 400, 'Trio inválido.');
+        const sheet = gradeSheet(body);
         return send(200, await update(current => {
           access(current, 'reviewer', token);
           check(current.status === 'aberta', 409, 'A banca não está recebendo avaliações.');
-          const sheet = { scores:body.scores, comment, savedAt:new Date(clock()).toISOString() };
           current.grades[`${id}:${team}`] = sheet;
           return { sheet };
         }));

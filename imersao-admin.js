@@ -108,7 +108,13 @@
     return `<section id="teste-mastertech"><h2>Trio de teste · Mastertech</h2>
       <p class="cap">Escolha Pessoa 1, Pessoa 2 ou Pessoa 3 e use o ano 2000. As três missões e a apresentação estão disponíveis para o teste.</p>
       <div class="row"><a class="btn" href="${e(link('rehearsal-team',current.rehearsalAccess))}" target="_blank" rel="noopener noreferrer">Abrir formulário de teste</a>
-      <a class="btn ghost" href="${e(link('rehearsal-reviewer',current.rehearsalAccess))}" target="_blank" rel="noopener noreferrer">Ver ficha de teste</a></div></section>`;
+      ${rehearsalReviewerLink()}</div></section>`;
+  }
+
+  function rehearsalReviewerLink() {
+    return current.rehearsalReviewerAccess
+      ? `<a class="btn ghost" href="${e(link('rehearsal-reviewer',current.rehearsalReviewerAccess))}" target="_blank" rel="noopener noreferrer">Parecerista de teste</a>`
+      : '';
   }
 
   function control() {
@@ -138,7 +144,7 @@
 
   function reviewers() {
     return `<section id="pareceristas"><h2>Pareceristas</h2><div class="row"><p class="cap">Cada parecerista avalia os cinco trios.</p>
-      <a class="btn ghost" href="${reviewerPreview()}">Ver prévia da ficha</a></div>
+      <a class="btn ghost" href="${reviewerPreview()}">Ver prévia da ficha</a>${rehearsalReviewerLink()}</div>
       <div class="tbl"><table><thead><tr><th>Parecerista</th><th>Link individual</th><th>Ações</th></tr></thead><tbody>
       ${current.reviewers.map((reviewer,index) => {
         const canEdit = current.status !== 'encerrada' && !current.teams.some(team => team.reviews[index]);

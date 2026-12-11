@@ -169,7 +169,7 @@
   function reviewerPage() {
     const teams = current?.teams || [];
     const team = teams.find(item => item.id === currentTeam) || teams[0];
-    const locked = current?.status !== 'aberta';
+    const locked = current?.status !== 'aberta' || current.readOnly;
     const evidence = document.getElementById('avalGridSplit');
     const grade = document.getElementById('critGridSplit');
     const identity = document.getElementById('reviewerEvalIdentity');
@@ -213,7 +213,7 @@
         </section>`).join('')}
         ${team.sheet?.points && !locked ? '<p class="workshop-evidence-sub">Ficha da escala anterior. Para editar, escolha as novas notas.</p>' : ''}
         <div class="parecer-box"><textarea aria-label="Observação opcional" placeholder="Registre uma observação complementar sobre esta avaliação." name="comment" maxlength="1600" ${locked ? 'disabled' : ''}>${esc(team.sheet?.comment)}</textarea></div>
-        ${locked ? '<p>A banca foi encerrada.</p>' : ''}
+        ${current.readOnly ? '<p>Ficha de teste disponível para consulta.</p>' : locked ? '<p>A banca foi encerrada.</p>' : ''}
       </form>`;
   }
 
@@ -287,18 +287,19 @@
     const form = event.target;
     if (form.id !== 'imersaoGradeForm') return;
     event.preventDefault();
+    if (current?.readOnly || current?.status !== 'aberta') return;
     saveButton.disabled = true;
     const fields = new FormData(form);
     try {
       const scores = current.criteria.map((_, i) => REVIEWER_SCORE_LABELS.indexOf(fields.get(`score${i}`)) + 1);
       const team = form.dataset.team;
       const comment = fields.get('comment');
-      const sheet = preview ? { scores, comment, savedAt:new Date().toISOString() }
-        : (await api('save-grade', { team, scores, comment })).sheet;
+      const sheet = preview && !rehearsal ? { scores, comment, savedAt:new Date().toISOString() }
+        : (await api(rehearsal ? 'rehearsal-save-grade' : 'save-grade', { team, scores, comment })).sheet;
       current.teams.find(item => item.id === team).sheet = sheet;
       delete form.dataset.dirty;
       reviewerPage();
-      notify(preview ? 'Nota preenchida na prévia.' : `Avaliação do Trio ${team} registrada.`);
+      notify(rehearsal ? 'Avaliação de teste registrada.' : preview ? 'Nota preenchida na prévia.' : `Avaliação do Trio ${team} registrada.`);
     } catch(error) { notify(error.message); }
     finally { saveButton.disabled = false; }
   });

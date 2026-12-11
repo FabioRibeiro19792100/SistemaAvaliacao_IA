@@ -26,6 +26,8 @@
 <script src="./vendor/supabase.js"></script>
 <link rel="stylesheet" href="./imersao-integracao.css">
 <script defer src="./imersao.js"></script>
+<script defer src="./imersao-client.js"></script>
+<script defer src="./imersao-resultado-final.js"></script>
 <style>
 /* ══════════════════════════════════════════════
    TEMAS — CSS CUSTOM PROPERTIES
@@ -705,6 +707,28 @@ body {
 .snav:hover,.snav.active{color:#fff}
 .subnav a.snav{color:#D9CCFF!important}
 .subnav a.snav:hover{color:#fff!important}
+.snav-spaces{
+  display:flex;
+  flex:0 0 auto;
+  align-items:center;
+  gap:8px;
+  padding-left:14px;
+  margin-block:9px;
+  border-left:1px solid rgba(217,204,255,.32);
+}
+.subnav .snav-spaces .snav{
+  height:30px;
+  margin:0;
+  padding:0 9px;
+  border:1px solid var(--space-border);
+  background:var(--space-bg);
+  color:var(--space-text)!important;
+  font-size:12px;
+  text-decoration:none;
+}
+.subnav .snav-spaces .snav:hover{background:var(--space-border);color:#fff!important}
+.snav-space-workshop{--space-bg:#3B2277;--space-border:#7955B2;--space-text:#F0E5FF}
+.snav-space-imersao{--space-bg:#154946;--space-border:#357975;--space-text:#D4FFF3}
 .snav.active{background:transparent;border-top-color:#BCFF4D}
 .snav.active::after{display:none}
 .snav-right{
@@ -5085,17 +5109,17 @@ body:has(#view-avaliacao.reviewer-direct-mode.active) #btnProximaPendente{displa
 }
 
 /* Estrutura única para todas as grades administrativas. */
-:is(#view-resultados,#view-banca){
+:is(#view-resultados,#view-banca,#view-resultado-final){
   padding:12px 32px 56px!important;
   background:#fff;
 }
-:is(#view-resultados,#view-banca) > div{
+:is(#view-resultados,#view-banca,#view-resultado-final) > div{
   width:100%;
   max-width:1600px!important;
   margin:0 auto!important;
   padding:0!important;
 }
-:is(#view-resultados,#view-banca) .admin-grid-head{
+:is(#view-resultados,#view-banca,#view-resultado-final) .admin-grid-head{
   display:flex;
   align-items:center;
   justify-content:space-between;
@@ -5105,7 +5129,7 @@ body:has(#view-avaliacao.reviewer-direct-mode.active) #btnProximaPendente{displa
   margin:0!important;
   box-sizing:border-box;
 }
-:is(#view-resultados,#view-banca) .admin-grid-head .page-title{
+:is(#view-resultados,#view-banca,#view-resultado-final) .admin-grid-head .page-title{
   margin:0;
   white-space:nowrap;
 }
@@ -5175,8 +5199,8 @@ body:has(#view-avaliacao.reviewer-direct-mode.active) #btnProximaPendente{displa
 :is(#view-resultados,#view-banca) .results-table thead tr:first-child th{height:64px!important}
 :is(#view-resultados,#view-banca) .results-table tbody > tr:not(.sub-row) > td{height:96px!important}
 @media (max-width:900px){
-  :is(#view-resultados,#view-banca){padding:8px 16px 40px!important}
-  :is(#view-resultados,#view-banca) .admin-grid-head{align-items:flex-start;flex-direction:column;padding:8px 0 12px!important}
+  :is(#view-resultados,#view-banca,#view-resultado-final){padding:8px 16px 40px!important}
+  :is(#view-resultados,#view-banca,#view-resultado-final) .admin-grid-head{align-items:flex-start;flex-direction:column;padding:8px 0 12px!important}
   :is(#view-resultados,#view-banca) .admin-grid-head-actions{width:100%;justify-content:flex-start;overflow-x:auto}
   :is(#view-resultados,#view-banca) .results-top-sticky{padding:0 0 10px!important}
 }
@@ -5206,15 +5230,18 @@ body:has(#view-avaliacao.reviewer-direct-mode.active) #btnProximaPendente{displa
 </div>
 
 <div class="subnav" id="mainSubnav" style="display:none">
+  <div class="snav" data-view="dashboard"><span class="icon icon-sm"><i class="ti ti-chart-bar"></i></span>Dashboard</div>
   <div class="snav" data-view="resultados"><span class="icon icon-sm"><i class="ti ti-chart-histogram"></i></span>Resultados</div>
   <div class="snav" data-view="banca"><span class="icon icon-sm"><i class="ti ti-users-group"></i></span>Banca dos 80</div>
   <div class="snav" data-view="finalistas"><span class="icon icon-sm"><i class="ti ti-rosette-discount-check"></i></span>Próxima fase</div>
-  <div class="snav" data-view="dashboard"><span class="icon icon-sm"><i class="ti ti-chart-bar"></i></span>Dashboard</div>
+  <div class="snav" data-view="resultado-final"><span class="icon icon-sm" aria-hidden="true"><i class="ti ti-trophy"></i></span>Resultado final</div>
   <div class="snav" data-view="pareceristas" style="display:none"><span class="icon icon-sm"><i class="ti ti-arrows-left-right"></i></span>Pareceristas e atribuições</div>
   <div class="snav" data-view="auditoria" style="display:none"><span class="icon icon-sm"><i class="ti ti-shield-check"></i></span>Auditoria</div>
   <div class="snav" data-view="config" style="display:none"><span class="icon icon-sm"><i class="ti ti-adjustments-horizontal"></i></span>Configurações</div>
-  <a class="snav" href="./workshop-admin.html" style="text-decoration:none;color:inherit"><span class="icon icon-sm"><i class="ti ti-school"></i></span>Workshop</a>
-  <a class="snav" href="./imersao-admin.html" style="text-decoration:none;color:inherit"><span class="icon icon-sm"><i class="ti ti-users-group"></i></span>Imersão</a>
+  <div class="snav-spaces" role="group" aria-label="Espaços da Maratona">
+    <a class="snav snav-space-workshop" href="./workshop-admin.html"><span class="icon icon-sm" aria-hidden="true"><i class="ti ti-school"></i></span>Workshop</a>
+    <a class="snav snav-space-imersao" href="./imersao-admin.html"><span class="icon icon-sm" aria-hidden="true"><i class="ti ti-users-group"></i></span>Imersão</a>
+  </div>
   <div class="snav-right">
     <button class="snav snav-report" type="button" onclick="openResultsReport()"><span class="icon icon-sm"><i class="ti ti-file-analytics"></i></span>Report Final — Fase 1</button>
     <button class="snav snav-report snav-contacts-report" type="button" onclick="openContactsReport()" title="Abrir a lista de contatos das pessoas selecionadas"><span class="icon icon-sm"><i class="ti ti-address-book"></i></span>Lista dos 80+ (contatos)</button>
@@ -5704,6 +5731,15 @@ body:has(#view-avaliacao.reviewer-direct-mode.active) #btnProximaPendente{displa
 </div>
 
 <div class="view" id="view-workshop"></div>
+<div class="view" id="view-resultado-final">
+  <div>
+    <header class="admin-grid-head">
+      <h2 class="page-title">Resultado final da Imersão</h2>
+      <div id="imersaoFinalStatus" role="status"></div>
+    </header>
+    <div id="imersaoFinalContent"></div>
+  </div>
+</div>
 
 <div class="results-drawer-backdrop" id="resultsDrawerBackdrop" onclick="closeResultsStatsDrawer()"></div>
 <aside class="results-stats-drawer" id="resultsStatsDrawer" aria-hidden="true">
@@ -6655,7 +6691,7 @@ const BANCA_INITIAL_SCORE_KEY = 'maratonaia_banca_include_initial_score_v1';
 const WORKSHOP_ROSTER_KEY = 'maratona-ia-workshop-roster-v1';
 const FINAL_SELECTION_LIMIT = 15;
 const ADMIN_VIEWS = ['pareceristas', 'auditoria', 'config', 'workshop'];
-const VIEWER_VIEWS = ['dashboard', 'resultados', 'selecionados', 'banca', 'finalistas', 'portal', 'avaliacao'];
+const VIEWER_VIEWS = ['dashboard', 'resultados', 'selecionados', 'banca', 'finalistas', 'resultado-final', 'portal', 'avaliacao'];
 const RESULTS_VIEW_TEMPORARILY_HIDDEN = false;
 
 // ═══ ESTADO ═══════════════════════════════════════════════
@@ -7095,6 +7131,7 @@ function showView(v, opts = {}) {
 
   if (v === 'banca' || v === 'finalistas') bancaViewMode = v;
   activateView(v);
+  if (v === 'resultado-final') window.loadImersaoFinalResults?.();
 
   if (v === 'avaliacao') {
     if (!currentParId || !currentInscId) {
@@ -15603,7 +15640,7 @@ async function tentarCarregarArquivoPadrao(opts = {}) {
     tentativasCargaBase = 0;
     if (forceAdmin) {
       enterAdminShell(successView);
-    } else if (!currentParId) {
+    } else if (!currentParId && !preserveFinalResultsView()) {
       showView('resultados');
     }
     return true;
@@ -16940,6 +16977,11 @@ function applyStartupRouteState() {
   return hasViewerAccess() ? 'resultados' : 'login';
 }
 
+function preserveFinalResultsView() {
+  return currentActiveViewName() === 'resultado-final' ||
+    (__startupParams.get('etapa') === 'resultado-final' && currentActiveViewName() === 'login');
+}
+
 function showStartupRoute() {
   if (imersaoReviewerRequested) {
     reviewerBootMode = true;
@@ -16950,6 +16992,10 @@ function showStartupRoute() {
   const route = applyStartupRouteState();
   if (__startupParams.get('etapa') === 'imersao') {
     showView('imersao');
+    return;
+  }
+  if (__startupParams.get('etapa') === 'resultado-final') {
+    showView('resultado-final');
     return;
   }
   if (route === 'login') showLoginView();
@@ -17054,7 +17100,7 @@ window.addEventListener('load', () => {
         if (loaded) {
           remoteBootResolved[activeEnvironment] = true;
           remoteBootFailureReason[activeEnvironment] = '';
-          showStartupRoute();
+          if (!preserveFinalResultsView()) showStartupRoute();
           return;
         }
         if (environmentRemoteReady[activeEnvironment]) {
@@ -17062,7 +17108,7 @@ window.addEventListener('load', () => {
           remoteBootFailureReason[activeEnvironment] = 'O ambiente já foi persistido, mas a restauração do estado falhou.';
           updateSupabaseStatus(`O ambiente ${activeEnvironment} já foi persistido, mas não pôde ser restaurado do Supabase.`, 'danger');
           notify(`Falha ao restaurar ${activeEnvironment} do Supabase. O app não vai recarregar a planilha local automaticamente.`);
-          showView('resultados');
+          if (!preserveFinalResultsView()) showView('resultados');
           return;
         }
         if (!requestedParId && !requestedBancaParId) {
@@ -17071,7 +17117,7 @@ window.addEventListener('load', () => {
           remoteBootResolved[activeEnvironment] = true;
           remoteBootFailureReason[activeEnvironment] = 'Nenhuma base persistida encontrada. Selecione e importe a base que deseja usar.';
           updateSupabaseStatus('Nenhuma base persistida encontrada. Selecione o arquivo correto e importe para o ambiente.', 'danger');
-          showView('resultados');
+          if (!preserveFinalResultsView()) showView('resultados');
         } else {
           remoteBootResolved[activeEnvironment] = true;
           remoteBootFailureReason[activeEnvironment] = 'Este parecerista não tem dados persistidos disponíveis neste ambiente.';
@@ -17103,7 +17149,7 @@ window.addEventListener('load', () => {
       if (loadedFromDefaultBase) return;
     }
     if (__startupParams.get('etapa') === 'imersao') showView('imersao');
-    else showView('resultados');
+    else if (!preserveFinalResultsView()) showView('resultados');
   }, 150);
 });
 

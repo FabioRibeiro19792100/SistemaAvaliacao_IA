@@ -117,9 +117,25 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   await call('rehearsal-submit-video',{ ...sample, choices:'Sobrescrita inesperada' },409);
   await call('rehearsal-submit-presentation', { ...otherTestSession, editId:testPitchId, link:'https://example.test/apresentacao-de-teste' });
   const testReview = await call('rehearsal-reviewer', testInvite);
+  const testReviewer = { token:configured.rehearsalReviewerAccess };
+  assert.equal(testReview.readOnly,true);
   assert.equal(testReview.teams[0].videos[1].choices,'Teste da ficha');
   assert.equal(testReview.teams[0].videos[1].submittedBy,'Pessoa 2');
   assert.equal(testReview.teams[0].presentation.submittedBy,'Pessoa 3');
+  await call('admin-final-results', {}, 401);
+  await call('admin-final-results', testReviewer, 401);
+  await call('rehearsal-access',testReviewer,401);
+  const testGrade = { team:'mastertech', scores:[4,3,2,4,3], comment:'Ficha de teste' };
+  await call('rehearsal-save-grade', { ...testInvite, ...testGrade }, 401);
+  await call('rehearsal-save-grade', { ...testReviewer, ...testGrade, team:'1' }, 400);
+  await call('rehearsal-save-grade', { ...testReviewer, ...testGrade, scores:[4,3,2,4,5] }, 400);
+  const { sheet:testSheet } = await call('rehearsal-save-grade', { ...testReviewer, ...testGrade });
+  const resumedTest = await call('rehearsal-reviewer', testReviewer);
+  assert.equal(resumedTest.readOnly,false);
+  assert.deepEqual(resumedTest.teams[0].sheet,testSheet);
+  const initialResults = await call('admin-final-results',admin());
+  assert.ok(initialResults.teams.every(team => team.rank === null && team.total === null && team.done === 0));
+  assert.equal(initialResults.rehearsal.total,3.45);
   assert.deepEqual(row,{ revision:0, state:{} });
   assert.deepEqual(rehearsalRow.state.materials,{ preserved:true });
   await call('team-access', {}, 409);
@@ -260,6 +276,8 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
     const scores = team.id === '1' ? [3,4,3,2,2] : team.id === '2' ? [4,2,2,2,2] : [2,2,2,2,2];
     await Promise.all(reviewers.map(reviewer => call('save-grade', { token:reviewer.link, team:team.id, scores })));
   }
+  const provisionalResults = await call('admin-final-results', admin());
+  assert.ok(provisionalResults.teams.every(team => team.done === 6 && team.rank === null));
   const result = await call('admin-banca', admin({ open:false }));
   assert.equal(result.status, 'encerrada');
   assert.deepEqual(result.results.map(r => r.done), [6,6,6,6,6]);
@@ -267,6 +285,12 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   assert.equal(result.results[0].total, 3.1);
   assert.equal(result.results[1].total, 3.1);
   assert.deepEqual(result.results[0].scores, [4,2,2,2,2]);
+  const finalResults = await call('admin-final-results', admin());
+  assert.deepEqual(finalResults.teams.map(team => [team.id,team.rank,team.total]), [
+    ['2',1,3.1],['1',2,3.1],['3',3,2],['4',3,2],['5',3,2],
+  ]);
+  assert.deepEqual(finalResults.teams[1].members, teams[0].members);
+  assert.equal(finalResults.rehearsal.total,3.45);
   const view = await call('reviewer-status', { token:reviewers[0].link });
   assert.equal(view.teams[0].videos.length, 3);
   assert.equal(view.teams[0].videos[0].submittedBy, roster[0].lider);

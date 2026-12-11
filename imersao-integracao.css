@@ -48,6 +48,26 @@
 .imersao-media-action:disabled{border-color:#e1dde8;background:#f6f4f8;color:#655c70;cursor:default}
 .imersao-delivery p.imersao-pending{color:#675D75;font-size:13px}
 .imersao-pending{color:#675D75;font-size:12px;line-height:1.35}
+#imersaoFinalStatus{color:var(--text-secondary,#595567);font-size:13px}
+#view-resultado-final .tbl-scroll{overflow:auto}
+#view-resultado-final .imersao-final-table{width:100%;min-width:960px;border-collapse:collapse}
+#view-resultado-final .imersao-final-table :is(th,td){padding:12px;vertical-align:top;white-space:normal}
+#view-resultado-final .imersao-final-table thead th{background:#F3F4F6;border-bottom:1px solid #C7CDD6;line-height:1.35}
+#view-resultado-final .imersao-final-table tbody :is(th,td){border-bottom:1px solid #D3D8E0;background:#fff}
+#view-resultado-final .imersao-final-table :is(th,td)+:is(th,td){border-left:1px solid #D3D8E0}
+#view-resultado-final .imersao-final-table tbody th{color:#222738;font-size:14px;text-align:left;text-transform:none;min-width:180px}
+#view-resultado-final .imersao-final-table small{display:block;margin-top:4px;color:#595567;font-size:11px;font-weight:500;line-height:1.4}
+#view-resultado-final .imersao-final-table .imersao-final-total{background:#E7F0FC;text-align:center;font-weight:700}
+#view-resultado-final .imersao-final-table .imersao-final-criterion{width:12%;text-align:center}
+.imersao-final-test,.imersao-final-access{border:1px solid #e6e2f2;background:#faf8ff;padding:16px}
+.imersao-final-test{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-top:18px}
+.imersao-final-test h3{margin:0 0 4px;font-size:14px}
+.imersao-final-test p{margin:0;color:#595567}
+.imersao-final-access{max-width:520px}
+.imersao-final-access label{display:block;margin-bottom:8px;font-weight:600}
+.imersao-final-access .finput{width:auto;max-width:100%}
+.imersao-final-access .auth-error:empty{display:none}
+.imersao-final-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
 .imersao-team-evidence{display:grid;gap:14px}
 .imersao-evidence-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
 .imersao-team-evidence h2{margin:0;color:#241440;font-size:20px;line-height:1.25}
