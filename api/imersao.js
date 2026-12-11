@@ -1,8 +1,11 @@
 const { createHmac, createHash, randomUUID, timingSafeEqual } = require('node:crypto');
+const { Readable } = require('node:stream');
+const { pipeline } = require('node:stream/promises');
 const AI_TOOLS = require('../workshop-ai-tools.js');
 const { workshopEvaluationView } = require('./workshop.js');
 const youtubeVideoId = require('../imersao-youtube.js');
 const driveFileUrl = require('../imersao-drive.js');
+const makeDriveMedia = require('../imersao-drive-media.js');
 const OTHER_TOOL = 'Outra ferramenta';
 
 const missions = [
@@ -133,10 +136,13 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
   const workshopEnvironment = env.WORKSHOP_ENVIRONMENT === 'homolog' ? 'homolog' : 'producao';
   const proposal = env.IMERSAO_PROPOSTA_TRIOS?.split(';').map(team => team.split(','));
   const folderIds = (env.IMERSAO_DRIVE_FOLDERS || '').split(',');
-  const teamDriveFolder = id => {
+  const folderId = id => {
     const folder = folderIds[[...teamIds,rehearsalTeam.id].indexOf(id)];
-    return /^[\w-]{10,128}$/.test(folder || '') ? `https://drive.google.com/drive/folders/${folder}` : undefined;
+    return /^[\w-]{10,128}$/.test(folder || '') ? folder : undefined;
   };
+  const teamDriveFolder = id => folderId(id) ? `https://drive.google.com/drive/folders/${folderId(id)}` : undefined;
+  const driveMedia = makeDriveMedia(env, request, check, clock);
+  const oidcToken = req => req.headers?.['x-vercel-oidc-token'] || env.VERCEL_OIDC_TOKEN;
   const url = (env.SUPABASE_URL || env.VITE_SUPABASE_URL || '').replace(/\/$/, '');
   const key = env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_ROLE_KEY || '';
   const secret = env.IMERSAO_SESSION_SECRET || '';
@@ -158,6 +164,40 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
     const allowedRoles = Array.isArray(role) ? role : [role];
     check(data.environment === environment && allowedRoles.includes(data.role) && data.expires > clock(), 401, 'Acesso à Imersão expirado ou inválido.');
     return data;
+  }
+
+  async function prepareDrivePlayback(req, video, team) {
+    check(driveMedia, 503, 'A reprodução pelo Drive ainda precisa ser ativada pela organização.');
+    const file = await driveMedia.inspect(oidcToken(req), video.url, folderId(team));
+    const playback = ticket({ role:'drive-video', file, expires:clock() + 30 * 60_000 });
+    return { url:`./api/imersao?media=${encodeURIComponent(playback)}` };
+  }
+
+  async function streamDriveVideo(req, res) {
+    const { file } = readTicket(req.query?.media, 'drive-video');
+    check(driveMedia, 503, 'A reprodução pelo Drive está indisponível.');
+    const range = req.headers?.range;
+    check(!range || /^bytes=(?:\d{1,16}-\d{0,16}|-\d{1,16})$/.test(range), 416, 'Intervalo inválido.');
+    const canceled = new AbortController();
+    res.once('close', () => { if (!res.writableFinished) canceled.abort(); });
+    const signal = AbortSignal.any([canceled.signal,AbortSignal.timeout(50000)]);
+    const result = await driveMedia.stream(oidcToken(req), file, range, signal);
+    if (result.status === 416) {
+      const contentRange = result.headers.get('Content-Range');
+      if (contentRange) res.setHeader('Content-Range',contentRange);
+      return res.status(416).end();
+    }
+    check(result.ok && result.body, 502, 'O Drive não enviou o vídeo.');
+    res.setHeader('Content-Type','video/mp4');
+    res.setHeader('X-Content-Type-Options','nosniff');
+    res.setHeader('Content-Disposition','inline');
+    res.setHeader('Accept-Ranges','bytes');
+    for (const header of ['Content-Length','Content-Range']) {
+      const value = result.headers.get(header);
+      if (value) res.setHeader(header,value);
+    }
+    res.status(result.status);
+    return pipeline(Readable.fromWeb(result.body),res);
   }
   const accessLink = (role, id, version) => ticket({ role, id, version, expires:accessClosesAt });
   const addLink = (role, id, item) => ({ id, ...item, link:item.version ? accessLink(role, id, item.version) : null });
@@ -591,7 +631,7 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
   return async function imersao(req, res) {
     res.setHeader('Cache-Control', 'no-store');
     const send = (status, data) => res.status(status).json(data);
-    if (req.method !== 'POST') return send(405, { error:'Método inválido.' });
+    if (req.method !== 'POST' && req.method !== 'GET') return send(405, { error:'Método inválido.' });
     if (!url || !key || secret.length < 32 || !adminKey ||
         !['homolog','producao'].includes(environment) || !['homolog','producao'].includes(rosterEnvironment)) {
       return send(503, { error:'O servidor da Imersão ainda precisa ser configurado.' });
@@ -600,6 +640,17 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
     const body = req.body || {};
     const mission = missions.find(item => item.id === missionId);
     try {
+      if (req.method === 'GET') return await streamDriveVideo(req,res);
+      if (action === 'rehearsal-play-video') {
+        check(mission, 400, 'Missão inválida.');
+        const access = readTicket(token,'rehearsal-reviewer');
+        rehearsalReviewerId(access);
+        const { state } = await load(rehearsalEvent);
+        assertRehearsalEnabled(state);
+        const video = rehearsalScope(state,access.run).videos?.[mission.id];
+        check(video?.url, 404, 'O vídeo ainda não foi enviado.');
+        return send(200, await prepareDrivePlayback(req,video,rehearsalTeam.id));
+      }
       if (typeof action === 'string' && action.startsWith('rehearsal-')) return send(200, await rehearse(action,token,body));
       if (action === 'reserve-delivery' || action === 'release-delivery') {
         return send(200, await manageDeliveryEdit(token,body,action === 'release-delivery'));
@@ -879,6 +930,7 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
         }
         const video = state.submissions[`${team}:${mission.id}`];
         check(video, 404, 'O vídeo ainda não foi enviado.');
+        if (body.inline && driveFileUrl(video.url)) return send(200, await prepareDrivePlayback(req,video,team));
         if (video.url) return send(200, { url:video.url });
         const signed = await upstream(`/storage/v1/object/sign/${bucket}/${video.path}`, {
           method:'POST', body:JSON.stringify({ expiresIn:1800 }),
@@ -887,6 +939,7 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
       }
       return send(400, { error:'Ação inválida.' });
     } catch (error) {
+      if (res.headersSent || res.destroyed) return res.destroy();
       if (error instanceof RequestError) return send(error.status, { error:error.message });
       console.error('Imersão: erro na operação', error.name);
       return send(500, { error:'Não foi possível concluir a operação. Tente novamente.' });

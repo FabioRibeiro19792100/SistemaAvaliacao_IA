@@ -173,22 +173,17 @@
     const slot = deliveryDialog.querySelector('.imersao-delivery-media');
     const notice = slot.querySelector('[role=status]');
     try {
-      const url = delivery.url || (await api('play-video', { team:teamId, role:preview ? 'admin' : 'reviewer', missionId })).url;
+      const driveVideo = !isPresentation && imersaoDriveFileUrl(delivery.url);
+      const action = rehearsal ? 'rehearsal-play-video' : 'play-video';
+      const url = driveVideo || !delivery.url ? (await api(action, {
+        team:teamId, role:preview ? 'admin' : 'reviewer', missionId, inline:Boolean(driveVideo),
+      })).url : delivery.url;
       if (!slot.isConnected || !deliveryDialog.open) return;
       const id = imersaoYoutubeVideoId(url);
-      const driveUrl = imersaoDriveFileUrl(url);
       if (id) {
         notice.textContent = 'Carregando o vídeo…';
         slot.insertAdjacentHTML('beforeend',mediaLink(`https://www.youtube.com/watch?v=${id}`,'Abrir no YouTube'));
         await embedYouTube(slot,notice,id,title);
-      } else if (driveUrl && !isPresentation) {
-        const src = new URL(driveUrl);
-        src.pathname = src.pathname.replace(/\/view$/, '/preview');
-        const iframe = document.createElement('iframe');
-        Object.assign(iframe,{ src:src.href, title, className:'imersao-drive-preview', allow:'fullscreen', allowFullscreen:true, referrerPolicy:'no-referrer' });
-        slot.prepend(iframe);
-        notice.textContent = 'Se a prévia pedir cookies ou não carregar, use “Abrir no Drive” com o e-mail autorizado. A ficha fica aberta.';
-        slot.insertAdjacentHTML('beforeend',mediaLink(driveUrl,'Abrir no Drive'));
       } else if (isPresentation) {
         notice.textContent = '';
         slot.insertAdjacentHTML('beforeend',mediaLink(url,'Abrir arquivo ou slides'));

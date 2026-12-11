@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHmac, randomUUID } from 'node:crypto';
+import { PassThrough } from 'node:stream';
 import { test } from 'node:test';
 import imersao from '../api/imersao.js';
 import youtubeVideoId from '../imersao-youtube.js';
@@ -33,6 +34,7 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   let row = { revision:0, state:{} };
   let rehearsalRow = { revision:0, state:{ materials:{ preserved:true } } };
   const objects = new Map();
+  let driveFolder = 'PastaTrioTeste2';
   const expandedName = 'Finalista Alice de Teste';
   const roster = Array.from({ length:15 }, (_, i) => ({
     id_curto:String(i + 1), lider:i === 0 ? 'Finalista A. de Teste' : `Finalista de teste ${i + 1}`, instituicao:'Universidade fictícia',
@@ -42,6 +44,24 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   }));
   const db = async (address, options) => {
     const url = new URL(address);
+    if (url.hostname === 'sts.googleapis.com') {
+      assert.equal(options.body.get('subject_token'), 'vercel-teste');
+      return Response.json({ access_token:'federacao-teste' });
+    }
+    if (url.hostname === 'iamcredentials.googleapis.com') {
+      assert.equal(options.headers.Authorization, 'Bearer federacao-teste');
+      assert.deepEqual(JSON.parse(options.body).scope,['https://www.googleapis.com/auth/drive.readonly']);
+      return Response.json({ accessToken:'drive-teste', expireTime:new Date(now + 3600_000).toISOString() });
+    }
+    if (url.hostname === 'www.googleapis.com') {
+      assert.equal(url.pathname,'/drive/v3/files/ArquivoDeTeste-1');
+      assert.equal(options.headers.Authorization,'Bearer drive-teste');
+      if (url.searchParams.get('alt') === 'media') {
+        assert.equal(options.headers.Range,'bytes=0-2');
+        return new Response('MP4', { status:206, headers:{ 'Content-Range':'bytes 0-2/30','Content-Length':'3' } });
+      }
+      return Response.json({ mimeType:'video/mp4', parents:[driveFolder], capabilities:{ canDownload:true } });
+    }
     if (url.pathname.endsWith('/configuracoes_sistema')) {
       assert.equal(url.searchParams.get('id'), 'eq.homolog');
       return Response.json([{ finalistas_selecionados:roster.map(r => 'MARATONA-' + r.id_curto) }]);
@@ -96,6 +116,9 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
     IMERSAO_ENVIRONMENT:'producao', IMERSAO_ROSTER_ENVIRONMENT:'homolog',
     IMERSAO_PROPOSTA_TRIOS:'1,2,3;4,5,6;7,8,9;10,11,12;13,14,15',
     IMERSAO_DRIVE_FOLDERS:'PastaTrioTeste1,PastaTrioTeste2,,,,PastaMastertechTeste',
+    IMERSAO_DRIVE_GCP_AUDIENCE:'//iam.googleapis.com/projects/123/locations/global/workloadIdentityPools/teste/providers/vercel',
+    IMERSAO_DRIVE_SERVICE_ACCOUNT:'leitor@projeto-teste.iam.gserviceaccount.com',
+    VERCEL_OIDC_TOKEN:'vercel-teste',
   }, db, () => now);
 
   async function call(action, fields, expected = 200) {
@@ -418,6 +441,26 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   assert.match(play.url, /token=player$/);
   const drive = await call('play-video', { token:reviewers[0].link, role:'reviewer', team:'2', missionId:'campanha' });
   assert.equal(drive.url, sample.videoUrl);
+  const playbackFields = { token:reviewers[0].link, role:'reviewer', team:'2', missionId:'campanha', inline:true };
+  driveFolder = 'PastaTrioTeste1';
+  await call('play-video',playbackFields,409);
+  driveFolder = 'PastaTrioTeste2';
+  const otherTeam = await login(teams[0]);
+  await call('play-video',{ ...playbackFields, token:otherTeam.token, role:'team' },403);
+  const playback = await call('play-video',playbackFields);
+  const playbackUrl = new URL(playback.url,'https://example.test/');
+  assert.equal(playbackUrl.pathname,'/api/imersao');
+  const media = new PassThrough();
+  const received = [];
+  const responseHeaders = {};
+  media.on('data',chunk => received.push(chunk));
+  media.setHeader = (key,value) => { responseHeaders[key] = value; };
+  media.status = code => { media.statusCode = code; return media; };
+  await handler({ method:'GET', query:{ media:playbackUrl.searchParams.get('media') }, headers:{ range:'bytes=0-2' } },media);
+  assert.equal(media.statusCode,206);
+  assert.equal(responseHeaders['Cache-Control'],'no-store');
+  assert.equal(responseHeaders['Content-Range'],'bytes 0-2/30');
+  assert.equal(Buffer.concat(received).toString(),'MP4');
   row.state.submissions['2:campanha'].url = 'https://www.youtube.com/watch?v=abcdef12345';
   const youtube = await call('play-video', { token:reviewers[0].link, role:'reviewer', team:'2', missionId:'campanha' });
   assert.equal(youtube.url, 'https://www.youtube.com/watch?v=abcdef12345');
