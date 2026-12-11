@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Painel da Imersão · Maratona de IA</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="./workshop-panel.css">
+  <style>
+    body{margin:0}
+    [hidden]{display:none!important}
+    .imersao-fields{display:grid;gap:12px}
+    .imersao-fields textarea,.imersao-fields input,.imersao-fields select{width:100%;min-width:0;font:inherit;padding:8px;color:var(--ink);background:var(--card);border:1px solid var(--rule)}
+    .imersao-fields textarea{min-height:110px;resize:vertical}
+    .imersao-link-list{display:grid;gap:12px}
+    .imersao-link-list .link{max-width:420px}
+    .imersao-lista{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr))}
+    .imersao-lista label{display:grid;gap:4px;font-size:13px}
+    .imersao-feedback{margin:0}
+    .imersao-text{white-space:pre-wrap;overflow-wrap:anywhere}
+    .imersao-dialog{border:0;border-top:4px solid var(--key);width:min(640px,calc(100% - 32px));max-height:calc(100% - 48px)}
+    .imersao-dialog:not([open]){display:none}
+    .imersao-dialog::backdrop{background:rgba(18,8,46,.6)}
+  </style>
+</head>
+<body>
+  <header class="band">
+    <a class="back-system" href="./avaliacao.html">← Voltar ao sistema</a>
+    <svg class="burst" viewBox="0 0 200 200" aria-hidden="true"><g transform="translate(100 100)"></g></svg>
+    <div class="band-in">
+      <div class="brand"><b>Maratona de IA</b><span>Academia LED Globo</span><span>Imersão · 14 a 18 de dezembro de 2026</span></div>
+      <h1>Painel da Imersão</h1>
+      <nav class="tabs" id="tabs" aria-label="Painel da Imersão" hidden></nav>
+    </div>
+  </header>
+  <main class="page">
+    <p id="feedback" class="demo imersao-feedback" role="status" aria-live="polite" hidden></p>
+    <div id="view"></div>
+  </main>
+  <dialog class="modal imersao-dialog" id="deliveryDetail" aria-labelledby="detailsTitle"></dialog>
+  <script defer src="./imersao-client.js"></script>
+  <script defer src="./imersao-admin.js"></script>
+</body>
+</html>

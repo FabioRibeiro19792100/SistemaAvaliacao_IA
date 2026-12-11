@@ -18,9 +18,13 @@ As planilhas de inscrições são entradas locais e não devem ser versionadas.
 
 ## Imersão 2026
 
-A área Imersão e os links dos pareceristas usam o mesmo
-`avaliacao.html` das etapas anteriores. Cada trio acessa suas missões em
-`imersao.html`. A área exige a
+A opção Imersão em `avaliacao.html` abre `imersao-admin.html`.
+Controle, Pessoas, Respostas e Estatísticas usam a mesma folha de estilo
+do painel do Workshop. Os links dos trios ficam em Controle. Cada trio
+usa o mesmo link para as três missões e para a apresentação final.
+O botão “Ver formulário do trio” abre uma prévia autenticada que simula
+o envio. Os links dos pareceristas usam a tela de avaliação do sistema.
+A área exige a
 função `/api/imersao`, então o servidor HTTP estático não atende ao fluxo de
 envio e banca. Para homologar o fluxo, use o ambiente Node da Vercel com as
 variáveis do projeto.

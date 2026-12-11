@@ -1,0 +1,44 @@
+window.Imersao = {
+  adminKey: 'imersao_2026_admin',
+  escape(value) {
+    return String(value ?? '').replace(/[&<>"']/g, char => ({
+      '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;',
+    }[char]));
+  },
+  date(value) {
+    return new Date(value).toLocaleString('pt-BR', {
+      timeZone:'America/Sao_Paulo', day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit',
+    });
+  },
+  async request(action, token, fields = {}) {
+    const response = await fetch('./api/imersao', {
+      method:'POST', headers:{ 'Content-Type':'application/json' },
+      body:JSON.stringify({ ...fields, action, token }),
+    });
+    const data = await response.json().catch(() => null);
+    if (!response.ok || !data) {
+      const error = new Error(data?.error || 'A Imersão está indisponível. Tente novamente.');
+      error.status = response.status;
+      throw error;
+    }
+    return data;
+  },
+  link(role, token) {
+    const url = new URL(role === 'team' ? './imersao.html?area=trio' : './avaliacao.html?etapa=imersao-parecerista', location.href);
+    url.hash = new URLSearchParams({ role, acesso:token });
+    return url.href;
+  },
+};
+
+for (const rays of document.querySelectorAll('.burst g')) {
+  const colors = ['#BCFF4D','#8464F3','#D400A8','#B893FD','#0B5A4C'];
+  for (let i = 0; i < 36; i++) {
+    const angle = i / 36 * Math.PI * 2;
+    const tip = 52 + (i * 37 % 5) * 9;
+    const points = [[angle,22], [angle - .05,tip], [angle + .05,tip]];
+    const ray = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+    ray.setAttribute('fill', colors[i % colors.length]);
+    ray.setAttribute('points', points.map(([a,r]) => [Math.cos(a)*r, Math.sin(a)*r].map(n => n.toFixed(1)).join(',')).join(' '));
+    rays.append(ray);
+  }
+}

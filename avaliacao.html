@@ -5214,7 +5214,7 @@ body:has(#view-avaliacao.reviewer-direct-mode.active) #btnProximaPendente{displa
   <div class="snav" data-view="auditoria" style="display:none"><span class="icon icon-sm"><i class="ti ti-shield-check"></i></span>Auditoria</div>
   <div class="snav" data-view="config" style="display:none"><span class="icon icon-sm"><i class="ti ti-adjustments-horizontal"></i></span>Configurações</div>
   <a class="snav" href="./workshop-admin.html" style="text-decoration:none;color:inherit"><span class="icon icon-sm"><i class="ti ti-school"></i></span>Workshop</a>
-  <div class="snav" data-view="imersao"><span class="icon icon-sm"><i class="ti ti-users-group"></i></span>Imersão</div>
+  <a class="snav" href="./imersao-admin.html" style="text-decoration:none;color:inherit"><span class="icon icon-sm"><i class="ti ti-users-group"></i></span>Imersão</a>
   <div class="snav-right">
     <button class="snav snav-report" type="button" onclick="openResultsReport()"><span class="icon icon-sm"><i class="ti ti-file-analytics"></i></span>Report Final — Fase 1</button>
     <button class="snav snav-report snav-contacts-report" type="button" onclick="openContactsReport()" title="Abrir a lista de contatos das pessoas selecionadas"><span class="icon icon-sm"><i class="ti ti-address-book"></i></span>Lista dos 80+ (contatos)</button>
@@ -5849,17 +5849,6 @@ body:has(#view-avaliacao.reviewer-direct-mode.active) #btnProximaPendente{displa
     </div>
   </div>
 </div>
-</div>
-
-<div class="view" id="view-imersao">
-  <div class="imersao-admin">
-    <div class="admin-grid-head">
-      <h1 class="page-title">Imersão</h1>
-      <button class="btn btn-secondary btn-sm" type="button" onclick="showView('finalistas')"><i class="ti ti-arrow-left"></i>Próxima fase</button>
-    </div>
-    <div id="imersaoAdminFeedback" class="imersao-status" role="status" aria-live="polite"></div>
-    <div id="imersaoAdminApp" class="imersao-panels">Carregando…</div>
-  </div>
 </div>
 
 <!-- ═══════════════════════════════════════════════
@@ -6666,7 +6655,7 @@ const BANCA_INITIAL_SCORE_KEY = 'maratonaia_banca_include_initial_score_v1';
 const WORKSHOP_ROSTER_KEY = 'maratona-ia-workshop-roster-v1';
 const FINAL_SELECTION_LIMIT = 15;
 const ADMIN_VIEWS = ['pareceristas', 'auditoria', 'config', 'workshop'];
-const VIEWER_VIEWS = ['dashboard', 'resultados', 'selecionados', 'banca', 'finalistas', 'imersao', 'portal', 'avaliacao'];
+const VIEWER_VIEWS = ['dashboard', 'resultados', 'selecionados', 'banca', 'finalistas', 'portal', 'avaliacao'];
 const RESULTS_VIEW_TEMPORARILY_HIDDEN = false;
 
 // ═══ ESTADO ═══════════════════════════════════════════════
@@ -7075,6 +7064,10 @@ function submitViewerLogin() {
 
 // ═══ NAV ══════════════════════════════════════════════════
 function showView(v, opts = {}) {
+  if (v === 'imersao') {
+    location.assign('./imersao-admin.html');
+    return;
+  }
   if (RESULTS_VIEW_TEMPORARILY_HIDDEN && v === 'resultados') v = 'banca';
   const skipExitGuard = !!opts.skipExitGuard;
   if (v === 'login') {
@@ -7129,7 +7122,6 @@ function showView(v, opts = {}) {
   if (v === 'resultados') renderResultados();
   if (v === 'selecionados') renderSelecionados();
   if (v === 'banca' || v === 'finalistas') renderBanca();
-  if (v === 'imersao') window.openImersaoAdmin?.();
   if (v === 'pareceristas') {
     renderPareceristas();
     renderBancaReviewers();
@@ -16950,7 +16942,7 @@ function showStartupRoute() {
     return;
   }
   const route = applyStartupRouteState();
-  if (__startupParams.get('etapa') === 'imersao' || currentActiveViewName() === 'imersao') {
+  if (__startupParams.get('etapa') === 'imersao') {
     showView('imersao');
     return;
   }
@@ -17104,7 +17096,7 @@ window.addEventListener('load', () => {
       const loadedFromDefaultBase = await tentarCarregarArquivoPadrao({ successView:'resultados' });
       if (loadedFromDefaultBase) return;
     }
-    if (__startupParams.get('etapa') === 'imersao' || currentActiveViewName() === 'imersao') showView('imersao');
+    if (__startupParams.get('etapa') === 'imersao') showView('imersao');
     else showView('resultados');
   }, 150);
 });

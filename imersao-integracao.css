@@ -1,39 +1,8 @@
-#view-imersao .imersao-admin { max-width:1600px; margin:0 auto }
-#view-imersao .admin-grid-head { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:16px }
-#view-imersao .imersao-panels,#view-imersao .stack { display:grid; gap:12px }
-#view-imersao .panel { padding:16px; border:1px solid var(--border); background:var(--surface) }
-#view-imersao .panel > * + * { margin-top:12px }
-#view-imersao h2 { font-size:17px }
-#view-imersao .row { display:flex; justify-content:space-between; align-items:center; gap:12px }
-#view-imersao :is(.duo,.cards) { display:grid; gap:12px; grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr)) }
-#view-imersao label { display:grid; gap:6px; font-weight:600 }
-#view-imersao label.check { display:flex; align-items:baseline }
-#view-imersao :is(input:not([type=checkbox]),select,textarea) { width:100%; padding:8px; border:1px solid var(--border); background:var(--surface); color:var(--text); font:inherit }
-#view-imersao textarea { min-height:86px; resize:vertical }
-#view-imersao .scroll { overflow:auto }
-#view-imersao table { width:100%; border-collapse:collapse; text-align:left }
-#view-imersao :is(th,td) { padding:9px 12px; border-bottom:1px solid var(--border); vertical-align:top }
-#view-imersao thead th { background:#F4F1FB }
-#view-imersao button:not(.btn) { padding:6px 9px; min-height:34px; border:1px solid #CFC8DA; border-radius:4px; background:#fff; color:#2B0A5A; font:inherit; font-weight:600; cursor:pointer }
-#view-imersao button.primary { background:#2B0A5A; border-color:#2B0A5A; color:white }
-#view-imersao button:disabled { opacity:.55; cursor:default }
-#view-imersao td button { margin:5px 5px 0 0 }
-#view-imersao .pill { display:inline-block; padding:3px 6px; background:#F3F0F8; color:#51466A }
-#view-imersao .pill.ok { background:#E6F5ED; color:#145C3A }
-#view-imersao .pill.open { background:#FFF2CB; color:#74490A }
-#view-imersao details summary { cursor:pointer }
-#view-imersao details form { margin:8px 0 12px }
-#view-imersao .imersao-reviewer-actions { display:flex; flex-wrap:wrap; gap:8px }
-.imersao-status:not(:empty) { margin:0 0 12px; padding:9px 12px; border-left:3px solid #6335b5; background:#F4F1FB }
-.imersao-status.error { border-color:#A8364D; background:#FFF0F3; color:#8B2038 }
-
-#view-avaliacao.imersao-reviewer .imersao-members { padding:10px 0 16px; color:#6B6880 }
-#view-avaliacao.imersao-reviewer .imersao-video-list { display:grid; gap:10px; margin-top:14px }
-#view-avaliacao.imersao-reviewer .video { display:grid; gap:7px; padding:12px; border:1px solid #E4E1EC }
-#view-avaliacao.imersao-reviewer .video h3 { color:#241B31; font-size:15px }
-#view-avaliacao.imersao-reviewer .video .pill { color:#52615D; font-size:12px }
-#view-avaliacao.imersao-reviewer .video small { color:#6B6880; font-size:12px; overflow-wrap:anywhere }
-#view-avaliacao.imersao-reviewer .video .btn { justify-self:start; min-height:36px }
+#view-avaliacao.imersao-reviewer .imersao-profiles h3{margin:0 0 12px}
+#view-avaliacao.imersao-reviewer .imersao-delivery{display:grid;gap:12px;padding-top:14px;padding-bottom:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+#view-avaliacao.imersao-reviewer .imersao-delivery .workshop-artifact-link{justify-self:start}
+#view-avaliacao.imersao-reviewer .imersao-profile-links{display:flex;flex-wrap:wrap;gap:8px}
+#view-avaliacao.imersao-reviewer .imersao-player{display:block;width:100%;max-height:52vh;background:#130e20}
 #view-avaliacao.imersao-reviewer .imersao-points { width:92px; height:38px; border:1px solid #2B0A5A; color:#2B0A5A; background:#fff; padding:6px 10px; font:inherit; font-weight:600 }
 #view-avaliacao.imersao-reviewer #layoutSplit .imersao-review-content { display:block }
 body:has(#view-avaliacao.imersao-reviewer.active) #footerBar .footer-actions { display:flex; gap:10px }

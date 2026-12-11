@@ -34,7 +34,7 @@ function check(condition, status, message) {
 
 function initialState(saved) {
   return {
-    teams:{}, reviewers:{}, materials:{}, submissions:{}, overrides:{}, grades:{},
+    teams:{}, reviewers:{}, materials:{}, submissions:{}, presentations:{}, overrides:{}, grades:{},
     status:'preparacao', ...saved,
   };
 }
@@ -59,6 +59,16 @@ function youtubeVideoUrl(value) {
   return /^[\w-]{11}$/.test(videoId || '') ? `https://www.youtube.com/watch?v=${videoId}` : null;
 }
 
+function httpsLink(value) {
+  if (typeof value !== 'string' || value.length > 2048) return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && !url.username && !url.password ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
 function tally(state) {
   return teamIds.map(id => {
     const sheets = reviewerIds.map(reviewer => state.grades[`${reviewer}:${id}`] || null);
@@ -78,6 +88,7 @@ function equalSecret(actual, expected) {
 function makeHandler(env = process.env, request = fetch, clock = Date.now) {
   const environment = env.IMERSAO_ENVIRONMENT || 'homolog';
   const rosterEnvironment = env.IMERSAO_ROSTER_ENVIRONMENT || environment;
+  const workshopEnvironment = env.WORKSHOP_ENVIRONMENT === 'homolog' ? 'homolog' : 'producao';
   const url = (env.SUPABASE_URL || env.VITE_SUPABASE_URL || '').replace(/\/$/, '');
   const key = env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_ROLE_KEY || '';
   const secret = env.IMERSAO_SESSION_SECRET || '';
@@ -141,6 +152,34 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
     return rows.map(row => ({ id:row.id_curto, name:row.lider })).sort((a,b) => a.name.localeCompare(b.name,'pt-BR'));
   }
 
+  async function reviewerProfiles(state) {
+    const ids = teamIds.flatMap(id => state.teams[id].members.map(person => person.id));
+    if (!ids.length || !ids.every(id => /^[a-z0-9_]+$/i.test(id))) return new Map();
+    const inList = ids.join(',');
+    const [entries, workshop] = await Promise.allSettled([
+      upstream(`/rest/v1/inscricoes?environment=eq.${rosterEnvironment}&ativo=eq.true&id_curto=in.(${inList})&select=id_curto,instituicao,curso,uf,ia_descricao,video_url,raw_json`),
+      upstream(`/rest/v1/workshop_respostas?environment=eq.${workshopEnvironment}&atividade=in.(fase1,fase2)&workshop_participantes.inscricao_id_externo=in.(${inList})&select=atividade,respostas,workshop_participantes!inner(inscricao_id_externo)`),
+    ]);
+    const profiles = new Map(ids.map(id => [id, {}]));
+    for (const row of entries.status === 'fulfilled' ? entries.value : []) {
+      const profile = profiles.get(row.id_curto);
+      if (!profile) continue;
+      const raw = row.raw_json || {};
+      Object.assign(profile, {
+        institution:row.instituicao, course:row.curso, state:row.uf, tools:row.ia_descricao,
+        period:raw['Qual período do curso você está cursando?'] || raw['Período do curso'] || raw.periodo || '',
+        originalVideo:httpsLink(row.video_url),
+      });
+    }
+    for (const row of workshop.status === 'fulfilled' ? workshop.value : []) {
+      const profile = profiles.get(row.workshop_participantes?.inscricao_id_externo);
+      if (!profile) continue;
+      if (row.atividade === 'fase1') profile.workshopTitle = row.respostas?.q1;
+      else profile.prototype = httpsLink(row.respostas?.link);
+    }
+    return profiles;
+  }
+
   function videoViews(state, team) {
     const now = clock();
     return missions.map(mission => {
@@ -156,11 +195,17 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
   }
 
   function adminView(state) {
+    const now = clock();
     return {
-      role:'admin', environment, missions, criteria, status:state.status, materials:state.materials,
+      role:'admin', environment, missions:missions.map(mission => ({
+        ...mission,
+        scheduled:now < Date.parse(mission.opensAt),
+        accepting:state.status === 'preparacao' && now >= Date.parse(mission.opensAt) && now < Date.parse(mission.closesAt),
+      })), criteria, status:state.status, materials:state.materials,
       teams:teamIds.map(id => ({
         ...addLink('team', id, state.teams[id] || {}), videos:videoViews(state, id),
         reviews:reviewerIds.map(reviewer => Boolean(state.grades[`${reviewer}:${id}`])),
+        presentation:state.presentations[id] || null,
       })),
       reviewers:reviewerIds.map(id => addLink('reviewer', id, state.reviewers[id] || {})),
       results:tally(state),
@@ -207,9 +252,12 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
           const all = assignments.flat();
           check(new Set(all).size === 15 && all.every(id => roster.has(id)), 400, 'Distribua os 15 finalistas, sem repetir nomes.');
           return send(200, await update(state => {
-            check(state.status === 'preparacao' && !Object.keys(state.submissions).length, 409, 'A composição está bloqueada porque a Imersão já recebeu entregas.');
+            check(state.status === 'preparacao' && !Object.keys(state.submissions).length &&
+              !Object.keys(state.presentations).length, 409, 'A composição está bloqueada porque a Imersão já recebeu entregas.');
             state.teams = Object.fromEntries(teamIds.map((id, i) => [id, {
-              members:assignments[i].map(key => roster.get(key)), version:randomUUID(),
+              members:assignments[i].map(key => roster.get(key)),
+              version:assignments[i].every(key => state.teams[id]?.members.some(person => person.id === key))
+                ? state.teams[id].version : randomUUID(),
             }]));
             return adminView(state);
           }));
@@ -272,7 +320,21 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
             title:`Missão ${index + 1}`, day:mission.day, opensAt:mission.opensAt, locked:true,
           }),
           videos:videos.map((video, index) => now >= Date.parse(missions[index].opensAt) ? video : null),
+          presentation:state.presentations[id] || null,
+          presentationOpen:state.status === 'preparacao' && now >= Date.parse(missions[0].opensAt),
         });
+      }
+      if (action === 'submit-presentation') {
+        const id = access(state, 'team', token);
+        const url = httpsLink(body.link);
+        check(url, 400, 'Informe um link HTTPS para a apresentação.');
+        return send(200, await update(current => {
+          access(current, 'team', token);
+          check(current.status === 'preparacao' && clock() >= Date.parse(missions[0].opensAt), 409, 'O envio da apresentação está fechado.');
+          const presentation = { url, submittedAt:new Date(clock()).toISOString() };
+          current.presentations[id] = presentation;
+          return presentation;
+        }));
       }
       if (action === 'upload-ticket' || action === 'submit-video') {
         const id = access(state, 'team', token);
@@ -330,9 +392,11 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
       if (action === 'reviewer-status' || action === 'save-grade') {
         const id = access(state, 'reviewer', token);
         if (action === 'reviewer-status') {
+          const profiles = state.status === 'preparacao' ? new Map() : await reviewerProfiles(state);
           return send(200, { role:'reviewer', name:state.reviewers[id].name, status:state.status, missions, criteria,
             teams:state.status === 'preparacao' ? [] : teamIds.map(team => ({
-              id:team, members:state.teams[team].members, videos:videoViews(state, team),
+              id:team, members:state.teams[team].members.map(person => ({ ...person, profile:profiles.get(person.id) })),
+              videos:videoViews(state, team), presentation:state.presentations[team] || null,
               sheet:state.grades[`${id}:${team}`] || null,
             })),
           });

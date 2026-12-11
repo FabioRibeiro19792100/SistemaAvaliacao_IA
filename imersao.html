@@ -2,73 +2,51 @@
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex, nofollow">
-  <title>Imersão · Maratona de IA</title>
+  <title>Formulários da Imersão · Maratona de IA</title>
   <script>
     (() => {
       const area = new URLSearchParams(location.search).get('area');
       const role = new URLSearchParams(location.hash.slice(1)).get('role');
-      if (role === 'team' || area === 'trio') return;
-      const etapa = role === 'reviewer' || area === 'parecerista' ? 'imersao-parecerista' : 'imersao';
-      location.replace(`./avaliacao.html?etapa=${etapa}${location.hash}`);
+      if (role === 'team' || area === 'trio' || area === 'previa') return;
+      location.replace(role === 'reviewer' || area === 'parecerista'
+        ? './avaliacao.html?etapa=imersao-parecerista' + location.hash : './imersao-admin.html');
     })();
   </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="./workshop-form.css">
   <style>
-    :root{color-scheme:light;--ink:#21124c;--muted:#625878;--head:#241051;--key:#6238db;--lime:#c4ff53;--line:#e4ddf1;--soft:#f4f0fc;--paper:#fbf9fe;--done:#12634c}
-    *,*::before,*::after{box-sizing:border-box}
-    body{margin:0;color:var(--ink);background:var(--paper);font:16px/1.5 system-ui,sans-serif}
-    header{background:var(--head);color:#fff;border-bottom:4px solid var(--lime)}
-    .wrap{width:min(1160px,100%);margin:auto;padding-inline:clamp(16px,4vw,40px)}
-    .mast{padding-block:30px;display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:12px}
-    .brand{color:var(--lime);font-weight:750}
-    .back{color:#eadfff}
-    h1,h2,h3,p{margin:0}
-    h1{font-size:clamp(28px,5vw,44px);line-height:1.15;margin-top:9px}
-    h2{font-size:23px;line-height:1.25}
-    h3{font-size:17px}
-    main{padding-block:28px 64px}
-    #app,.stack{display:grid;gap:16px}
-    .panel{background:#fff;border:1px solid var(--line);padding:clamp(15px,3vw,26px);box-shadow:0 3px 10px #24105108}
-    .panel > * + *{margin-top:13px}
-    .duo,.videos,.cards{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(235px,100%),1fr))}
-    .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
-    .subtle,small{color:var(--muted)}
-    .pill{display:inline-block;background:var(--soft);color:var(--ink);padding:3px 8px;font-size:13px;font-weight:650}
-    .pill.ok{background:#e3f5ed;color:var(--done)}
-    .pill.open{background:#fff0c0;color:#74490a}
-    button,input,textarea,select{font:inherit}
-    button{border:1px solid var(--key);background:#fff;color:var(--key);padding:8px 12px;min-height:44px;font-weight:700;cursor:pointer}
-    .primary{background:var(--key);color:#fff}
-    button:disabled{opacity:.52;cursor:default}
-    :focus-visible{outline:3px solid #9e73fb;outline-offset:3px}
-    label{font-weight:650;display:grid;gap:5px}
-    input:not([type=checkbox]),select,textarea{width:100%;min-height:44px;border:1px solid #bcb1d4;background:white;color:var(--ink);padding:8px}
-    textarea{resize:vertical;min-height:104px}
-    .check{display:flex;align-items:flex-start;gap:8px;font-weight:500}
-    .check input{margin-top:.34em}
-    a{color:var(--key)}
-    details > summary{cursor:pointer;font-weight:700;min-height:36px}
-    .scroll{overflow:auto}
-    table{width:100%;border-collapse:collapse;text-align:left}
-    th,td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
-    th{background:var(--soft)}
-    .score{display:grid;grid-template-columns:minmax(0,1fr) 84px;align-items:start;gap:12px;padding-block:12px;border-bottom:1px solid var(--line)}
-    .score small{display:block;font-weight:400;margin-top:4px}
-    .briefing{white-space:pre-wrap;overflow-wrap:anywhere}
-    .video{background:var(--soft);padding:12px;display:grid;gap:9px;align-content:start}
-    .video video{display:block;width:100%;max-height:52vh;background:#130e20}
-    #feedback{margin-bottom:12px;padding:9px 12px;border-left:4px solid var(--key);background:var(--soft)}
-    #feedback:empty{display:none}
-    #feedback.error{background:#ffecf1;border-color:#b4224b;color:#8b183c}
-    #feedback:not(:empty){position:sticky;top:0;z-index:1}
-    @media(max-width:600px){.mast{padding-block:21px} main{padding-block:18px 44px}.row>button{flex:0 0 auto}.score{grid-template-columns:minmax(0,1fr) 70px}}
+    body{margin:0}
+    [hidden]{display:none!important}
+    .team-back{justify-self:start;color:var(--lav)}
+    .team-copy{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+    .team-review{border:0;border-top:4px solid var(--key);width:min(640px,calc(100% - 32px));max-height:calc(100% - 48px)}
+    .team-review:not([open]){display:none}
+    .team-review::backdrop{background:rgba(18,8,46,.6)}
   </style>
 </head>
 <body>
-  <header><div class="wrap mast"><div><div class="brand">Maratona de IA · Academia LED Globo</div><h1 id="title">Imersão</h1></div><a class="back" href="./avaliacao.html" id="back" hidden>← Voltar ao sistema</a></div></header>
-  <main class="wrap"><div id="feedback" role="status" aria-live="polite"></div><div id="app"><p>Carregando…</p></div></main>
-  <script defer src="./imersao.js"></script>
+  <header class="band">
+    <svg class="burst" viewBox="0 0 200 200" aria-hidden="true"><g transform="translate(100 100)"></g></svg>
+    <div class="band-in">
+      <div class="brand"><b>Maratona de IA</b><span>Academia LED Globo</span><span>Imersão</span></div>
+      <h1 id="title">Imersão</h1>
+      <p class="sub" id="teamMembers" hidden></p>
+      <a class="team-back" href="./imersao-admin.html" id="back" hidden>← Voltar ao painel</a>
+      <nav class="tabs" id="tabs" aria-label="Entregas do trio" hidden></nav>
+    </div>
+  </header>
+  <main class="page">
+    <div class="form"><div id="feedback" aria-live="polite" hidden></div><div id="form" class="form"><p>Carregando…</p></div></div>
+    <aside class="side" id="side" hidden></aside>
+    <footer>Maratona de IA · Academia LED Globo</footer>
+  </main>
+  <div class="mbar" id="mbar" hidden></div>
+  <dialog class="modal team-review" id="review" aria-labelledby="reviewTitle"></dialog>
+  <script defer src="./imersao-client.js"></script>
+  <script defer src="./imersao-trio.js"></script>
 </body>
 </html>
