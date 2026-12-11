@@ -5,6 +5,7 @@ import imersao from '../api/imersao.js';
 test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', async () => {
   let now = Date.parse('2026-12-15T10:30:00-03:00');
   let row = { revision:0, state:{} };
+  let rehearsalRow = { revision:0, state:{ materials:{ preserved:true } } };
   const objects = new Map();
   const roster = Array.from({ length:15 }, (_, i) => ({
     id_curto:String(i + 1), lider:`Finalista de teste ${i + 1}`, instituicao:'Universidade fictícia',
@@ -44,6 +45,12 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
       return Response.json({ signedURL:`/object/sign/${name}?token=player` });
     }
     assert.equal(url.pathname, '/rest/v1/imersao_2026');
+    if (url.searchParams.get('environment') === 'eq.homolog') {
+      if (options.method !== 'PATCH') return Response.json([rehearsalRow]);
+      if (url.searchParams.get('revision') !== `eq.${rehearsalRow.revision}`) return Response.json([]);
+      rehearsalRow = JSON.parse(options.body);
+      return Response.json([{ revision:rehearsalRow.revision }]);
+    }
     assert.equal(url.searchParams.get('environment'), 'eq.producao');
     if (options.method !== 'PATCH') return Response.json([row]);
     if (url.searchParams.get('revision') !== `eq.${row.revision}`) return Response.json([]);
@@ -78,7 +85,34 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   const availableFinalists = await call('admin-finalists', admin());
   assert.equal(availableFinalists.finalists.length, 15);
   assert.deepEqual(availableFinalists.proposal, assignments);
-  assert.ok((await call('admin-status', admin())).teams.every(team => !team.link));
+  const configured = await call('admin-status', admin());
+  assert.ok(configured.teams.every(team => !team.link));
+  const testInvite = { token:configured.rehearsalAccess };
+  const { members:testMembers } = await call('rehearsal-access', testInvite);
+  assert.deepEqual(testMembers.map(member => member.name), ['Pessoa 1','Pessoa 2','Pessoa 3']);
+  await call('rehearsal-login', { ...testInvite, memberId:'2', birthYear:1999 }, 401);
+  await call('rehearsal-access', admin(), 401);
+  await call('team-access', testInvite, 401);
+  await call('rehearsal-status', testInvite, 401);
+  const testSession = await call('rehearsal-login', { ...testInvite, memberId:'2', birthYear:2000 });
+  const testTeam = await call('rehearsal-status', testSession);
+  assert.equal(testTeam.signedInMemberId,'2');
+  assert.equal(testTeam.presentationOpen,true);
+  assert.ok(testTeam.videos.every(video => video.open));
+  await call('team-status',testSession,401);
+  const sample = { ...testSession, missionId:'spin-off', videoUrl:'https://youtu.be/abcdef12345',
+    toolUses:[{tool:'ChatGPT',use:'Roteiro de demonstração'}], choices:'Teste da ficha', checklist:true };
+  await call('rehearsal-submit-video', { ...sample, checklist:false }, 400);
+  const testSubmission = await call('rehearsal-submit-video', sample);
+  assert.equal((await call('rehearsal-submit-video',sample)).submittedAt,testSubmission.submittedAt);
+  await call('rehearsal-submit-video',{ ...sample, choices:'Sobrescrita inesperada' },409);
+  await call('rehearsal-submit-presentation', { ...testSession, link:'https://example.test/apresentacao-de-teste' });
+  const testReview = await call('rehearsal-reviewer', testInvite);
+  assert.equal(testReview.teams[0].videos[1].choices,'Teste da ficha');
+  assert.equal(testReview.teams[0].videos[1].submittedBy,'Pessoa 2');
+  assert.equal(testReview.teams[0].presentation.submittedBy,'Pessoa 2');
+  assert.deepEqual(row,{ revision:0, state:{} });
+  assert.deepEqual(rehearsalRow.state.materials,{ preserved:true });
   await call('team-access', {}, 409);
   await call('admin-teams', admin({ assignments:[...assignments.slice(0,4), assignments[0]] }), 400);
   const { teams } = await call('admin-teams', admin({ assignments }));

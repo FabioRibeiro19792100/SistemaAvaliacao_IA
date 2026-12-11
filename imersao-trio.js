@@ -1,18 +1,19 @@
 (() => {
-  const { adminKey, escape:e, date, request } = Imersao;
+  const { adminKey, escape:e, date, request, link:accessLink } = Imersao;
   const params = new URLSearchParams(location.search);
   const preview = params.get('area') === 'previa';
   const simulateAccess = preview && params.get('simular') === '1';
+  const rehearsal = !preview && params.get('teste') === 'mastertech';
   const simulatedYear = '2000';
-  const inviteKey = 'imersao_2026_team';
-  const sessionKey = 'imersao_2026_team_session';
+  const inviteKey = rehearsal ? 'imersao_rehearsal_team' : 'imersao_2026_team';
+  const sessionKey = rehearsal ? 'imersao_rehearsal_session' : 'imersao_2026_team_session';
   const direct = new URLSearchParams(location.hash.slice(1)).get('acesso');
   if (!preview && direct) {
     if (direct !== sessionStorage.getItem(inviteKey)) sessionStorage.removeItem(sessionKey);
     sessionStorage.setItem(inviteKey, direct);
-    history.replaceState(null, '', '?area=trio&convite=1');
+    history.replaceState(null, '', rehearsal ? '?area=trio&teste=mastertech' : '?area=trio&convite=1');
   }
-  const invitation = !preview && (direct || params.get('convite') === '1') ? sessionStorage.getItem(inviteKey) : null;
+  const invitation = !preview && (rehearsal || direct || params.get('convite') === '1') ? sessionStorage.getItem(inviteKey) : null;
   let token = sessionStorage.getItem(preview ? adminKey : sessionKey);
   const nav = document.getElementById('tabs');
   const teamNavigation = document.getElementById('teamNavigation');
@@ -171,7 +172,7 @@
         : '<section class="intro"><h2>Acesso à Imersão</h2><p>Identifique-se para acessar as entregas do seu trio.</p></section>';
       return;
     }
-    title.textContent = current.id ? `Trio ${current.id}` : 'Formulário do trio';
+    title.textContent = current.label || (current.id ? `Trio ${current.id}` : 'Formulário do trio');
     names.innerHTML = current.members.map(person => {
       const active = current.signedInMemberId === person.id;
       return `<li class="team-member${active ? ' is-current' : ''}"${active ? ' aria-current="true"' : ''}>${icon('pessoa')}
@@ -208,9 +209,10 @@
         ${delivery.materials.asset ? `<a class="linkbtn" href="${e(delivery.materials.asset)}" target="_blank" rel="noopener noreferrer">Abrir os materiais da missão</a>` : ''}</div>`;
     }
     if (delivery?.submittedAt) {
-      html += `<div class="sentbar"><b>${preview ? 'Envio simulado' : 'Entrega registrada'}</b><span>${e(date(delivery.submittedAt))} · horário de Brasília</span>
+      html += `<div class="sentbar"><b>${preview ? 'Envio simulado' : rehearsal ? 'Entrega de teste registrada' : 'Entrega registrada'}</b><span>${e(date(delivery.submittedAt))} · horário de Brasília</span>
         ${delivery.submittedBy ? `<span>Enviada por ${e(delivery.submittedBy)}</span>` : ''}
-        ${delivery.url ? `<a class="linkbtn" href="${e(delivery.url)}" target="_blank" rel="noopener noreferrer">Abrir link enviado</a>` : '<button type="button" class="linkbtn" data-action="play">Reproduzir vídeo enviado</button>'}</div>`;
+        ${delivery.url ? `<a class="linkbtn" href="${e(delivery.url)}" target="_blank" rel="noopener noreferrer">Abrir link enviado</a>` : '<button type="button" class="linkbtn" data-action="play">Reproduzir vídeo enviado</button>'}
+        ${rehearsal ? `<a class="linkbtn" href="${e(accessLink('rehearsal-reviewer',invitation))}" target="_blank" rel="noopener noreferrer">Ver na ficha de teste</a>` : ''}</div>`;
     }
     if (open || delivery?.submittedAt) {
       const data = drafts.get(selected) || (isPitch() ? { link:delivery?.url } :
@@ -230,7 +232,8 @@
 
   async function openAccess() {
     render();
-    const { members } = await request('team-access', invitation);
+    if (rehearsal && !invitation) throw new Error('Abra o acesso do trio de teste pelo painel da Imersão.');
+    const { members } = await request(rehearsal ? 'rehearsal-access' : 'team-access', invitation);
     renderAccess(members);
   }
 
@@ -243,7 +246,7 @@
     formRoot.innerHTML = '<section class="intro"><h2>Acesso do trio</h2><p>Identifique-se para acessar as entregas.</p></section>';
     accessDialog.innerHTML = `<span class="eyebrow">ACESSO DO TRIO</span><h2 id="teamAccessTitle">Identifique-se</h2>
       <p>Escolha seu nome e confirme seu ano de nascimento.</p>
-      ${simulateAccess ? `<p class="legend">Para simular, use o ano ${simulatedYear}.</p>` : ''}
+      ${simulateAccess || rehearsal ? `<p class="legend">Para o teste, use o ano ${simulatedYear}.</p>` : ''}
       <form id="teamAccessForm"><div class="auth">
         <label>Seu nome<select name="memberId" autofocus required><option value="">Selecione seu nome</option>
           ${members.map(member => `<option value="${e(member.id)}">${e(member.name)}</option>`).join('')}</select></label>
@@ -273,7 +276,7 @@
     clearTimeout(releaseTimer);
     if (!token) return preview ? render() : openAccess();
     let data;
-    try { data = await request(preview ? 'admin-status' : 'team-status', token); }
+    try { data = await request(preview ? 'admin-status' : rehearsal ? 'rehearsal-status' : 'team-status', token); }
     catch (error) {
       if (preview || error.status !== 401) throw error;
       sessionStorage.removeItem(sessionKey);
@@ -319,7 +322,7 @@
         active >= 0 ? active : current.presentationOpen ? current.missions.length : 0;
     }
     render();
-    const upcoming = !preview && (current.missions.find(mission => mission.locked)?.opensAt ||
+    const upcoming = !preview && !rehearsal && (current.missions.find(mission => mission.locked)?.opensAt ||
       (data.serverTime < Date.parse(data.presentationOpensAt) ? data.presentationOpensAt : null));
     if (upcoming) {
       const delay = Date.parse(upcoming) - data.serverTime + 500;
@@ -357,7 +360,7 @@
         render();
         return;
       }
-      const result = await request('team-login', invitation, credentials);
+      const result = await request(rehearsal ? 'rehearsal-login' : 'team-login', invitation, credentials);
       token = result.token;
       sessionStorage.setItem(sessionKey, token);
       accessDialog.close();
@@ -465,9 +468,9 @@
         if (final) current.presentation = item;
         else current.videos[index] = { ...current.videos[index], ...item, open:false };
       } else if (final) {
-        await request('submit-presentation', token, { link:values.link });
+        await request(rehearsal ? 'rehearsal-submit-presentation' : 'submit-presentation', token, { link:values.link });
       } else {
-        await request('submit-video', token, {
+        await request(rehearsal ? 'rehearsal-submit-video' : 'submit-video', token, {
           videoUrl:values.videoUrl, choices:values.choices, toolUses, missionId:current.missions[index].id,
           checklist:values.checklist === 'on',
         });
@@ -477,7 +480,7 @@
       review.close();
       if (preview) render();
       else await refresh();
-      message(preview ? 'Envio simulado com sucesso.' : 'Entrega recebida com sucesso.');
+      message(preview ? 'Envio simulado com sucesso.' : rehearsal ? 'Envio registrado no trio de teste.' : 'Entrega recebida com sucesso.');
     } catch (error) {
       if (review.open) review.querySelector('#reviewError').textContent = error.message;
       else message(error.message,true);

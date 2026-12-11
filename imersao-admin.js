@@ -103,6 +103,14 @@
     return current.teams.map(team => roster.filter(person => fields.get(person.id) === team.id).map(person => person.id));
   }
 
+  function rehearsalSection() {
+    if (!current.rehearsalAccess) return '';
+    return `<section id="teste-mastertech"><h2>Trio de teste · Mastertech</h2>
+      <p class="cap">Escolha Pessoa 1, Pessoa 2 ou Pessoa 3 e use o ano 2000. As três missões e a apresentação estão disponíveis para o teste.</p>
+      <div class="row"><a class="btn" href="${e(link('rehearsal-team',current.rehearsalAccess))}" target="_blank" rel="noopener noreferrer">Abrir formulário de teste</a>
+      <a class="btn ghost" href="${e(link('rehearsal-reviewer',current.rehearsalAccess))}" target="_blank" rel="noopener noreferrer">Ver ficha de teste</a></div></section>`;
+  }
+
   function control() {
     const rows = current.missions.map((mission, index) => {
       const got = count(index);
@@ -118,13 +126,14 @@
           <button class="alink" type="button" data-instructions="${mission.id}">Editar missão</button></div></td>
       </tr>`;
     }).join('');
-    return `<section><div class="row"><a class="btn ghost" href="#links">Trios</a><a class="btn ghost" href="#pareceristas">Pareceristas</a></div>
+    return `<section><div class="row"><a class="btn ghost" href="#links">Trios</a><a class="btn ghost" href="#pareceristas">Pareceristas</a>${current.rehearsalAccess ? '<a class="btn ghost" href="#teste-mastertech">Trio de teste</a>' : ''}</div>
       <h2>Liberação das etapas</h2><div class="tbl"><table class="ctl">
       <colgroup><col class="c-et"><col class="c-ch"><col class="c-en"><col class="c-ul"><col class="c-ac"></colgroup>
       <thead><tr><th>Etapa</th><th>Situação</th><th>Envios</th><th>Último envio</th><th>Ações</th></tr></thead><tbody>${rows}</tbody>
       </table></div></section>
       ${teamsSection()}
-      ${reviewers()}`;
+      ${reviewers()}
+      ${rehearsalSection()}`;
   }
 
   function reviewers() {
@@ -384,6 +393,7 @@
 
   dialog.addEventListener('close', () => { dialog.replaceChildren(); });
   function scrollToSection() {
+    if (location.hash === '#teste-mastertech') document.getElementById('teste-mastertech')?.scrollIntoView();
     if (location.hash === '#simular' && current) {
       if (draftGroups || current.teams.every(team => team.members?.length === 3)) {
         location.replace(simulateAccess());

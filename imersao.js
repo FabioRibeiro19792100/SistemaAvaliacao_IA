@@ -2,15 +2,17 @@
   'use strict';
   const search = new URLSearchParams(location.search);
   if (search.get('etapa') !== 'imersao-parecerista') return;
-  const preview = search.get('previa') === '1';
+  const rehearsal = search.get('teste') === 'mastertech';
+  const preview = rehearsal || search.get('previa') === '1';
   const params = new URLSearchParams(location.hash.slice(1));
   const app = document.getElementById('view-avaliacao');
-  const tokenKey = preview ? 'imersao_2026_admin' : 'imersao_2026_reviewer';
-  const directToken = !preview && params.get('role') === 'reviewer' ? params.get('acesso') : null;
+  const tokenKey = rehearsal ? 'imersao_rehearsal_reviewer' : preview ? 'imersao_2026_admin' : 'imersao_2026_reviewer';
+  const directToken = (rehearsal && params.get('role') === 'rehearsal-reviewer') ||
+    (!preview && params.get('role') === 'reviewer') ? params.get('acesso') : null;
   let token = directToken || sessionStorage.getItem(tokenKey);
   if (directToken) {
     sessionStorage.setItem(tokenKey, token);
-    history.replaceState(null, '', '?etapa=imersao-parecerista');
+    history.replaceState(null, '', rehearsal ? '?etapa=imersao-parecerista&teste=mastertech' : '?etapa=imersao-parecerista');
   }
   app.classList.add('imersao-reviewer');
   app.querySelector('.reviewer-eval-topbar strong').textContent = 'MARATONA IA 2026 · Banca final da Imersão';
@@ -29,7 +31,7 @@
   });
 
   let current;
-  let currentTeam = '1';
+  let currentTeam = rehearsal ? 'mastertech' : '1';
   const drawer = document.createElement('dialog');
   drawer.className = 'results-stats-drawer imersao-member-drawer open';
   drawer.setAttribute('aria-labelledby','imersaoProfileName');
@@ -112,6 +114,11 @@
           ${mediaLink(item.url,item.action,item.action === 'Ver vídeo' ? 'ti-player-play' : 'ti-external-link',true) || '<span class="imersao-pending">Arquivo indisponível</span>'}</div></article>`).join('')}
         <div class="imersao-profile-player" hidden></div>
       </section>
+      ${profile.introduction || profile.tools || attachments.length ? `<section class="imersao-profile-section"><h3>Inscrição</h3>
+        ${profile.introduction ? `<div><h4>Apresentação pessoal</h4><p>${esc(profile.introduction)}</p></div>` : ''}
+        ${profile.tools ? `<div><h4>Uso de IA</h4><p>${esc(profile.tools)}</p></div>` : ''}
+        ${attachments.length ? `<details class="imersao-profile-attachments"><summary>Anexos da inscrição</summary><div>
+          ${attachments.map(item => mediaLink(item.url,item.label,'ti-file')).join('')}</div></details>` : ''}</section>` : ''}
       <section class="imersao-profile-section imersao-profile-history"><header><h3>Histórico no desafio</h3><p>Participação no Workshop</p></header>
       ${profile.responses ? profile.responses.map(response => `<details class="workshop-evidence-stage">
         <summary><strong class="workshop-stage-title">${esc(response.label)}</strong>
@@ -119,12 +126,7 @@
         <div class="workshop-evidence-stage-body">
           ${response.submitted ? workshopFieldsHTML(response) : '<p class="workshop-evidence-empty">Aguardando envio.</p>'}
         </div></details>`).join('') : '<p>As respostas do Workshop estão indisponíveis no momento.</p>'}
-      </section>
-      ${profile.introduction || profile.tools ? `<section class="imersao-profile-section"><h3>Inscrição</h3>
-        ${profile.introduction ? `<div><h4>Apresentação pessoal</h4><p>${esc(profile.introduction)}</p></div>` : ''}
-        ${profile.tools ? `<div><h4>Uso de IA</h4><p>${esc(profile.tools)}</p></div>` : ''}</section>` : ''}
-      ${attachments.length ? `<details class="imersao-profile-attachments"><summary>Anexos da inscrição</summary><div>
-        ${attachments.map(item => mediaLink(item.url,item.label,'ti-file')).join('')}</div></details>` : ''}`;
+      </section>`;
   }
 
   async function showProfile(teamId, memberId) {
@@ -136,6 +138,10 @@
       <div class="results-drawer-body" aria-live="polite">Carregando perfil…</div>`;
     drawer.showModal();
     const body = drawer.querySelector('.results-drawer-body');
+    if (rehearsal) {
+      body.textContent = 'Integrante fictício do trio de teste da Mastertech.';
+      return;
+    }
     try {
       const { profile } = await api(preview ? 'admin-preview-profile' : 'reviewer-profile',{ team:teamId, memberId });
       if (body.isConnected) {
@@ -173,12 +179,12 @@
       class="reviewer-queue-item${item.id === team.id ? ' active' : ''}${item.sheet ? ' completed' : ''}"
       data-action="select-team" data-team="${item.id}" aria-expanded="${item.id === team.id}">
       <span class="reviewer-queue-status" aria-hidden="true">${item.sheet ? '✓' : ''}</span>
-      <span class="reviewer-queue-name">Trio ${item.id}${item.sheet ? ' · Avaliado' : ''}</span>
+      <span class="reviewer-queue-name">${item.label ? esc(item.label) : `Trio ${item.id}`}${item.sheet ? ' · Avaliado' : ''}</span>
     </button>${item.id === team.id ? memberList(item) : ''}</div>`).join('');
     document.getElementById('footerBar').style.display = team && !locked ? 'flex' : 'none';
     nextButton.disabled = !teams.some(item => !item.sheet && item.id !== team?.id);
     if (!team) {
-      const text = preview ? 'Entre no painel para abrir a prévia da ficha.' :
+      const text = rehearsal ? 'Abra o link da ficha de teste pelo painel da Imersão.' : preview ? 'Entre no painel para abrir a prévia da ficha.' :
         current ? 'A banca ainda está em preparação.' : 'Abra o link individual enviado pela organização.';
       evidence.innerHTML = `<p class="goup-loading-state">${text}</p>${current ? '<button type="button" class="btn btn-secondary" data-action="refresh">Atualizar</button>' : ''}`;
       grade.innerHTML = '';
@@ -186,7 +192,8 @@
     }
     evidence.innerHTML = `<div class="imersao-review-content">
       <section class="imersao-team-evidence" aria-labelledby="imersao-deliveries">
-        <h2 id="imersao-deliveries">Entregas do trio</h2>
+        <div class="imersao-evidence-heading"><h2 id="imersao-deliveries">Entregas do trio</h2>
+          ${rehearsal ? '<button type="button" class="imersao-media-action" data-action="refresh">Atualizar envios</button>' : ''}</div>
         ${team.videos.map(video => videoCard(video,team.id)).join('')}
         <div class="imersao-presentation"><h3>Apresentação final</h3>
           ${mediaLink(team.presentation?.url,'Abrir apresentação') || '<button type="button" class="imersao-media-action" disabled><i class="ti ti-presentation" aria-hidden="true"></i>Apresentação pendente</button>'}</div>
@@ -222,8 +229,8 @@
   async function refresh() {
     if (token) {
       try {
-        const data = await api(preview ? 'admin-status' : 'reviewer-status');
-        if (preview) {
+        const data = await api(rehearsal ? 'rehearsal-reviewer' : preview ? 'admin-status' : 'reviewer-status');
+        if (preview && !rehearsal) {
           const reviewer = data.reviewers.find(item => item.id === search.get('parecerista'));
           const draft = data.hasDraft && data.teams.some(team => !team.members?.length) ? await api('admin-finalists') : null;
           const finalists = new Map(draft?.finalists.map(person => [person.id,person]) || []);

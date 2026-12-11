@@ -24,7 +24,9 @@ window.Imersao = {
     return data;
   },
   link(role, token) {
-    const url = new URL(role === 'team' ? './imersao.html?area=trio' : './avaliacao.html?etapa=imersao-parecerista', location.href);
+    const isTeam = role === 'team' || role === 'rehearsal-team';
+    const url = new URL(isTeam ? './imersao.html?area=trio' : './avaliacao.html?etapa=imersao-parecerista', location.href);
+    if (role.startsWith('rehearsal-')) url.searchParams.set('teste','mastertech');
     url.hash = new URLSearchParams({ role, acesso:token });
     return url.href;
   },

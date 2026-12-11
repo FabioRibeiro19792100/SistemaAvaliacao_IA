@@ -27,6 +27,10 @@ const bucket = 'imersao-2026';
 const loginWindowMs = 15 * 60_000;
 const maxFailedLogins = 5;
 const accessClosesAt = Date.parse('2026-12-21T00:00:00-03:00');
+const rehearsalTeam = {
+  id:'mastertech', label:'Trio de teste · Mastertech',
+  members:['1','2','3'].map(id => ({ id, name:`Pessoa ${id}` })),
+};
 
 class RequestError extends Error {
   constructor(status, message) {
@@ -127,6 +131,7 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
   const headers = { apikey:key, 'Content-Type':'application/json' };
   if (key && !key.startsWith('sb_secret_')) headers.Authorization = `Bearer ${key}`;
   const event = `/rest/v1/imersao_2026?environment=eq.${environment}`;
+  const rehearsalEvent = '/rest/v1/imersao_2026?environment=eq.homolog';
   const storage = `${url}/storage/v1`;
   const sign = payload => createHmac('sha256', secret).update(payload).digest('base64url');
   const ticket = data => {
@@ -154,19 +159,19 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
     return result.status === 204 ? null : result.json();
   }
 
-  async function load() {
-    const rows = await upstream(`${event}&select=revision,state`);
+  async function load(recordPath = event) {
+    const rows = await upstream(`${recordPath}&select=revision,state`);
     check(rows?.length === 1, 503, 'A Imersão ainda não está configurada neste ambiente.');
     return { revision:rows[0].revision, state:initialState(rows[0].state) };
   }
 
   // A revisão garante que dois pareceristas não sobrescrevam a ficha um do outro.
-  async function update(change) {
+  async function update(change, recordPath = event) {
     for (let attempt = 0; attempt < reviewerIds.length + 2; attempt += 1) {
-      const { revision, state } = await load();
+      const { revision, state } = await load(recordPath);
       const data = change(state);
       if (data?.unchanged) return data.result;
-      const saved = await upstream(`${event}&revision=eq.${revision}&select=revision`, {
+      const saved = await upstream(`${recordPath}&revision=eq.${revision}&select=revision`, {
         method:'PATCH', headers:{ Prefer:'return=representation' }, body:JSON.stringify({ state, revision:revision + 1 }),
       });
       if (saved?.length) return data;
@@ -253,6 +258,7 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
         presentation:presentationView(state,id),
       })),
       reviewers:reviewerIds.map(id => addLink('reviewer', id, state.reviewers[id] || {})),
+      rehearsalAccess:ticket({ role:'rehearsal-invite', expires:now + 24 * 3600_000 }),
       results:tally(state),
     };
   }
@@ -332,6 +338,77 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
     return value.trim();
   }
 
+  function videoAnswers(body) {
+    check(body.checklist === true, 400, 'Confirme o checklist do vídeo.');
+    let toolUses;
+    if (body.toolUses !== undefined) {
+      check(Array.isArray(body.toolUses) && body.toolUses.length > 0 &&
+        body.toolUses.length <= AI_TOOLS.length + 1 &&
+        new Set(body.toolUses.map(entry => entry?.tool)).size === body.toolUses.length,
+        400, 'Selecione pelo menos uma ferramenta e descreva como ela foi usada.');
+      toolUses = body.toolUses.map(entry => {
+        const tool = entry?.tool;
+        check(AI_TOOLS.includes(tool) || tool === OTHER_TOOL, 400, 'Selecione uma ferramenta válida.');
+        const name = tool === OTHER_TOOL ? stringField(entry.name, 100, 'nome da outra ferramenta') : tool;
+        return { tool, name, use:stringField(entry.use, 600, `uso de ${name}`) };
+      });
+    }
+    const tools = toolUses ? toolUses.map(entry => `${entry.name} — ${entry.use}`).join('\n')
+      : stringField(body.tools, 600, 'ferramentas de IA');
+    return { tools, toolUses, choices:stringField(body.choices, 1600, 'escolhas criativas') };
+  }
+
+  function rehearsalView(state) {
+    const test = state.rehearsal || {};
+    return { ...rehearsalTeam, presentation:test.presentation || null,
+      videos:missions.map(({ id,closesAt }) => {
+        const saved = test.videos?.[id];
+        return { id, ...(saved || {}), open:!saved, closesAt };
+      }),
+    };
+  }
+
+  async function rehearse(action, token, body) {
+    if (['rehearsal-access','rehearsal-login','rehearsal-reviewer'].includes(action)) {
+      const invite = readTicket(token,'rehearsal-invite');
+      if (action === 'rehearsal-access') return { members:rehearsalTeam.members };
+      if (action === 'rehearsal-reviewer') {
+        return { missions, criteria, status:'aberta', name:'Ficha de teste', teams:[rehearsalView((await load(rehearsalEvent)).state)] };
+      }
+      check(rehearsalTeam.members.some(person => person.id === body.memberId), 400, 'Escolha um integrante do trio de teste.');
+      check(Number(body.birthYear) === 2000, 401, 'Use o ano de teste 2000.');
+      return { token:ticket({ role:'rehearsal-session', memberId:body.memberId, expires:Math.min(invite.expires,clock() + 8 * 3600_000) }) };
+    }
+    const session = readTicket(token,'rehearsal-session');
+    const person = rehearsalTeam.members.find(member => member.id === session.memberId);
+    check(person, 401, 'Acesso ao trio de teste inválido.');
+    if (action === 'rehearsal-status') return { ...rehearsalView((await load(rehearsalEvent)).state), missions,
+      signedInMemberId:person.id, presentationOpen:true, presentationOpensAt,
+    };
+    const presentation = action === 'rehearsal-submit-presentation';
+    check(presentation || action === 'rehearsal-submit-video', 400, 'Ação inválida.');
+    const mission = missions.find(item => item.id === body.missionId);
+    check(presentation || mission, 400, 'Missão inválida.');
+    const fields = presentation ? {} : videoAnswers(body);
+    const url = presentation ? httpsLink(body.link) : youtubeVideoUrl(body.videoUrl);
+    check(url, 400, presentation ? 'Informe um link HTTPS para a apresentação.' : 'Informe o link HTTPS de um vídeo do YouTube.');
+    return update(state => {
+      readTicket(token,'rehearsal-session');
+      const rehearsal = state.rehearsal ||= { videos:{} };
+      const videos = rehearsal.videos ||= {};
+      const previous = presentation ? rehearsal.presentation : videos[mission.id];
+      if (!presentation && previous) {
+        check(previous.submittedBy === person.name && previous.url === url && previous.tools === fields.tools && previous.choices === fields.choices,
+          409, 'O trio de teste já enviou esta missão.');
+        return { unchanged:true, result:previous };
+      }
+      const saved = { ...fields,url,submittedBy:person.name,submittedAt:new Date(clock()).toISOString() };
+      if (presentation) rehearsal.presentation = saved;
+      else videos[mission.id] = saved;
+      return saved;
+    }, rehearsalEvent);
+  }
+
   return async function imersao(req, res) {
     res.setHeader('Cache-Control', 'no-store');
     const send = (status, data) => res.status(status).json(data);
@@ -344,6 +421,7 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
     const body = req.body || {};
     const mission = missions.find(item => item.id === missionId);
     try {
+      if (typeof action === 'string' && action.startsWith('rehearsal-')) return send(200, await rehearse(action,token,body));
       if (action === 'admin-login') {
         check(equalSecret(body.password, adminKey), 401, 'Senha administrativa inválida.');
         return send(200, { token:ticket({ role:'admin', expires:clock() + 8 * 3600_000 }) });
@@ -483,23 +561,7 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
             receipt:ticket({ role:'upload', id, memberId:person.id, mission:mission.id, path, bytes:body.bytes, version:state.teams[id].version, expires:clock() + 2 * 3600_000 }),
           });
         }
-        check(body.checklist === true, 400, 'Confirme o checklist do vídeo.');
-        let toolUses;
-        if (body.toolUses !== undefined) {
-          check(Array.isArray(body.toolUses) && body.toolUses.length > 0 &&
-            body.toolUses.length <= AI_TOOLS.length + 1 &&
-            new Set(body.toolUses.map(entry => entry?.tool)).size === body.toolUses.length,
-            400, 'Selecione pelo menos uma ferramenta e descreva como ela foi usada.');
-          toolUses = body.toolUses.map(entry => {
-            const tool = entry?.tool;
-            check(AI_TOOLS.includes(tool) || tool === OTHER_TOOL, 400, 'Selecione uma ferramenta válida.');
-            const name = tool === OTHER_TOOL ? stringField(entry.name, 100, 'nome da outra ferramenta') : tool;
-            return { tool, name, use:stringField(entry.use, 600, `uso de ${name}`) };
-          });
-        }
-        const tools = toolUses ? toolUses.map(entry => `${entry.name} — ${entry.use}`).join('\n')
-          : stringField(body.tools, 600, 'ferramentas de IA');
-        const choices = stringField(body.choices, 1600, 'escolhas criativas');
+        const { tools,toolUses,choices } = videoAnswers(body);
         let source;
         let upload;
         if (body.receipt) {
