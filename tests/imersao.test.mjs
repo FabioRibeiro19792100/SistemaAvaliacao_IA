@@ -97,6 +97,8 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   assert.equal(withRole.reviewers[5].link, beforeRole);
   const { reviewers } = await call('admin-status', admin());
   assert.deepEqual((await call('reviewer-status', { token:reviewers[0].link })).teams, []);
+  await call('reviewer-profile', { token:reviewers[0].link, team:'1', memberId:'1' }, 403);
+  assert.equal((await call('admin-preview-profile', admin({ memberId:'1' }))).profile.course, 'Design');
   await call('admin-banca', admin({ open:true, rulesConfirmed:true }), 409);
   await call('upload-ticket', { token:firstTeam, bytes:2048, missionId:'spin-off' }, 409);
   await call('admin-materials', admin({
@@ -157,33 +159,39 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   await call('admin-banca', admin({ open:true }), 409);
   await call('admin-banca', admin({ open:true, rulesConfirmed:true }));
   await call('save-grade', { token:reviewers[0].link, team:'1', points:[56,0,0,0,0] }, 400);
+  await call('save-grade', { token:reviewers[0].link, team:'1', scores:[5,2,2,2,2] }, 400);
   await call('admin-banca', admin({ open:false }), 409);
   const play = await call('play-video', { token:reviewers[0].link, role:'reviewer', team:'1', missionId:'campanha' });
   assert.match(play.url, /token=player$/);
   const youtube = await call('play-video', { token:reviewers[0].link, role:'reviewer', team:'2', missionId:'campanha' });
   assert.equal(youtube.url, 'https://www.youtube.com/watch?v=abcdef12345');
   for (const team of teams) {
-    const points = team.id === '1' ? [48,20,15,5,5] : team.id === '2' ? [50,18,15,5,5] : [40,17,13,4,4];
-    await Promise.all(reviewers.map(reviewer => call('save-grade', { token:reviewer.link, team:team.id, points })));
+    const scores = team.id === '1' ? [3,4,3,2,2] : team.id === '2' ? [4,2,2,2,2] : [2,2,2,2,2];
+    await Promise.all(reviewers.map(reviewer => call('save-grade', { token:reviewer.link, team:team.id, scores })));
   }
   const result = await call('admin-banca', admin({ open:false }));
   assert.equal(result.status, 'encerrada');
   assert.deepEqual(result.results.map(r => r.done), [6,6,6,6,6]);
   assert.equal(result.results[0].id, '2');
-  assert.equal(result.results[0].total / 6, 93);
+  assert.equal(result.results[0].total, 3.1);
+  assert.equal(result.results[1].total, 3.1);
+  assert.deepEqual(result.results[0].scores, [4,2,2,2,2]);
   const view = await call('reviewer-status', { token:reviewers[0].link });
   assert.equal(view.teams[0].videos.length, 3);
   assert.equal(view.teams[0].videos[0].submittedBy, roster[0].lider);
   assert.equal(view.teams[0].presentation.url, 'https://example.test/apresentacao');
-  assert.equal(view.teams[0].members[0].profile.course, 'Design');
-  assert.equal(view.teams[0].members[0].profile.period, '4º');
-  assert.equal(view.teams[0].members[0].profile.prototype, 'https://example.test/prototipo');
-  assert.equal(view.teams[0].sheet.points[0], 48);
+  assert.deepEqual(view.teams[0].members[0], { id:'1', name:roster[0].lider });
+  await call('reviewer-profile', { token:reviewers[0].link, team:'1', memberId:'4' }, 404);
+  const { profile } = await call('reviewer-profile', { token:reviewers[0].link, team:'1', memberId:'1' });
+  assert.equal(profile.course, 'Design');
+  assert.equal(profile.period, '4º');
+  assert.equal(profile.responses.find(response => response.activity === 'fase2').fields.find(field => field.id === 'link').value, 'https://example.test/prototipo');
+  assert.deepEqual(view.teams[0].sheet.scores, [3,4,3,2,2]);
   assert.deepEqual(view.teams[1].videos[0].toolUses.map(({name,use}) => [name,use]), [
     ['ChatGPT','Rascunho de roteiro'],['Editor local','Montagem'],
   ]);
   assert.equal('results' in view, false);
-  await call('save-grade', { token:reviewers[0].link, team:'1', points:[0,0,0,0,0] }, 409);
+  await call('save-grade', { token:reviewers[0].link, team:'1', scores:[2,2,2,2,2] }, 409);
   const { token:closedTeam } = await login(teams[0]);
   await call('submit-presentation', { token:closedTeam, link:'https://example.test/nova' }, 409);
 });

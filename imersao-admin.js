@@ -42,6 +42,10 @@
     return `./imersao.html?area=previa&missao=${index + 1}`;
   }
 
+  function simulateAccess(team = '') {
+    return `${preview()}&simular=1${team ? `&trio=${team}` : ''}`;
+  }
+
   function reviewerPreview(id = '') {
     return `./avaliacao.html?etapa=imersao-parecerista&previa=1${id ? '&parecerista=' + id : ''}`;
   }
@@ -49,7 +53,8 @@
   function compositionSummary(groups) {
     return groups.map((group,index) => `<div class="colx"><h3>Trio ${index+1}</h3>
       ${group.map(id => `<span>${e(roster.find(person => person.id === id)?.name)}</span>`).join('')}
-      ${group.length === 3 ? `<a class="alink" href="${preview()}&trio=${index+1}#integrantes=${encodeURIComponent(group.join(','))}">Ver formulário</a>` : ''}</div>`).join('');
+      ${group.length === 3 ? `<a class="alink" href="${preview()}&trio=${index+1}#integrantes=${encodeURIComponent(group.join(','))}">Ver formulário</a>
+        <a class="alink" href="${simulateAccess(index+1)}#integrantes=${encodeURIComponent(group.join(','))}">Simular acesso</a>` : ''}</div>`).join('');
   }
 
   function readAssignments(form) {
@@ -81,10 +86,12 @@
       <thead><tr><th>Etapa</th><th>Situação</th><th>Envios</th><th>Último envio</th><th>Link para os trios</th><th>Ações</th></tr></thead><tbody>${rows}</tbody>
       </table></div></section>
       <section id="links"><h2>Links dos trios</h2><div class="row"><a class="btn ghost" href="${preview()}">Ver formulário do trio</a>
+      <a class="btn ghost" href="${simulateAccess()}">Simular acesso do trio</a>
       ${mayEdit && !roster ? `<button class="btn" data-action="load-finalists" type="button">${prepared.length ? 'Editar trios' : 'Cadastrar a composição dos trios'}</button>` : ''}</div>
       ${prepared.length ? `<div class="imersao-link-list">${prepared.map(team => `<div class="row"><b>Trio ${team.id}</b><span class="cap">${members(team)}</span>
         <div class="link"><input type="url" readonly value="${e(link('team', team.link))}" aria-label="Link do Trio ${team.id}"><button class="btn sm" data-copy-team="${team.id}" type="button">Copiar</button></div>
-        <a class="alink" href="${e(link('team', team.link))}" target="_blank" rel="noopener">Abrir formulário</a></div>`).join('')}</div>`
+        <a class="alink" href="${e(link('team', team.link))}" target="_blank" rel="noopener">Abrir formulário</a>
+        <a class="alink" href="${simulateAccess(team.id)}">Simular acesso</a></div>`).join('')}</div>`
         : '<p class="cap">Cadastre quais finalistas pertencem a cada trio para gerar os cinco links.</p>'}
       ${prepared.length ? '<p class="cap">Envie o mesmo link aos três integrantes. Eles o usam para todas as entregas.</p>' : ''}
       ${roster ? `<form class="imersao-fields" data-form="teams">
@@ -155,12 +162,15 @@
     const done = current.results.reduce((sum,row) => sum + row.done, 0);
     const reviewers = current.reviewers.length;
     const totalSheets = reviewers * current.teams.length;
+    const formatScore = value => value.toLocaleString('pt-BR',{ minimumFractionDigits:2, maximumFractionDigits:2 });
     return `<section><h2>Estatísticas da Imersão</h2><div class="hl">${current.missions.map((mission,index) =>
       `<div><span class="v">${count(index)}<small> de 5</small></span><span class="c">${e(mission.title)}</span></div>`).join('')}
       <div><span class="v">${current.teams.filter(t => t.presentation).length}<small> de 5</small></span><span class="c">Apresentação final</span></div></div></section>
       <section><h2>Banca final</h2><p class="cap">${done} de ${totalSheets} fichas registradas</p>
-      <div class="tbl"><table><thead><tr><th>Trio</th><th>Fichas</th><th>Nota geral / 100</th></tr></thead><tbody>${current.results.map(row =>
-        `<tr><td>Trio ${row.id}</td><td>${row.done} de ${reviewers}</td><td>${row.total == null ? '—' : (row.total / reviewers).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}</td></tr>`).join('')}</tbody></table></div>
+      <div class="tbl"><table><thead><tr><th>Trio</th><th>Fichas</th><th>Nota geral / 4</th></tr></thead><tbody>${current.results.map(row =>
+        `<tr><td>Trio ${row.id}</td><td>${row.done} de ${reviewers}</td><td>${row.total == null ? '—' : `<strong>${formatScore(row.total)}</strong>
+          <details><summary>Composição da nota</summary><ul>${current.criteria.map(({label,weight},i) =>
+            `<li>${e(label)} · ${formatScore(row.scores[i])} × ${weight}% = ${formatScore(row.scores[i] * weight / 100)}</li>`).join('')}</ul></details>`}</td></tr>`).join('')}</tbody></table></div>
       ${current.status === 'preparacao' ? `<form class="imersao-fields" data-form="open">
         <label><input type="checkbox" required> Confirmo a média das seis fichas por trio e o desempate pelo primeiro critério.</label>
         <div><button class="btn" type="submit" ${current.reviewers.every(r => r.link) && current.teams.every(team => team.videos.every(v => v.submittedAt)) ? '' : 'disabled'}>Abrir banca</button></div></form>`

@@ -12383,8 +12383,20 @@ function critSplitHTMLOriginal(av) {
   }).join('') + `</div>`;
 }
 
+const REVIEWER_SCORE_LABELS = ['Insuficiente','Regular','Bom','Ótimo'];
+
+function evaluationScaleHTML({ name, idPrefix, selected, disabled = false, required = false, update = false }) {
+  return `<div class="escala">${REVIEWER_SCORE_LABELS.map((value, index) => {
+    const id = `${idPrefix}${index + 1}`;
+    return `<input type="radio" name="${name}" id="${id}" value="${value}" aria-label="${index + 1} · ${escapeHtmlAttr(value)}" ${selected === value ? 'checked' : ''}
+        ${disabled ? 'disabled' : ''} ${required ? 'required' : ''} ${update ? 'onchange="updateFooter()"' : ''}>
+      <label for="${id}" title="${escapeHtmlAttr(value)}" aria-label="${index + 1} · ${escapeHtmlAttr(value)}">
+        <span class="escala-title">${index + 1}</span>
+      </label>`;
+  }).join('')}</div>`;
+}
+
 function critGridHTML(av, prefix) {
-  const labels = ['Insuficiente','Regular','Bom','Ótimo'];
   return evaluationCriterionIndexes().map(i => {
     const c = CRITERIOS[i];
     const nota = av?.notas[i] || null;
@@ -12396,13 +12408,7 @@ function critGridHTML(av, prefix) {
         </div>
         <p class="crit-desc">${escapeHtmlAttr(c.desc)}</p>
       </div>
-      <div class="escala">
-        ${labels.map((value, scaleIndex) => `
-          <input type="radio" name="${prefix}crit_${i}" id="${prefix}cr_${i}_${scaleIndex + 1}" value="${value}" ${nota===value?'checked':''} onchange="updateFooter()">
-          <label for="${prefix}cr_${i}_${scaleIndex + 1}" title="${escapeHtmlAttr(value)}">
-            <span class="escala-title">${scaleIndex + 1}</span>
-          </label>`).join('')}
-      </div>
+      ${evaluationScaleHTML({ name:`${prefix}crit_${i}`,idPrefix:`${prefix}cr_${i}_`,selected:nota,update:true })}
     </section>`;
   }).join('');
 }

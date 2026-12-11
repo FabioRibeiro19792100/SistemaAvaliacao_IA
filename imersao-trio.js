@@ -2,6 +2,8 @@
   const { adminKey, escape:e, date, request } = Imersao;
   const params = new URLSearchParams(location.search);
   const preview = params.get('area') === 'previa';
+  const simulateAccess = preview && params.get('simular') === '1';
+  const simulatedYear = '2000';
   const inviteKey = 'imersao_2026_team';
   const sessionKey = 'imersao_2026_team_session';
   const direct = new URLSearchParams(location.hash.slice(1)).get('acesso');
@@ -24,6 +26,7 @@
   const teamSession = document.getElementById('teamSession');
   const drafts = new Map();
   let current;
+  let simulatedTeam;
   let selected;
   let pending;
   let releaseTimer;
@@ -212,9 +215,14 @@
     render();
     if (!invitation) return;
     const { members } = await request('team-access', invitation);
+    renderAccess(members);
+  }
+
+  function renderAccess(members) {
     formRoot.innerHTML = '<section class="intro"><h2>Acesso do trio</h2><p>Identifique-se para acessar as entregas.</p></section>';
     accessDialog.innerHTML = `<span class="eyebrow">ACESSO DO TRIO</span><h2 id="teamAccessTitle">Identifique-se</h2>
       <p>Escolha seu nome e confirme seu ano de nascimento.</p>
+      ${simulateAccess ? `<p class="legend">Para simular, use o ano ${simulatedYear}.</p>` : ''}
       <form id="teamAccessForm"><div class="auth">
         <label>Seu nome<select name="memberId" autofocus required><option value="">Selecione seu nome</option>
           ${members.map(member => `<option value="${e(member.id)}">${e(member.name)}</option>`).join('')}</select></label>
@@ -233,7 +241,7 @@
       const { finalists, proposal } = await request('admin-finalists', token);
       const ids = selection || proposal?.[Number(group.id) - 1];
       const members = ids?.map(id => finalists.find(person => person.id === id));
-      if (new Set(ids).size === 3 && members.length === 3 && members.every(Boolean)) return { id:group.id, members };
+      if (new Set(ids).size === 3 && members?.length === 3 && members.every(Boolean)) return { id:group.id, members };
     }
     return { id:null, members:[] };
   }
@@ -250,12 +258,35 @@
       current = null;
       return openAccess();
     }
-    current = preview ? {
-      ...await previewTeam(data), missions:data.missions,
-      videos:data.missions.map(mission => ({ open:true, materials:data.materials[mission.id] })),
-      presentationOpen:true,
-    } : data;
     const requested = Number(params.get('missao')) - 1;
+    if (preview) {
+      const team = await previewTeam(data);
+      if (simulateAccess) {
+        if (!team.members.length) {
+          render();
+          throw new Error('Confira a composição dos três integrantes no painel para simular o acesso.');
+        }
+        const firstMission = data.missions[0];
+        simulatedTeam = {
+          ...team,
+          missions:data.missions.map((mission,i) => i ? {
+            title:`Entrega ${i + 1}`, day:mission.day, opensAt:mission.opensAt, locked:true,
+          } : firstMission),
+          videos:[{ open:true, closesAt:firstMission.closesAt, materials:data.materials[firstMission.id] }, null, null],
+          presentationOpen:true,
+        };
+        if (!current) {
+          render();
+          return renderAccess(simulatedTeam.members);
+        }
+      } else {
+        current = {
+          ...team, missions:data.missions,
+          videos:data.missions.map(mission => ({ open:true, materials:data.materials[mission.id] })),
+          presentationOpen:true,
+        };
+      }
+    } else current = data;
     if (selected === undefined) {
       const active = current.videos.findIndex(video => video?.open);
       selected = preview && requested >= 0 && requested <= current.missions.length ? requested : Math.max(active,0);
@@ -287,7 +318,17 @@
     button.disabled = true;
     error.hidden = true;
     try {
-      const result = await request('team-login', invitation, Object.fromEntries(new FormData(form)));
+      const credentials = Object.fromEntries(new FormData(form));
+      if (simulateAccess) {
+        const member = simulatedTeam?.members.find(person => person.id === credentials.memberId);
+        if (!member || credentials.birthYear !== simulatedYear) throw new Error(`Para simular, confira o nome escolhido e use o ano ${simulatedYear}.`);
+        current = { ...simulatedTeam, videos:[...simulatedTeam.videos], signedInAs:member.name };
+        selected = 0;
+        accessDialog.close();
+        render();
+        return;
+      }
+      const result = await request('team-login', invitation, credentials);
       token = result.token;
       sessionStorage.setItem(sessionKey, token);
       accessDialog.close();
@@ -302,12 +343,18 @@
   });
 
   document.getElementById('switchMember').addEventListener('click', () => {
-    sessionStorage.removeItem(sessionKey);
-    token = null;
+    if (!simulateAccess) {
+      sessionStorage.removeItem(sessionKey);
+      token = null;
+    }
     current = null;
     selected = undefined;
     drafts.clear();
     message();
+    if (simulateAccess) {
+      render();
+      return renderAccess(simulatedTeam.members);
+    }
     refresh().catch(error => message(error.message,true));
   });
 

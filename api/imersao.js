@@ -1,5 +1,6 @@
 const { createHmac, createHash, randomUUID, timingSafeEqual } = require('node:crypto');
 const AI_TOOLS = require('../workshop-ai-tools.js');
+const { workshopEvaluationView } = require('./workshop.js');
 const OTHER_TOOL = 'Outra ferramenta';
 
 const missions = [
@@ -12,11 +13,11 @@ const missions = [
   closesAt:`2026-12-${mission.day}T18:30:00-03:00`,
 }));
 const criteria = [
-  { label:'Criatividade, ressignificação do acervo e força narrativa', max:55, hint:'Originalidade, transformação do acervo e adequação da narrativa à Geração Z.' },
-  { label:'Uso criativo e relevante da IA', max:20, hint:'Como a IA amplia as possibilidades criativas e transforma o conteúdo.' },
-  { label:'Qualidade técnica e acabamento audiovisual', max:15, hint:'Edição, imagem, som e integração dos recursos de IA.' },
-  { label:'Acessibilidade', max:5, hint:'Legendas, legibilidade, contraste e outros recursos de acesso.' },
-  { label:'Apresentação do processo criativo', max:5, hint:'Clareza ao apresentar decisões, ferramentas, desafios e aprendizados.' },
+  { label:'Criatividade, ressignificação do acervo e força narrativa', weight:55, hint:'Originalidade, transformação do acervo e adequação da narrativa à Geração Z.' },
+  { label:'Uso criativo e relevante da IA', weight:20, hint:'Como a IA amplia as possibilidades criativas e transforma o conteúdo.' },
+  { label:'Qualidade técnica e acabamento audiovisual', weight:15, hint:'Edição, imagem, som e integração dos recursos de IA.' },
+  { label:'Acessibilidade', weight:5, hint:'Legendas, legibilidade, contraste e outros recursos de acesso.' },
+  { label:'Apresentação do processo criativo', weight:5, hint:'Clareza ao apresentar decisões, ferramentas, desafios e aprendizados.' },
 ];
 const teamIds = ['1', '2', '3', '4', '5'];
 const reviewerIds = ['1', '2', '3', '4', '5', '6'];
@@ -75,12 +76,15 @@ function httpsLink(value) {
 
 function tally(state) {
   return teamIds.map(id => {
-    const sheets = reviewerIds.map(reviewer => state.grades[`${reviewer}:${id}`] || null);
-    const done = sheets.filter(Boolean).length;
-    const points = done === reviewerIds.length ? criteria.map((_, i) => sheets.reduce((sum, sheet) => sum + sheet.points[i], 0)) : null;
-    const total = points?.reduce((sum, points) => sum + points, 0) ?? null;
-    return { id, done, points, total };
-  }).sort((a, b) => (b.total ?? -1) - (a.total ?? -1) || (b.points?.[0] ?? -1) - (a.points?.[0] ?? -1));
+    const sheets = reviewerIds.map(reviewer => state.grades[`${reviewer}:${id}`]).filter(Boolean);
+    const done = sheets.length;
+    // Fichas antigas já trazem a parcela ponderada na escala de 0 a 100.
+    const sums = done === reviewerIds.length ? criteria.map(({ weight }, i) => sheets.reduce((sum, sheet) =>
+      sum + (sheet.scores ? sheet.scores[i] * weight : sheet.points[i] * 4), 0)) : null;
+    const weightedTotal = sums?.reduce((sum, value) => sum + value, 0) ?? null;
+    const scores = sums?.map((sum,i) => sum / (reviewerIds.length * criteria[i].weight)) ?? null;
+    return { id, done, scores, total:weightedTotal == null ? null : weightedTotal / (reviewerIds.length * 100) };
+  }).sort((a, b) => (b.total ?? -1) - (a.total ?? -1) || (b.scores?.[0] ?? -1) - (a.scores?.[0] ?? -1));
 }
 
 function equalSecret(actual, expected) {
@@ -163,32 +167,24 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
     return ids.size === roster.length && roster.every(person => ids.has(person.id)) ? proposal : null;
   }
 
-  async function reviewerProfiles(state) {
-    const ids = teamIds.flatMap(id => state.teams[id].members.map(person => person.id));
-    if (!ids.length || !ids.every(id => /^[a-z0-9_]+$/i.test(id))) return new Map();
-    const inList = ids.join(',');
+  async function reviewerProfile(person) {
+    const { id,name } = person;
+    check(/^[a-z0-9_]+$/i.test(id), 400, 'Integrante inválido.');
     const [entries, workshop] = await Promise.allSettled([
-      upstream(`/rest/v1/inscricoes?environment=eq.${rosterEnvironment}&ativo=eq.true&id_curto=in.(${inList})&select=id_curto,instituicao,curso,uf,ia_descricao,video_url,raw_json`),
-      upstream(`/rest/v1/workshop_respostas?environment=eq.${workshopEnvironment}&atividade=in.(fase1,fase2)&workshop_participantes.inscricao_id_externo=in.(${inList})&select=atividade,respostas,workshop_participantes!inner(inscricao_id_externo)`),
+      upstream(`/rest/v1/inscricoes?environment=eq.${rosterEnvironment}&ativo=eq.true&id_curto=eq.${id}&select=id_curto,instituicao,curso,uf,ia_descricao,defesa_conceitual,video_url,raw_json`),
+      upstream(`/rest/v1/workshop_respostas?environment=eq.${workshopEnvironment}&workshop_participantes.inscricao_id_externo=in.(${id},MARATONA-${id})&select=atividade,enviado_at,respostas,workshop_participantes!inner(inscricao_id_externo)`),
     ]);
-    const profiles = new Map(ids.map(id => [id, {}]));
-    for (const row of entries.status === 'fulfilled' ? entries.value : []) {
-      const profile = profiles.get(row.id_curto);
-      if (!profile) continue;
-      const raw = row.raw_json || {};
-      Object.assign(profile, {
-        institution:row.instituicao, course:row.curso, state:row.uf, tools:row.ia_descricao,
-        period:raw['Qual período do curso você está cursando?'] || raw['Período do curso'] || raw.periodo || '',
-        originalVideo:httpsLink(row.video_url),
-      });
-    }
-    for (const row of workshop.status === 'fulfilled' ? workshop.value : []) {
-      const profile = profiles.get(row.workshop_participantes?.inscricao_id_externo);
-      if (!profile) continue;
-      if (row.atividade === 'fase1') profile.workshopTitle = row.respostas?.q1;
-      else profile.prototype = httpsLink(row.respostas?.link);
-    }
-    return profiles;
+    const row = (entries.status === 'fulfilled' && entries.value.find(item => item.id_curto === id)) || {};
+    const raw = row.raw_json || {};
+    const responses = workshop.status === 'fulfilled'
+      ? workshopEvaluationView({ nome:name, inscricao_id_externo:id }, workshop.value).responses
+      : null;
+    return {
+      name, institution:row.instituicao, course:row.curso, state:row.uf,
+      tools:row.ia_descricao, introduction:row.defesa_conceitual,
+      period:raw['Qual período do curso você está cursando?'] || raw['Período do curso'] || raw.periodo || '',
+      originalVideo:httpsLink(row.video_url), responses,
+    };
   }
 
   function videoViews(state, team) {
@@ -310,6 +306,11 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
         if (action === 'admin-finalists') {
           const roster = await finalists();
           return send(200, { finalists:roster, proposal:proposedTeams(roster) });
+        }
+        if (action === 'admin-preview-profile') {
+          const person = (await finalists()).find(member => member.id === body.memberId);
+          check(person, 404, 'Integrante não encontrado no grupo de finalistas.');
+          return send(200, { profile:await reviewerProfile(person) });
         }
         if (action === 'admin-teams') {
           const roster = new Map((await finalists()).map(person => [person.id, person]));
@@ -485,27 +486,32 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
           return { submittedAt };
         }));
       }
-      if (action === 'reviewer-status' || action === 'save-grade') {
+      if (action === 'reviewer-status' || action === 'reviewer-profile' || action === 'save-grade') {
         const id = access(state, 'reviewer', token);
+        if (action === 'reviewer-profile') {
+          check(state.status !== 'preparacao', 403, 'Os perfis ficam disponíveis quando a banca abrir.');
+          const person = state.teams[team]?.members.find(member => member.id === body.memberId);
+          check(person, 404, 'Integrante não encontrado neste trio.');
+          return send(200, { profile:await reviewerProfile(person) });
+        }
         if (action === 'reviewer-status') {
-          const profiles = state.status === 'preparacao' ? new Map() : await reviewerProfiles(state);
           return send(200, { role:'reviewer', name:state.reviewers[id].name, status:state.status, missions, criteria,
             teams:state.status === 'preparacao' ? [] : teamIds.map(team => ({
-              id:team, members:state.teams[team].members.map(person => ({ ...person, profile:profiles.get(person.id) })),
+              id:team, members:state.teams[team].members,
               videos:videoViews(state, team), presentation:presentationView(state,team),
               sheet:state.grades[`${id}:${team}`] || null,
             })),
           });
         }
-        check(teamIds.includes(team) && Array.isArray(body.points) && body.points.length === criteria.length &&
-          body.points.every((points, i) => Number.isInteger(points) && points >= 0 && points <= criteria[i].max),
-          400, 'Confira os pontos em todos os critérios.');
+        check(teamIds.includes(team) && Array.isArray(body.scores) && body.scores.length === criteria.length &&
+          body.scores.every(score => Number.isInteger(score) && score >= 1 && score <= 4),
+          400, 'Selecione uma nota de 1 a 4 em cada critério.');
         const comment = String(body.comment || '').trim();
         check(comment.length <= 1600, 400, 'A observação aceita até 1.600 caracteres.');
         return send(200, await update(current => {
           access(current, 'reviewer', token);
           check(current.status === 'aberta', 409, 'A banca não está recebendo avaliações.');
-          const sheet = { points:body.points, comment, savedAt:new Date(clock()).toISOString() };
+          const sheet = { scores:body.scores, comment, savedAt:new Date(clock()).toISOString() };
           current.grades[`${id}:${team}`] = sheet;
           return { sheet };
         }));

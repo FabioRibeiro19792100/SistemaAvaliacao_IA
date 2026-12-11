@@ -219,3 +219,5 @@ module.exports = async function workshop(req, res) {
     return json(res, 400, { error:'Ação inválida.' });
   } catch (error) { return json(res, 500, { error:error.message || 'Não foi possível concluir a operação.' }); }
 };
+
+module.exports.workshopEvaluationView = workshopEvaluationView;
