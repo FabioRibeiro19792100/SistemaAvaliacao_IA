@@ -33,15 +33,16 @@
       const testRow = team.id === rehearsalTeam?.id;
       const count = `${team.done} de ${reviewerCount}`;
       const partial = testRow && team.total != null && team.done < reviewerCount;
-      const people = team.members.map(person => `<li class="team-member-line">${esc(person.name)}</li>`).join('');
-      return `<tr>
+      const people = team.members.map(person => `<li class="team-member-line">${esc(contactReportTitleCase(person.name).replace(/\s+/g,' '))}</li>`).join('');
+      return `<tr${testRow ? ' data-final-test-team' : ''}>
         <td class="sticky s0"><div class="res-rank-line"><span class="res-primary-rank">${team.rank ?? '—'}</span></div></td>
         <td class="sticky s5"><div class="res-leader-name">
           ${esc(team.label || `Trio ${team.id}`)}${team.proposed ? ' <span class="badge b-pend">Em revisão</span>' : ''}</div>
           ${people ? `<ul class="team-members imersao-final-members">${people}</ul>` : '<div class="team-members team-member-line">Aguardando composição</div>'}
         </td>
-        <td>${testRow ? `<button class="imersao-final-fichas" type="button" data-test-reviewers aria-expanded="${reviewerDetailsOpen}"
-          aria-controls="imersaoFinalReviewerRows" aria-label="${count} fichas de teste · Ver pareceristas">${count}<i class="ti ti-chevron-down" aria-hidden="true"></i></button>` : count}</td>
+        <td>${testRow ? `<button class="imersao-final-fichas" type="button" data-test-reviewers="${count}" aria-expanded="${reviewerDetailsOpen}"
+          aria-controls="imersaoFinalReviewerRows" aria-label="${count} fichas de teste · ${reviewerDetailsOpen ? 'Ocultar pareceristas' : 'Ver pareceristas'}"><span>${count} <i class="ti ti-chevron-down" aria-hidden="true"></i></span>
+          <span class="imersao-final-fichas-label">${reviewerDetailsOpen ? 'Ocultar pareceristas' : 'Ver pareceristas'}</span></button>` : count}</td>
         <td class="s7"><div class="nota-cell"><div class="nota-main">${team.total == null ? '<span class="res-faint">—</span>' : score.format(team.total)}</div>
           ${partial ? '<span class="imersao-final-partial">Média parcial</span>' : ''}</div></td>
         ${gradeCells(team, criteria)}
@@ -143,10 +144,13 @@
   });
   view.addEventListener('click', event => {
     if (event.target.closest('[data-refresh]')) load();
-    const toggle = event.target.closest('[data-test-reviewers]');
+    const toggle = event.target.closest('[data-final-test-team]')?.querySelector('[data-test-reviewers]');
     if (toggle) {
       reviewerDetailsOpen = !reviewerDetailsOpen;
+      const label = reviewerDetailsOpen ? 'Ocultar pareceristas' : 'Ver pareceristas';
       toggle.setAttribute('aria-expanded',String(reviewerDetailsOpen));
+      toggle.setAttribute('aria-label',`${toggle.dataset.testReviewers} fichas de teste · ${label}`);
+      toggle.querySelector('.imersao-final-fichas-label').textContent = label;
       document.getElementById('imersaoFinalReviewerRows').hidden = !reviewerDetailsOpen;
     }
   });

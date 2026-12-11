@@ -58,7 +58,10 @@
 #view-resultado-final .imersao-final-members{margin:4px 0 0;padding:0;list-style:none}
 #view-resultado-final .team-member-line{color:#4B5563;white-space:normal;overflow-wrap:anywhere}
 #view-resultado-final .imersao-final-reviewer{color:#1558B0;font-size:12px;font-weight:600;text-underline-offset:2px}
-#view-resultado-final .imersao-final-fichas{display:inline-flex;align-items:center;gap:5px;padding:0;border:0;background:none;color:#1558B0;font:inherit;font-weight:600;cursor:pointer}
+#view-resultado-final tr[data-final-test-team]{cursor:pointer}
+#view-resultado-final .imersao-final-fichas{display:inline-grid;justify-items:start;gap:3px;padding:0;border:0;background:none;color:#1558B0;font:inherit;font-weight:600;text-align:left;cursor:pointer}
+#view-resultado-final .imersao-final-fichas i{display:inline-block}
+#view-resultado-final .imersao-final-fichas-label{font-size:11px;text-decoration:underline;text-underline-offset:2px}
 #view-resultado-final .imersao-final-fichas[aria-expanded=true] i{transform:rotate(180deg)}
 #view-resultado-final .imersao-final-partial{font-size:11px;color:#596474}
 #imersaoFinalReviewerRows[hidden]{display:none}

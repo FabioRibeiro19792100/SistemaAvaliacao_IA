@@ -22,8 +22,9 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   let row = { revision:0, state:{} };
   let rehearsalRow = { revision:0, state:{ materials:{ preserved:true } } };
   const objects = new Map();
+  const expandedName = 'Finalista Alice de Teste';
   const roster = Array.from({ length:15 }, (_, i) => ({
-    id_curto:String(i + 1), lider:`Finalista de teste ${i + 1}`, instituicao:'Universidade fictícia',
+    id_curto:String(i + 1), lider:i === 0 ? 'Finalista A. de Teste' : `Finalista de teste ${i + 1}`, instituicao:'Universidade fictícia',
     curso:'Design', video_url:'https://example.test/inscricao.mp4', roteiro_30_url:'https://example.test/comprovante.pdf',
     campanha_url:'https://example.test/roteiro.pdf', raw_json:{ periodo:'4º', 'Comprovante de vínculo estudantil (matrícula ou declaração escolar)':'https://example.test/comprovante.pdf',
       'Data Nascimento':'31/12/2000', 'Como você se identifica?':'Feminino' },
@@ -44,6 +45,10 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
     }
     if (url.pathname.endsWith('/workshop_participantes')) {
       assert.equal(url.searchParams.get('environment'), 'eq.producao');
+      if (url.searchParams.get('select') === 'inscricao_id_externo,nome') {
+        assert.equal(url.searchParams.get('inscricao_id_externo'), 'in.(1,MARATONA-1)');
+        return Response.json([{ inscricao_id_externo:'MARATONA-1', nome:expandedName }]);
+      }
       assert.equal(url.searchParams.get('select'), 'ano_nascimento');
       return Response.json([{ ano_nascimento:2001 }]);
     }
@@ -163,7 +168,7 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   assert.deepEqual(resumedTest.teams[0].sheet,testSheet);
   const initialResults = await call('admin-final-results',admin());
   assert.ok(initialResults.teams.every(team => team.rank === null && team.total === null && team.done === 0));
-  assert.deepEqual(initialResults.teams[0].members.map(person => person.name),roster.slice(0,3).map(person => person.lider));
+  assert.deepEqual(initialResults.teams[0].members.map(person => person.name),[expandedName,...roster.slice(1,3).map(person => person.lider)]);
   assert.ok(initialResults.teams.every(team => team.proposed));
   assert.equal(initialResults.rehearsal.total,3.45);
   assert.equal(initialResults.rehearsalTeam.id,'mastertech');
@@ -240,7 +245,7 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   const campaign = { delivery:'campanha', editId:randomUUID() };
   const firstReservation = await call('reserve-delivery', { token:firstTeam, ...campaign });
   const denied = await call('reserve-delivery', { token:colleague, ...campaign, editId:randomUUID() },409);
-  assert.match(denied.error,/Finalista de teste 1 está preenchendo/);
+  assert.equal(denied.error,`${roster[0].lider} está preenchendo esta entrega.`);
   await call('reserve-delivery', { token:secondTeam, ...campaign });
   await call('release-delivery', { token:secondTeam, ...campaign });
   const start = now;
@@ -374,7 +379,7 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   assert.deepEqual(finalResults.teams.map(team => [team.id,team.rank,team.total]), [
     ['2',1,3.1],['1',2,3.1],['3',3,2],['4',3,2],['5',3,2],
   ]);
-  assert.deepEqual(finalResults.teams[1].members, teams[0].members);
+  assert.deepEqual(finalResults.teams[1].members,[{ id:'1', name:expandedName },...teams[0].members.slice(1)]);
   assert.equal(finalResults.rehearsal.total,16 / 6);
   const view = await call('reviewer-status', { token:reviewers[0].link });
   assert.equal(view.teams[0].videos.length, 3);

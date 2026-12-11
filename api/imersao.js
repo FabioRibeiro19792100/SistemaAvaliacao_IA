@@ -213,6 +213,22 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
     return groups ? Object.fromEntries(teamIds.map((id,index) => [id,groups[index].map(key => byId.get(key))])) : {};
   }
 
+  async function expandResultNames(teams) {
+    const hasInitial = name => /(?:^|\s)\p{L}\.(?=\s|$)/u.test(name);
+    const abbreviated = teams.flatMap(team => team.members).filter(person =>
+      /^[a-z0-9_]+$/i.test(person.id) && hasInitial(person.name));
+    const ids = [...new Set(abbreviated.map(person => person.id))];
+    if (!ids.length) return teams;
+    const externalIds = ids.flatMap(id => [id,`MARATONA-${id}`]).join(',');
+    const roster = await upstream(`/rest/v1/workshop_participantes?environment=eq.${workshopEnvironment}&ativo=eq.true&inscricao_id_externo=in.(${externalIds})&select=inscricao_id_externo,nome`).catch(() => []);
+    const fullNames = new Map(roster.filter(person => person.nome?.trim() && !hasInitial(person.nome))
+      .map(person => [person.inscricao_id_externo.replace(/^MARATONA-/i,''),person.nome]));
+    return teams.map(team => ({ ...team, members:team.members.map(person => {
+      const name = hasInitial(person.name) && fullNames.get(person.id);
+      return name ? { ...person, name } : person;
+    }) }));
+  }
+
   async function reviewerProfile(person) {
     const { id,name } = person;
     check(/^[a-z0-9_]+$/i.test(id), 400, 'Integrante inválido.');
@@ -590,7 +606,7 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
           const draft = await proposedMembers(state);
           let rank = null;
           const result = tally(state);
-          const teams = result.map((entry,i) => {
+          const teams = await expandResultNames(result.map((entry,i) => {
             if (state.status === 'encerrada' && entry.total != null) {
               const previous = result[i - 1];
               if (!previous || previous.total !== entry.total || previous.scores?.[0] !== entry.scores?.[0]) rank = i + 1;
@@ -598,7 +614,7 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
             const members = state.teams[entry.id]?.members;
             const proposed = !members?.length && Boolean(draft[entry.id]);
             return { ...entry, rank, proposed, members:proposed ? draft[entry.id] : members || [] };
-          });
+          }));
           return send(200, { status:state.status, criteria, reviewerCount:reviewerIds.length, teams,
             rehearsal:testSheets.length ? averageScores(testSheets) : null,
             rehearsalTeam:testEnabled ? { ...rehearsalTeam, done:testSheets.length, reviewerCount:reviewerIds.length } : null,
