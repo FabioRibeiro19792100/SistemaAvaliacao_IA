@@ -115,6 +115,7 @@
 .imersao-delivery-layout{display:grid;grid-template-columns:minmax(200px,calc(var(--player-height) * .5625)) minmax(0,1fr);gap:20px;align-items:start;padding:18px}
 .imersao-delivery-media{display:grid;gap:8px;justify-items:start;min-width:0;color:#514564}
 .imersao-delivery-media :is(iframe,video){display:block;width:100%;aspect-ratio:9 / 16;max-height:none;border:0;background:#130e20;object-fit:contain}
+.imersao-delivery-media .imersao-drive-preview{background:#fff}
 .imersao-delivery-media [role=status]:empty{display:none}
 .imersao-delivery-answers{border:1px solid #E6E2F2;max-height:var(--player-height);overflow:auto}
 @media(max-width:640px){

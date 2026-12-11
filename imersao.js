@@ -185,9 +185,9 @@
         const src = new URL(driveUrl);
         src.pathname = src.pathname.replace(/\/view$/, '/preview');
         const iframe = document.createElement('iframe');
-        Object.assign(iframe,{ src:src.href, title, allow:'fullscreen', allowFullscreen:true, referrerPolicy:'no-referrer' });
+        Object.assign(iframe,{ src:src.href, title, className:'imersao-drive-preview', allow:'fullscreen', allowFullscreen:true, referrerPolicy:'no-referrer' });
         slot.prepend(iframe);
-        notice.textContent = 'Se o Google pedir acesso, abra o arquivo com o e-mail autorizado.';
+        notice.textContent = 'Se a prévia pedir cookies ou não carregar, use “Abrir no Drive” com o e-mail autorizado. A ficha fica aberta.';
         slot.insertAdjacentHTML('beforeend',mediaLink(driveUrl,'Abrir no Drive'));
       } else if (isPresentation) {
         notice.textContent = '';
