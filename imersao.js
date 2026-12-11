@@ -7,7 +7,9 @@
   const params = new URLSearchParams(location.hash.slice(1));
   const app = document.getElementById('view-avaliacao');
   const testReviewerId = search.get('parecerista');
-  const tokenKey = rehearsal ? 'imersao_rehearsal_reviewer' + (/^[2-6]$/.test(testReviewerId) ? `_${testReviewerId}` : '')
+  const runId = rehearsal ? search.get('ensaio') : null;
+  const testSuffix = runId ? `:${runId}` : /^[2-6]$/.test(testReviewerId) ? `_${testReviewerId}` : '';
+  const tokenKey = rehearsal ? `imersao_rehearsal_reviewer${testSuffix}`
     : preview ? 'imersao_2026_admin' : 'imersao_2026_reviewer';
   const directToken = (rehearsal && params.get('role') === 'rehearsal-reviewer') ||
     (!preview && params.get('role') === 'reviewer') ? params.get('acesso') : null;
@@ -252,7 +254,7 @@
     drawer.showModal();
     const body = drawer.querySelector('.results-drawer-body');
     if (teamId === 'mastertech') {
-      body.textContent = 'Integrante fictício do trio de teste da Mastertech.';
+      body.textContent = runId ? 'Participante do ensaio da Imersão.' : 'Integrante fictício do trio de teste da Mastertech.';
       return;
     }
     try {

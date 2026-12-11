@@ -313,11 +313,20 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
     return { id:data.id, version:data.version, person };
   }
 
-  function rehearsalPerson(token) {
+  function rehearsalTeamFor(run) {
+    return run ? { ...rehearsalTeam, label:`Equipe de teste · ${run.student}`, members:[{ id:'1', name:run.student }] } : rehearsalTeam;
+  }
+
+  function rehearsalScope(state, run) {
+    const rehearsal = state.rehearsal ||= {};
+    return run ? ((rehearsal.runs ||= {})[run.id] ||= {}) : rehearsal;
+  }
+
+  function rehearsalSession(token) {
     const session = readTicket(token,'rehearsal-session');
-    const person = rehearsalTeam.members.find(member => member.id === session.memberId);
+    const person = rehearsalTeamFor(session.run).members.find(member => member.id === session.memberId);
     check(person, 401, 'Acesso ao trio de teste inválido.');
-    return person;
+    return { ...session, person };
   }
 
   const editOwner = token => createHash('sha256').update(token).digest('hex');
@@ -338,9 +347,10 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
     check(mission || delivery === presentationDelivery, 400, 'Entrega inválida.');
     check(typeof editId === 'string' && /^[a-f0-9-]{36}$/i.test(editId), 400, 'Identificação da edição inválida.');
     return update(state => {
-      const team = rehearsal ? { id:rehearsalTeam.id, version:'teste', person:rehearsalPerson(token) } : teamSession(state,token);
+      const test = rehearsal ? rehearsalSession(token) : null;
+      const team = test ? { id:rehearsalTeam.id, version:'teste', person:test.person } : teamSession(state,token);
       if (rehearsal && !releasing) assertRehearsalEnabled(state);
-      const scope = rehearsal ? (state.rehearsal ||= {}) : state;
+      const scope = test ? rehearsalScope(state,test.run) : state;
       const key = deliveryKey(team,delivery);
       const owner = editOwner(token);
       const edit = scope.deliveryEdits?.[key];
@@ -448,9 +458,9 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
     return { scores:body.scores, comment, savedAt:new Date(clock()).toISOString() };
   }
 
-  function rehearsalView(state) {
-    const test = state.rehearsal || {};
-    return { ...rehearsalTeam, presentation:test.presentation || null,
+  function rehearsalView(state, run) {
+    const test = rehearsalScope(state,run);
+    return { ...rehearsalTeamFor(run), presentation:test.presentation || null,
       videos:missions.map(({ id,closesAt }) => {
         const saved = test.videos?.[id];
         return { id, ...(saved || {}), checklist:confirmedVideoChecklist(saved), open:!saved, closesAt };
@@ -463,7 +473,10 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
   }
 
   // Convites antigos e a ficha anterior correspondem ao primeiro parecerista.
-  const rehearsalSheet = (state, id) => state.rehearsal?.sheets?.[id] ?? (id === '1' ? state.rehearsal?.sheet : null);
+  function rehearsalSheet(state, id, run) {
+    const rehearsal = rehearsalScope(state,run);
+    return rehearsal.sheets?.[id] ?? (id === '1' ? rehearsal.sheet : null);
+  }
   const rehearsalReviewerName = id => `Parecerista de teste ${id}`;
 
   function rehearsalReviewerId(access) {
@@ -503,16 +516,18 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
       assertRehearsalEnabled(state);
       const readOnly = access.role !== 'rehearsal-reviewer';
       const id = readOnly ? null : rehearsalReviewerId(access);
-      return { missions, criteria, status:'aberta', name:id ? rehearsalReviewerName(id) : 'Ficha de teste', readOnly,
-        teams:[{ ...rehearsalView(state), sheet:id ? rehearsalSheet(state,id) || null : null }] };
+      return { missions, criteria, status:'aberta',
+        name:id ? access.run?.reviewer || rehearsalReviewerName(id) : 'Ficha de teste', readOnly,
+        teams:[{ ...rehearsalView(state,access.run), sheet:id ? rehearsalSheet(state,id,access.run) || null : null }] };
     }
     if (action === 'rehearsal-save-grade') {
-      const id = rehearsalReviewerId(readTicket(token,'rehearsal-reviewer'));
+      const access = readTicket(token,'rehearsal-reviewer');
+      const id = rehearsalReviewerId(access);
       check(body.team === rehearsalTeam.id, 400, 'Trio de teste inválido.');
       const sheet = gradeSheet(body);
       return update(state => {
         assertRehearsalEnabled(state);
-        const rehearsal = state.rehearsal ||= {};
+        const rehearsal = rehearsalScope(state,access.run);
         (rehearsal.sheets ||= {})[id] = sheet;
         return { sheet };
       }, rehearsalEvent);
@@ -520,19 +535,20 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
     if (['rehearsal-access','rehearsal-login'].includes(action)) {
       const invite = readTicket(token,'rehearsal-invite');
       assertRehearsalEnabled((await load(rehearsalEvent)).state);
-      if (action === 'rehearsal-access') return { members:rehearsalTeam.members };
-      check(rehearsalTeam.members.some(person => person.id === body.memberId), 400, 'Escolha um integrante do trio de teste.');
+      const { members } = rehearsalTeamFor(invite.run);
+      if (action === 'rehearsal-access') return { members };
+      check(members.some(person => person.id === body.memberId), 400, 'Escolha um integrante do trio de teste.');
       check(Number(body.birthYear) === 2000, 401, 'Use o ano de teste 2000.');
-      return { token:ticket({ role:'rehearsal-session', memberId:body.memberId, nonce:randomUUID(), expires:Math.min(invite.expires,clock() + 8 * 3600_000) }) };
+      return { token:ticket({ role:'rehearsal-session', run:invite.run, memberId:body.memberId, nonce:randomUUID(), expires:Math.min(invite.expires,clock() + 8 * 3600_000) }) };
     }
     if (action === 'rehearsal-reserve-delivery' || action === 'rehearsal-release-delivery') {
       return manageDeliveryEdit(token,body,action === 'rehearsal-release-delivery',true);
     }
-    const person = rehearsalPerson(token);
+    const { person, run } = rehearsalSession(token);
     if (action === 'rehearsal-status') {
       const { state } = await load(rehearsalEvent);
       assertRehearsalEnabled(state);
-      return { ...rehearsalView(state), missions, signedInMemberId:person.id, presentationOpen:true, presentationOpensAt };
+      return { ...rehearsalView(state,run), missions, signedInMemberId:person.id, presentationOpen:true, presentationOpensAt };
     }
     const presentation = action === 'rehearsal-submit-presentation';
     check(presentation || action === 'rehearsal-submit-video', 400, 'Ação inválida.');
@@ -544,7 +560,7 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
     return update(state => {
       readTicket(token,'rehearsal-session');
       assertRehearsalEnabled(state);
-      const rehearsal = state.rehearsal ||= { videos:{} };
+      const rehearsal = rehearsalScope(state,run);
       const videos = rehearsal.videos ||= {};
       const previous = presentation ? rehearsal.presentation : videos[mission.id];
       if (!presentation && previous) {
@@ -588,13 +604,27 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
           const [{ state }, { state:test }] = await Promise.all([load(),load(rehearsalEvent)]);
           return send(200, { ...adminView(state), ...rehearsalAdminView(test) });
         }
+        if (action === 'admin-rehearsal-pair') {
+          const student = stringField(body.student,80,'nome de quem envia');
+          const reviewerName = stringField(body.reviewerName,80,'nome de quem avalia');
+          assertRehearsalEnabled((await load(rehearsalEvent)).state);
+          const run = { id:randomUUID(), student, reviewer:reviewerName };
+          const expires = clock() + 72 * 3600_000;
+          return send(200, { runId:run.id, expires,
+            studentToken:ticket({ role:'rehearsal-invite', run, expires }),
+            reviewerToken:ticket({ role:'rehearsal-reviewer', run, id:'1', expires }),
+          });
+        }
         if (action === 'admin-rehearsal') {
           check(typeof body.enabled === 'boolean', 400, 'Escolha ativar ou desativar o trio de teste.');
           return send(200, await update(state => {
             const test = state.rehearsal ||= {};
             if (rehearsalEnabled(state) === body.enabled) return { unchanged:true, result:rehearsalAdminView(state) };
             test.enabled = body.enabled;
-            if (!test.enabled) delete test.deliveryEdits;
+            if (!test.enabled) {
+              delete test.deliveryEdits;
+              for (const run of Object.values(test.runs || {})) delete run.deliveryEdits;
+            }
             return rehearsalAdminView(state);
           }, rehearsalEvent));
         }

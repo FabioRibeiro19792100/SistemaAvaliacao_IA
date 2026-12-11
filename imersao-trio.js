@@ -4,14 +4,16 @@
   const preview = params.get('area') === 'previa';
   const simulateAccess = preview && params.get('simular') === '1';
   const rehearsal = !preview && params.get('teste') === 'mastertech';
+  const runId = rehearsal ? params.get('ensaio') : null;
+  const runSuffix = runId ? `:${runId}` : '';
   const simulatedYear = '2000';
-  const inviteKey = rehearsal ? 'imersao_rehearsal_team' : 'imersao_2026_team';
-  const sessionKey = rehearsal ? 'imersao_rehearsal_session' : 'imersao_2026_team_session';
+  const inviteKey = rehearsal ? `imersao_rehearsal_team${runSuffix}` : 'imersao_2026_team';
+  const sessionKey = rehearsal ? `imersao_rehearsal_session${runSuffix}` : 'imersao_2026_team_session';
   const direct = new URLSearchParams(location.hash.slice(1)).get('acesso');
   if (!preview && direct) {
     if (direct !== sessionStorage.getItem(inviteKey)) sessionStorage.removeItem(sessionKey);
     sessionStorage.setItem(inviteKey, direct);
-    history.replaceState(null, '', rehearsal ? '?area=trio&teste=mastertech' : '?area=trio&convite=1');
+    history.replaceState(null, '', rehearsal ? `?${params}` : '?area=trio&convite=1');
   }
   const invitation = !preview && (rehearsal || direct || params.get('convite') === '1') ? sessionStorage.getItem(inviteKey) : null;
   let token = sessionStorage.getItem(preview ? adminKey : sessionKey);
@@ -260,7 +262,7 @@
     const presentationScheduled = current.serverTime < Date.parse(current.presentationOpensAt);
     const labels = [
       ...current.missions.map((m,i) => ({
-        title:`Entrega ${i + 1}`, sub:m.locked ? `Disponível em ${m.day}/12` : current.videos[i]?.submittedAt ? 'Enviada' : current.videos[i]?.open ? `${m.day}/12` : 'Envio fechado',
+        title:`Entrega ${i + 1}`, sub:m.locked ? `Disponível em ${m.day}/12` : current.videos[i]?.submittedAt ? 'Enviada' : current.videos[i]?.open ? (runId ? 'Disponível' : `${m.day}/12`) : 'Envio fechado',
         locked:!current.videos[i]?.open && !current.videos[i]?.submittedAt, icon:m.id,
       })),
       { title:'Apresentação final', sub:current.presentation ? 'Enviada' : presentationScheduled ? `Disponível em ${dayFormatter.format(new Date(current.presentationOpensAt))}` : current.presentationOpen ? 'Disponível' : 'Envio fechado',
@@ -280,7 +282,7 @@
     const opensAt = isPitch() ? (presentationScheduled ? current.presentationOpensAt : null) : (mission.locked ? mission.opensAt : null);
     const intro = isPitch() ? (open ? 'Envie o link da apresentação que o trio vai usar na banca de sexta.' : '') : mission.summary;
     let html = `<section class="intro"><h2>${e(formName())}</h2>${intro ? `<p>${e(intro)}</p>` : ''}</section>`;
-    if (mission && !mission.locked && open) {
+    if (mission && !mission.locked && open && !runId) {
       html += deadline(delivery?.closesAt || mission.closesAt);
     }
     if (delivery?.materials) {
@@ -291,7 +293,7 @@
       html += `<div class="sentbar"><b>${preview ? 'Envio simulado' : rehearsal ? 'Entrega de teste registrada' : 'Entrega registrada'}</b><span>${e(date(delivery.submittedAt))} · horário de Brasília</span>
         ${delivery.submittedBy ? `<span>Enviada por ${e(delivery.submittedBy)}</span>` : ''}
         ${delivery.url ? `<a class="linkbtn" href="${e(delivery.url)}" target="_blank" rel="noopener noreferrer">Abrir link enviado</a>` : '<button type="button" class="linkbtn" data-action="play">Reproduzir vídeo enviado</button>'}
-        ${rehearsal ? `<a class="linkbtn" href="${e(accessLink('rehearsal-reviewer',invitation))}" target="_blank" rel="noopener noreferrer">Ver na ficha de teste</a>` : ''}</div>`;
+        ${rehearsal ? `<a class="linkbtn" href="${e(accessLink('rehearsal-reviewer',invitation,undefined,runId))}" target="_blank" rel="noopener noreferrer">Ver na ficha de teste</a>` : ''}</div>`;
     }
     if (isPitch() && delivery?.submittedAt && current.presentationOpen && !editable) {
       html += '<button class="btn ghost" type="button" data-action="edit-presentation">Editar link da apresentação</button>';
