@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { createHmac, randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import imersao from '../api/imersao.js';
 import youtubeVideoId from '../imersao-youtube.js';
@@ -73,9 +73,10 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
     return Response.json([{ revision:row.revision }]);
   };
   const password = 'qaSenha';
+  const secret = 'segredo-de-teste-exclusivo-de-integracao';
   const handler = imersao.makeHandler({
     SUPABASE_URL:'https://example.test', SUPABASE_SECRET_KEY:'sb_secret_example',
-    IMERSAO_ADMIN_KEY:password, IMERSAO_SESSION_SECRET:'segredo-de-teste-exclusivo-de-integracao',
+    IMERSAO_ADMIN_KEY:password, IMERSAO_SESSION_SECRET:secret,
     IMERSAO_ENVIRONMENT:'producao', IMERSAO_ROSTER_ENVIRONMENT:'homolog',
     IMERSAO_PROPOSTA_TRIOS:'1,2,3;4,5,6;7,8,9;10,11,12;13,14,15',
   }, db, () => now);
@@ -102,6 +103,8 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   assert.deepEqual(availableFinalists.proposal, assignments);
   const configured = await call('admin-status', admin());
   assert.ok(configured.teams.every(team => !team.link));
+  assert.equal(configured.rehearsalReviewers.length,6);
+  assert.equal(new Set(configured.rehearsalReviewers.map(reviewer => reviewer.link)).size,6);
   const testInvite = { token:configured.rehearsalAccess };
   const { members:testMembers } = await call('rehearsal-access', testInvite);
   assert.deepEqual(testMembers.map(member => member.name), ['Pessoa 1','Pessoa 2','Pessoa 3']);
@@ -143,6 +146,14 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   await call('admin-final-results', testReviewer, 401);
   await call('rehearsal-access',testReviewer,401);
   const testGrade = { team:'mastertech', scores:[4,3,2,4,3], comment:'Ficha de teste' };
+  const legacyPayload = Buffer.from(JSON.stringify({ role:'rehearsal-reviewer', expires:now + 3600_000, environment:'producao' })).toString('base64url');
+  const legacyToken = `${legacyPayload}.${createHmac('sha256',secret).update(legacyPayload).digest('base64url')}`;
+  const oldSheet = { scores:[1,2,3,4,1], comment:'Ficha anterior', savedAt:new Date(now).toISOString() };
+  rehearsalRow.state.rehearsal.sheet = oldSheet;
+  const legacyView = await call('rehearsal-reviewer', { token:legacyToken });
+  assert.equal(legacyView.name,'Parecerista de teste 1');
+  assert.deepEqual(legacyView.teams[0].sheet,oldSheet);
+  assert.equal((await call('rehearsal-reviewer',{ token:configured.rehearsalReviewers[1].link })).teams[0].sheet,null);
   await call('rehearsal-save-grade', { ...testInvite, ...testGrade }, 401);
   await call('rehearsal-save-grade', { ...testReviewer, ...testGrade, team:'1' }, 400);
   await call('rehearsal-save-grade', { ...testReviewer, ...testGrade, scores:[4,3,2,4,5] }, 400);
@@ -152,10 +163,13 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   assert.deepEqual(resumedTest.teams[0].sheet,testSheet);
   const initialResults = await call('admin-final-results',admin());
   assert.ok(initialResults.teams.every(team => team.rank === null && team.total === null && team.done === 0));
+  assert.deepEqual(initialResults.teams[0].members.map(person => person.name),roster.slice(0,3).map(person => person.lider));
+  assert.ok(initialResults.teams.every(team => team.proposed));
   assert.equal(initialResults.rehearsal.total,3.45);
   assert.equal(initialResults.rehearsalTeam.id,'mastertech');
   assert.equal(initialResults.rehearsalTeam.done,1);
-  assert.equal(initialResults.rehearsalTeam.reviewerCount,1);
+  assert.equal(initialResults.rehearsalTeam.reviewerCount,6);
+  assert.equal(initialResults.rehearsalReviewers.filter(reviewer => reviewer.savedAt).length,1);
   await call('admin-rehearsal', { enabled:false, ...testReviewer },401);
   await call('admin-rehearsal', admin({ enabled:'false' }),400);
   assert.deepEqual(await call('admin-rehearsal',admin({ enabled:false })), { rehearsalEnabled:false });
@@ -168,6 +182,7 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   assert.equal(hiddenResults.rehearsalTeam,null);
   assert.equal(hiddenResults.rehearsal,null);
   assert.equal(hiddenResults.rehearsalReviewerAccess,null);
+  assert.deepEqual(hiddenResults.rehearsalReviewers,[]);
   assert.deepEqual(hiddenResults.teams,initialResults.teams);
   await call('rehearsal-access', testInvite,403);
   await call('rehearsal-login', { ...testInvite, memberId:'2', birthYear:2000 },403);
@@ -181,6 +196,15 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   assert.equal(enabledAgain.rehearsalEnabled,true);
   assert.deepEqual(enabledAgain.rehearsalPreview.sheet,testSheet);
   assert.equal((await call('rehearsal-status',testSession)).videos[1].submittedAt,testSubmission.submittedAt);
+  const otherScores = [[1,1,1,1,1],[2,2,2,2,2],[3,3,3,3,3],[4,4,4,4,4],[2,3,4,1,4]];
+  await Promise.all(enabledAgain.rehearsalReviewers.slice(1).map((reviewer,index) =>
+    call('rehearsal-save-grade',{ ...testGrade, token:reviewer.link, reviewer:'1', scores:otherScores[index] })));
+  const completeTest = await call('admin-final-results',admin());
+  assert.deepEqual(completeTest.teams,initialResults.teams);
+  assert.equal(completeTest.rehearsalTeam.done,6);
+  assert.equal(completeTest.rehearsal.total,16 / 6);
+  assert.deepEqual(completeTest.rehearsalReviewers.map(reviewer => reviewer.scores),[testGrade.scores,...otherScores]);
+  assert.deepEqual((await call('rehearsal-reviewer',{ token:legacyToken })).teams[0].sheet,testSheet);
   assert.deepEqual(row,{ revision:0, state:{} });
   assert.deepEqual(rehearsalRow.state.materials,{ preserved:true });
   await call('team-access', {}, 409);
@@ -260,7 +284,19 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   const missions = ['campanha','spin-off','novos-formatos'];
 
   for (const [index, missionId] of missions.entries()) {
-    now = Date.parse(`2026-12-${index + 15}T10:30:00-03:00`);
+    const opensAt = Date.parse(`2026-12-${index + 15}T10:30:00-03:00`);
+    now = opensAt - 1;
+    const early = await login(teams[0]);
+    const before = await call('team-status',early);
+    const reviewerBefore = await call('reviewer-status',{ token:reviewers[0].link });
+    for (const response of [before,reviewerBefore]) {
+      assert.equal(response.missions[index].title,`Entrega ${index + 1}`);
+      assert.equal(response.missions[index].summary,undefined);
+      assert.equal(response.missions[index].id,undefined);
+    }
+    assert.equal(before.videos[index],null);
+    await call('reserve-delivery',{ ...early, delivery:missionId, editId:randomUUID() },409);
+    now = opensAt;
     const sessions = await Promise.all(teams.map(team => login(team)));
     if (missionId === 'spin-off') {
       await call('team-status', { token:firstTeam },401);
@@ -338,7 +374,7 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
     ['2',1,3.1],['1',2,3.1],['3',3,2],['4',3,2],['5',3,2],
   ]);
   assert.deepEqual(finalResults.teams[1].members, teams[0].members);
-  assert.equal(finalResults.rehearsal.total,3.45);
+  assert.equal(finalResults.rehearsal.total,16 / 6);
   const view = await call('reviewer-status', { token:reviewers[0].link });
   assert.equal(view.teams[0].videos.length, 3);
   assert.equal(view.teams[0].videos[0].submittedBy, roster[0].lider);

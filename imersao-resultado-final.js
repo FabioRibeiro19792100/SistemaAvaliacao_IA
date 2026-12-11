@@ -11,6 +11,7 @@
     encerrada:'Apuração encerrada',
   };
   let pending = false;
+  let reviewerDetailsOpen = false;
 
   function gradeCells(entry, criteria) {
     return criteria.map(({ weight }, index) => {
@@ -22,27 +23,38 @@
   }
 
   function results(data) {
-    const { status:stage, criteria, teams, reviewerCount, rehearsal, rehearsalTeam, rehearsalReviewerAccess } = data;
+    const { status:stage, criteria, teams, reviewerCount, rehearsal, rehearsalTeam, rehearsalReviewers } = data;
     const completed = teams.reduce((sum, team) => sum + team.done, 0);
     status.textContent = `${stageLabels[stage]} · ${completed} de ${teams.length * reviewerCount} fichas concluídas`;
     refreshButton.hidden = false;
     const rows = rehearsalTeam ? [...teams, { ...rehearsalTeam, ...rehearsal }] : teams;
     const tableRows = rows.map(team => {
-      const reviewerLink = team.id === rehearsalTeam?.id
-        ? `<a class="imersao-final-reviewer" href="${esc(link('rehearsal-reviewer',rehearsalReviewerAccess))}"
-            target="_blank" rel="noopener noreferrer">Parecerista de teste</a>`
-        : '';
+      const testRow = team.id === rehearsalTeam?.id;
+      const count = `${team.done} de ${reviewerCount}`;
+      const partial = testRow && team.total != null && team.done < reviewerCount;
+      const people = team.members.map(person => `<li class="team-member-line">${esc(person.name)}</li>`).join('');
       return `<tr>
         <td class="sticky s0"><div class="res-rank-line"><span class="res-primary-rank">${team.rank ?? '—'}</span></div></td>
-        <td class="sticky s5"><div class="res-leader-name">${esc(team.label || `Trio ${team.id}`)}</div>
-          <div class="team-members">${team.members.map(person => `<div class="team-member-line">${esc(person.name)}</div>`).join('') ||
-            '<span class="team-member-line">Aguardando composição</span>'}</div>
+        <td class="sticky s5"><div class="res-leader-name">
+          ${esc(team.label || `Trio ${team.id}`)}${team.proposed ? ' <span class="badge b-pend">Em revisão</span>' : ''}</div>
+          ${people ? `<ul class="team-members imersao-final-members">${people}</ul>` : '<div class="team-members team-member-line">Aguardando composição</div>'}
         </td>
-        <td>${team.done} de ${team.reviewerCount ?? reviewerCount}${reviewerLink}</td>
-        <td class="s7"><div class="nota-cell"><div class="nota-main">${team.total == null ? '<span class="res-faint">—</span>' : score.format(team.total)}</div></div></td>
+        <td>${testRow ? `<button class="imersao-final-fichas" type="button" data-test-reviewers aria-expanded="${reviewerDetailsOpen}"
+          aria-controls="imersaoFinalReviewerRows" aria-label="${count} fichas de teste · Ver pareceristas">${count}<i class="ti ti-chevron-down" aria-hidden="true"></i></button>` : count}</td>
+        <td class="s7"><div class="nota-cell"><div class="nota-main">${team.total == null ? '<span class="res-faint">—</span>' : score.format(team.total)}</div>
+          ${partial ? '<span class="imersao-final-partial">Média parcial</span>' : ''}</div></td>
         ${gradeCells(team, criteria)}
       </tr>`;
     }).join('');
+    const reviewerRows = rehearsalTeam ? rehearsalReviewers.map(reviewer => `<tr class="sub-row open">
+      <td class="sticky s0"></td>
+      <td class="sticky s5"><a class="imersao-final-reviewer" href="${esc(link('rehearsal-reviewer',reviewer.link,reviewer.id))}"
+        target="_blank" rel="noopener noreferrer">${esc(reviewer.name)}</a></td>
+      <td>${reviewer.savedAt ? 'Avaliada' : 'Pendente'}</td>
+      <td class="s7 imersao-final-reviewer-total">${reviewer.total == null ? '—' : score.format(reviewer.total)}</td>
+      ${gradeCells(reviewer, criteria)}
+    </tr>`).join('') : '';
+    const scrollLeft = content.querySelector('.tbl-scroll')?.scrollLeft || 0;
     content.classList.add('tbl-card');
     content.innerHTML = `
       <div class="tbl-scroll" tabindex="0" role="region" aria-label="Tabela da banca final">
@@ -61,8 +73,10 @@
             </th>`).join('')}
           </tr></thead>
           <tbody>${tableRows}</tbody>
+          ${rehearsalTeam ? `<tbody id="imersaoFinalReviewerRows" ${reviewerDetailsOpen ? '' : 'hidden'}>${reviewerRows}</tbody>` : ''}
         </table>
       </div>`;
+    content.querySelector('.tbl-scroll').scrollLeft = scrollLeft;
   }
 
   function login(message = '') {
@@ -128,6 +142,12 @@
   });
   view.addEventListener('click', event => {
     if (event.target.closest('[data-refresh]')) load();
+    const toggle = event.target.closest('[data-test-reviewers]');
+    if (toggle) {
+      reviewerDetailsOpen = !reviewerDetailsOpen;
+      toggle.setAttribute('aria-expanded',String(reviewerDetailsOpen));
+      document.getElementById('imersaoFinalReviewerRows').hidden = !reviewerDetailsOpen;
+    }
   });
   window.addEventListener('focus', () => {
     if (view.classList.contains('active') && sessionStorage.getItem(adminKey)) load();

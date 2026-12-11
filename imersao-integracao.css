@@ -42,18 +42,34 @@
 .imersao-member-drawer .workshop-evidence-help{display:none}
 #imersaoGradeForm .escala input[type=radio]{display:block;position:absolute;clip-path:inset(50%);width:1px;height:1px}
 #imersaoGradeForm .escala input:focus-visible + label{outline:2px solid #6A48F0;outline-offset:2px}
+#imersaoGradeStatus[hidden]{display:none}
+#imersaoGradeStatus.imersao-grade-draft{margin:0 0 8px;color:#6d4113;background:#fff2d9}
 .imersao-media-action{display:inline-flex;align-items:center;justify-content:center;gap:7px;width:fit-content;min-height:36px;padding:6px 10px;border:1px solid #D9CEEF;background:#fff;color:#432481;font:600 13px/1.25 Inter,system-ui,sans-serif;text-align:left;text-decoration:none;cursor:pointer}
 .imersao-media-action:hover{background:#F0E9FC;color:#32105F}
 .imersao-media-action[hidden]{display:none}
 .imersao-media-action:disabled{border-color:#e1dde8;background:#f6f4f8;color:#655c70;cursor:default}
 .imersao-delivery p.imersao-pending{color:#675D75;font-size:13px}
 .imersao-pending{color:#675D75;font-size:12px;line-height:1.35}
-#view-resultado-final{--results-criteria-width:50%}
-#view-resultado-final .tbl-scroll{overflow:auto;overscroll-behavior-x:contain}
+#view-resultado-final{--results-criteria-width:50%;min-height:100%;box-sizing:border-box}
+#view-resultado-final .tbl-scroll{overflow:visible}
+#view-resultado-final .results-table{border-bottom:1px solid #C7CDD6}
 #view-resultado-final .results-criteria-floating-label{min-width:1200px}
-#view-resultado-final .team-member-line{white-space:normal;overflow-wrap:anywhere}
-#view-resultado-final .imersao-final-reviewer{display:block;margin-top:6px;font-size:11px}
+#view-resultado-final .res-leader-name{font-weight:600}
+#view-resultado-final .imersao-final-members{margin:4px 0 0;padding:0;list-style:none}
+#view-resultado-final .team-member-line{color:#4B5563;white-space:normal;overflow-wrap:anywhere}
+#view-resultado-final .imersao-final-reviewer{color:#1558B0;font-size:12px;font-weight:600;text-underline-offset:2px}
+#view-resultado-final .imersao-final-reviewer-total{text-align:center;font-weight:600}
+#view-resultado-final .imersao-final-fichas{display:inline-flex;align-items:center;gap:5px;padding:0;border:0;background:none;color:#1558B0;font:inherit;font-weight:600;cursor:pointer}
+#view-resultado-final .imersao-final-fichas[aria-expanded=true] i{transform:rotate(180deg)}
+#view-resultado-final .imersao-final-partial{font-size:11px;color:#596474}
+#imersaoFinalReviewerRows[hidden]{display:none}
 #imersaoFinalRefresh[hidden],#imersaoFinalStatus:empty{display:none}
+@media(max-width:1263px){
+  #view-resultado-final .tbl-scroll{overflow-x:auto;overscroll-behavior-x:contain}
+}
+@media(max-width:900px){
+  #view-resultado-final .admin-grid-head-actions{flex-wrap:wrap}
+}
 @media(max-width:600px){
   #view-resultado-final .results-table .sticky{position:static}
 }

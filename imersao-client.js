@@ -25,10 +25,11 @@ window.Imersao = {
     }
     return data;
   },
-  link(role, token) {
+  link(role, token, reviewerId) {
     const isTeam = role === 'team' || role === 'rehearsal-team';
     const url = new URL(isTeam ? './imersao.html?area=trio' : './avaliacao.html?etapa=imersao-parecerista', location.href);
     if (role.startsWith('rehearsal-')) url.searchParams.set('teste','mastertech');
+    if (role === 'rehearsal-reviewer' && reviewerId) url.searchParams.set('parecerista',reviewerId);
     url.hash = new URLSearchParams({ role, acesso:token });
     return url.href;
   },

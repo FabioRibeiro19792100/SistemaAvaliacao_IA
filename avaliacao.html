@@ -5792,12 +5792,12 @@ body:has(#view-avaliacao.reviewer-direct-mode.active) #btnProximaPendente{displa
         <div class="mh-sub">Panorama das inscrições, avaliações e perfil das 80 pessoas selecionadas.</div>
       </div>
       <div style="display:flex;align-items:center;gap:8px">
-        <a class="btn btn-secondary btn-sm" href="relatorio_fase1/Maratona%20IA%20-%20Encerramento%20fase%201.pdf" download><i class="ti ti-download"></i>Baixar</a>
+        <a class="btn btn-secondary btn-sm" id="resultsReportDownload" href="relatorio_fase1/Maratona%20IA%20-%20Encerramento%20fase%201.pdf" download><i class="ti ti-download"></i>Baixar</a>
         <button class="icon-btn" type="button" onclick="closeResultsReport()" title="Fechar"><i class="ti ti-x"></i></button>
       </div>
     </div>
     <div class="results-report-modal-body">
-      <iframe class="results-report-frame" src="relatorio_fase1/Maratona%20IA%20-%20Encerramento%20fase%201.pdf#view=FitH" title="Report final do encerramento da fase 1"></iframe>
+      <iframe class="results-report-frame" id="resultsReportFrame" title="Report final do encerramento da fase 1"></iframe>
     </div>
   </div>
 </div>
@@ -10921,6 +10921,10 @@ function closeRelativeRankingHelp() {
 }
 
 function openResultsReport() {
+  if (imersaoReviewerRequested) return;
+  const frame = document.getElementById('resultsReportFrame');
+  const download = document.getElementById('resultsReportDownload');
+  if (frame && download && !frame.hasAttribute('src')) frame.src = `${download.href}#view=FitH`;
   document.getElementById('overlayResultsReport')?.classList.add('open');
 }
 

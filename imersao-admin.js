@@ -117,13 +117,22 @@
       </div>
       ${enabled ? `<p class="cap">Escolha Pessoa 1, Pessoa 2 ou Pessoa 3 e use o ano 2000.</p>
       <div class="row"><a class="btn" href="${e(link('rehearsal-team',rehearsal.rehearsalAccess))}" target="_blank" rel="noopener noreferrer">Abrir formulário de teste</a>
-      ${rehearsalReviewerLink()}</div>` : ''}</section>`;
+      <a class="btn ghost" href="./avaliacao.html?etapa=resultado-final">Ver resultado</a></div>
+      ${rehearsalReviewerTable()}` : ''}</section>`;
   }
 
-  function rehearsalReviewerLink() {
-    return rehearsal?.rehearsalReviewerAccess
-      ? `<a class="btn ghost" href="${e(link('rehearsal-reviewer',rehearsal.rehearsalReviewerAccess))}" target="_blank" rel="noopener noreferrer">Parecerista de teste</a>`
-      : '';
+  function rehearsalReviewerTable() {
+    return `<h3 id="pareceristas-teste">Pareceristas de teste</h3>
+      <div class="tbl"><table><thead><tr><th>Parecerista</th><th>Link individual</th><th>Ficha</th></tr></thead><tbody>
+      ${rehearsal.rehearsalReviewers.map(reviewer => {
+        const address = e(link('rehearsal-reviewer',reviewer.link,reviewer.id));
+        return `<tr><td><b>${e(reviewer.name)}</b></td>
+          <td><div class="link"><input type="url" readonly value="${address}" aria-label="Link de ${e(reviewer.name)}">
+          <button class="btn sm" type="button" data-copy-test-reviewer="${reviewer.id}">Copiar</button></div></td>
+          <td><div class="imersao-reviewer-actions"><a class="alink" href="${address}" target="_blank" rel="noopener noreferrer"
+            aria-label="Abrir ficha de ${e(reviewer.name)}">Abrir ficha</a>
+            <span class="pill ${reviewer.savedAt ? 'on' : 'off'}">${reviewer.savedAt ? 'Avaliada' : 'Pendente'}</span></div></td></tr>`;
+      }).join('')}</tbody></table></div>`;
   }
 
   function control() {
@@ -153,7 +162,8 @@
 
   function reviewers() {
     return `<section id="pareceristas"><h2>Pareceristas</h2><div class="row"><p class="cap">Cada parecerista avalia os cinco trios.</p>
-      <a class="btn ghost" href="${reviewerPreview()}">Ver prévia da ficha</a>${rehearsalReviewerLink()}</div>
+      <a class="btn ghost" href="${reviewerPreview()}">Ver prévia da ficha</a>
+      ${rehearsal?.rehearsalEnabled ? '<a class="btn ghost" href="#pareceristas-teste">Pareceristas de teste</a>' : ''}</div>
       <div class="tbl"><table><thead><tr><th>Parecerista</th><th>Link individual</th><th>Ações</th></tr></thead><tbody>
       ${current.reviewers.map((reviewer,index) => {
         const canEdit = current.status !== 'encerrada' && !current.teams.some(team => team.reviews[index]);
@@ -309,7 +319,7 @@
   document.addEventListener('click', event => {
     const button = event.target.closest('button');
     if (!button || !current) return;
-    const { screen:newScreen, action, copyTeam, copyReviewer, missing, filter:newFilter, stage:newStage,
+    const { screen:newScreen, action, copyTeam, copyReviewer, copyTestReviewer, missing, filter:newFilter, stage:newStage,
       reopen, detail, play, instructions, editReviewer:reviewer, closeDialog } = button.dataset;
     if (closeDialog !== undefined) return dialog.close();
     if (instructions) return editMission(instructions);
@@ -321,7 +331,7 @@
     if (action === 'cancel-teams') { editingAssignments = undefined; return render(); }
     if (action === 'close' && !confirm('Encerrar a apuração e bloquear novas alterações nas fichas?')) return;
     if (reopen && !confirm(`Liberar ${current.missions[stage].title} para o Trio ${reopen} por 30 minutos?`)) return;
-    if (!action && copyTeam === undefined && !copyReviewer && !reopen && !detail && !play) return;
+    if (!action && copyTeam === undefined && !copyReviewer && !copyTestReviewer && !reopen && !detail && !play) return;
     run(button, async () => {
       if (action === 'toggle-rehearsal') {
         const { rehearsalEnabled } = await api('admin-rehearsal', { enabled:button.getAttribute('aria-checked') !== 'true' });
@@ -337,12 +347,11 @@
       }
       if (action === 'confirm-teams') return saveTeams(draftGroups);
       if (action === 'close') { current = await api('admin-banca', { open:false }); return render(); }
-      if (copyTeam !== undefined || copyReviewer) {
-        const reviewer = current.reviewers.find(r => r.id === copyReviewer);
-        const address = copyTeam !== undefined ? participantLink : link('reviewer', reviewer.link);
+      if (copyTeam !== undefined || copyReviewer || copyTestReviewer) {
+        const input = button.parentElement.querySelector('input');
+        const address = copyTeam !== undefined ? participantLink : input.value;
         try { await navigator.clipboard.writeText(address); notify('Link copiado.'); }
         catch {
-          const input = button.parentElement.querySelector('input');
           if (!input) throw new Error('Não foi possível copiar automaticamente. Use o link Abrir ficha.');
           input.focus(); input.select(); notify('Link selecionado. Use o comando Copiar.');
         }
@@ -415,6 +424,7 @@
   dialog.addEventListener('close', () => { dialog.replaceChildren(); });
   function scrollToSection() {
     if (location.hash === '#teste-mastertech') document.getElementById('teste-mastertech')?.scrollIntoView();
+    if (location.hash === '#pareceristas-teste') document.getElementById('pareceristas-teste')?.scrollIntoView();
     if (location.hash === '#simular' && current) {
       if (draftGroups || current.teams.every(team => team.members?.length === 3)) {
         location.replace(simulateAccess());

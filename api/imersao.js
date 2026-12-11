@@ -23,6 +23,9 @@ const criteria = [
 const teamIds = ['1', '2', '3', '4', '5'];
 const reviewerIds = ['1', '2', '3', '4', '5', '6'];
 const presentationOpensAt = '2026-12-18T00:00:00-03:00';
+const releasedMissions = now => missions.map((mission,index) => now >= Date.parse(mission.opensAt) ? mission : {
+  title:`Entrega ${index + 1}`, day:mission.day, opensAt:mission.opensAt, locked:true,
+});
 const maxBytes = 50 * 1024 * 1024;
 const bucket = 'imersao-2026';
 const loginWindowMs = 15 * 60_000;
@@ -197,6 +200,17 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
     if (proposal?.length !== teamIds.length || !proposal.every(team => team.length === 3)) return null;
     const ids = new Set(proposal.flat());
     return ids.size === roster.length && roster.every(person => ids.has(person.id)) ? proposal : null;
+  }
+
+  async function proposedMembers(state) {
+    if (!proposal || state.status !== 'preparacao' || teamIds.every(id => state.teams[id]?.members?.length)) return {};
+    const roster = await finalists().catch(error => {
+      if (!(error instanceof RequestError) || ![409,503].includes(error.status)) throw error;
+      return [];
+    });
+    const groups = proposedTeams(roster);
+    const byId = new Map(roster.map(person => [person.id,person]));
+    return groups ? Object.fromEntries(teamIds.map((id,index) => [id,groups[index].map(key => byId.get(key))])) : {};
   }
 
   async function reviewerProfile(person) {
@@ -432,14 +446,37 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
     check(rehearsalEnabled(state), 403, 'O trio de teste está desativado.');
   }
 
+  // Convites antigos e a ficha anterior correspondem ao primeiro parecerista.
+  const rehearsalSheet = (state, id) => state.rehearsal?.sheets?.[id] ?? (id === '1' ? state.rehearsal?.sheet : null);
+  const rehearsalReviewerName = id => `Parecerista de teste ${id}`;
+
+  function rehearsalReviewerId(access) {
+    const id = access.id ?? '1';
+    check(reviewerIds.includes(id), 401, 'Acesso do parecerista de teste inválido.');
+    return id;
+  }
+
+  function rehearsalReviewers(state, expires) {
+    return reviewerIds.map(id => {
+      const sheet = rehearsalSheet(state,id);
+      return {
+        id, name:rehearsalReviewerName(id), savedAt:sheet?.savedAt || null,
+        link:ticket({ role:'rehearsal-reviewer', id, expires }),
+        ...(sheet ? averageScores([sheet]) : { scores:null,total:null }),
+      };
+    });
+  }
+
   function rehearsalAdminView(state) {
     if (!rehearsalEnabled(state)) return { rehearsalEnabled:false };
     const expires = clock() + 24 * 3600_000;
+    const reviewers = rehearsalReviewers(state,expires);
     return {
       rehearsalEnabled:true,
       rehearsalAccess:ticket({ role:'rehearsal-invite', expires }),
-      rehearsalReviewerAccess:ticket({ role:'rehearsal-reviewer', expires }),
-      rehearsalPreview:{ ...rehearsalView(state), sheet:state.rehearsal?.sheet || null },
+      rehearsalReviewerAccess:reviewers[0].link,
+      rehearsalReviewers:reviewers,
+      rehearsalPreview:{ ...rehearsalView(state), sheet:rehearsalSheet(state,'1') || null },
     };
   }
 
@@ -448,16 +485,19 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
       const access = readTicket(token,['rehearsal-reviewer','rehearsal-invite']);
       const { state } = await load(rehearsalEvent);
       assertRehearsalEnabled(state);
-      return { missions, criteria, status:'aberta', name:'Parecerista de teste', readOnly:access.role !== 'rehearsal-reviewer',
-        teams:[{ ...rehearsalView(state), sheet:state.rehearsal?.sheet || null }] };
+      const readOnly = access.role !== 'rehearsal-reviewer';
+      const id = readOnly ? null : rehearsalReviewerId(access);
+      return { missions, criteria, status:'aberta', name:id ? rehearsalReviewerName(id) : 'Ficha de teste', readOnly,
+        teams:[{ ...rehearsalView(state), sheet:id ? rehearsalSheet(state,id) || null : null }] };
     }
     if (action === 'rehearsal-save-grade') {
-      readTicket(token,'rehearsal-reviewer');
+      const id = rehearsalReviewerId(readTicket(token,'rehearsal-reviewer'));
       check(body.team === rehearsalTeam.id, 400, 'Trio de teste inválido.');
       const sheet = gradeSheet(body);
       return update(state => {
         assertRehearsalEnabled(state);
-        (state.rehearsal ||= {}).sheet = sheet;
+        const rehearsal = state.rehearsal ||= {};
+        (rehearsal.sheets ||= {})[id] = sheet;
         return { sheet };
       }, rehearsalEvent);
     }
@@ -545,7 +585,9 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
         if (action === 'admin-final-results') {
           const [{ state }, { state:test }] = await Promise.all([load(),load(rehearsalEvent)]);
           const testEnabled = rehearsalEnabled(test);
-          const sheet = testEnabled ? test.rehearsal?.sheet : null;
+          const testReviewers = testEnabled ? rehearsalReviewers(test,clock() + 24 * 3600_000) : [];
+          const testSheets = testEnabled ? reviewerIds.map(id => rehearsalSheet(test,id)).filter(Boolean) : [];
+          const draft = await proposedMembers(state);
           let rank = null;
           const result = tally(state);
           const teams = result.map((entry,i) => {
@@ -553,12 +595,15 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
               const previous = result[i - 1];
               if (!previous || previous.total !== entry.total || previous.scores?.[0] !== entry.scores?.[0]) rank = i + 1;
             }
-            return { ...entry, rank, members:state.teams[entry.id]?.members || [] };
+            const members = state.teams[entry.id]?.members;
+            const proposed = !members?.length && Boolean(draft[entry.id]);
+            return { ...entry, rank, proposed, members:proposed ? draft[entry.id] : members || [] };
           });
           return send(200, { status:state.status, criteria, reviewerCount:reviewerIds.length, teams,
-            rehearsal:sheet ? { ...averageScores([sheet]), savedAt:sheet.savedAt } : null,
-            rehearsalTeam:testEnabled ? { ...rehearsalTeam, done:Number(Boolean(sheet)), reviewerCount:1 } : null,
-            rehearsalReviewerAccess:testEnabled ? ticket({ role:'rehearsal-reviewer', expires:clock() + 24 * 3600_000 }) : null,
+            rehearsal:testSheets.length ? averageScores(testSheets) : null,
+            rehearsalTeam:testEnabled ? { ...rehearsalTeam, done:testSheets.length, reviewerCount:reviewerIds.length } : null,
+            rehearsalReviewers:testReviewers,
+            rehearsalReviewerAccess:testReviewers[0]?.link ?? null,
           });
         }
         if (action === 'admin-finalists') {
@@ -657,9 +702,7 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
         const videos = videoViews(state, id);
         return send(200, {
           role:'team', id, members:state.teams[id].members, signedInAs:person.name, signedInMemberId:person.id, serverTime:now,
-          missions:missions.map((mission, index) => now >= Date.parse(mission.opensAt) ? mission : {
-            title:`Entrega ${index + 1}`, day:mission.day, opensAt:mission.opensAt, locked:true,
-          }),
+          missions:releasedMissions(now),
           videos:videos.map((video, index) => now >= Date.parse(missions[index].opensAt) ? video : null),
           presentation:presentationView(state,id),
           presentationOpensAt,
@@ -747,7 +790,7 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
           return send(200, { profile:await reviewerProfile(person) });
         }
         if (action === 'reviewer-status') {
-          return send(200, { role:'reviewer', name:state.reviewers[id].name, status:state.status, missions, criteria,
+          return send(200, { role:'reviewer', name:state.reviewers[id].name, status:state.status, missions:releasedMissions(clock()), criteria,
             teams:state.status === 'preparacao' ? [] : teamIds.map(team => ({
               id:team, members:state.teams[team].members,
               videos:videoViews(state, team), presentation:presentationView(state,team),

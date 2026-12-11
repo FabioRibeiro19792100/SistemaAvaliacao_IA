@@ -6,13 +6,15 @@
   const preview = rehearsal || search.get('previa') === '1';
   const params = new URLSearchParams(location.hash.slice(1));
   const app = document.getElementById('view-avaliacao');
-  const tokenKey = rehearsal ? 'imersao_rehearsal_reviewer' : preview ? 'imersao_2026_admin' : 'imersao_2026_reviewer';
+  const testReviewerId = search.get('parecerista');
+  const tokenKey = rehearsal ? 'imersao_rehearsal_reviewer' + (/^[2-6]$/.test(testReviewerId) ? `_${testReviewerId}` : '')
+    : preview ? 'imersao_2026_admin' : 'imersao_2026_reviewer';
   const directToken = (rehearsal && params.get('role') === 'rehearsal-reviewer') ||
     (!preview && params.get('role') === 'reviewer') ? params.get('acesso') : null;
   let token = directToken || sessionStorage.getItem(tokenKey);
   if (directToken) {
     sessionStorage.setItem(tokenKey, token);
-    history.replaceState(null, '', rehearsal ? '?etapa=imersao-parecerista&teste=mastertech' : '?etapa=imersao-parecerista');
+    history.replaceState(null, '', `?${search}`);
   }
   app.classList.add('imersao-reviewer');
   app.querySelector('.reviewer-eval-topbar strong').textContent = 'MARATONA IA 2026 · Banca final da Imersão';
@@ -318,8 +320,11 @@
       </section>
     </div>`;
     const draft = locked ? null : drafts[team.id];
-    if (draft && openForm?.dataset.team === team.id && openForm.dataset.locked === 'false') return;
-    grade.innerHTML = `${team.sheet ? `<p class="badge b-ok">Ficha registrada em ${date(team.sheet.savedAt)}</p>` : ''}
+    if (draft && openForm?.dataset.team === team.id && openForm.dataset.locked === 'false') {
+      updateGradeStatus(team);
+      return;
+    }
+    grade.innerHTML = `<p id="imersaoGradeStatus" role="status" hidden></p>
       <form id="imersaoGradeForm" data-team="${team.id}" data-locked="${locked}" ${saving ? 'inert' : ''}>
         ${current.criteria.map((criterion, i) => `<section class="criterio crit" aria-labelledby="imersao-criterion-${i}">
           <div class="criterio-visivel">
@@ -333,6 +338,16 @@
         <div class="parecer-box"><textarea aria-label="Observação opcional" placeholder="Registre uma observação complementar sobre esta avaliação." name="comment" maxlength="1600" ${locked ? 'disabled' : ''}>${esc(draft ? draft.comment : team.sheet?.comment)}</textarea></div>
         ${current.readOnly ? '<p>Ficha de teste disponível para consulta.</p>' : locked ? '<p>A banca foi encerrada.</p>' : ''}
       </form>`;
+    updateGradeStatus(team);
+  }
+
+  function updateGradeStatus(team) {
+    const status = document.getElementById('imersaoGradeStatus');
+    const form = document.getElementById('imersaoGradeForm');
+    const dirty = form.dataset.locked === 'false' && Boolean(drafts[team.id]);
+    status.hidden = !dirty && !team.sheet;
+    status.className = dirty ? 'badge b-pend imersao-grade-draft' : 'badge b-ok';
+    status.textContent = dirty ? 'Alterações não salvas' : team.sheet ? `Ficha registrada em ${date(team.sheet.savedAt)}` : '';
   }
 
   function selectTeam(id) {
@@ -393,6 +408,7 @@
     if (!form || saving) return;
     drafts[form.dataset.team] = Object.fromEntries(new FormData(form));
     persistDrafts();
+    updateGradeStatus(current.teams.find(team => team.id === form.dataset.team));
   });
 
   app.addEventListener('click', async event => {
