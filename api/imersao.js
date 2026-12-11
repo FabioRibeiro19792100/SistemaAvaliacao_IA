@@ -93,6 +93,7 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
   const environment = env.IMERSAO_ENVIRONMENT || 'homolog';
   const rosterEnvironment = env.IMERSAO_ROSTER_ENVIRONMENT || environment;
   const workshopEnvironment = env.WORKSHOP_ENVIRONMENT === 'homolog' ? 'homolog' : 'producao';
+  const proposal = env.IMERSAO_PROPOSTA_TRIOS?.split(';').map(team => team.split(','));
   const url = (env.SUPABASE_URL || env.VITE_SUPABASE_URL || '').replace(/\/$/, '');
   const key = env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_ROLE_KEY || '';
   const secret = env.IMERSAO_SESSION_SECRET || '';
@@ -156,6 +157,12 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
     return rows.map(row => ({ id:row.id_curto, name:row.lider })).sort((a,b) => a.name.localeCompare(b.name,'pt-BR'));
   }
 
+  function proposedTeams(roster) {
+    if (proposal?.length !== teamIds.length || !proposal.every(team => team.length === 3)) return null;
+    const ids = new Set(proposal.flat());
+    return ids.size === roster.length && roster.every(person => ids.has(person.id)) ? proposal : null;
+  }
+
   async function reviewerProfiles(state) {
     const ids = teamIds.flatMap(id => state.teams[id].members.map(person => person.id));
     if (!ids.length || !ids.every(id => /^[a-z0-9_]+$/i.test(id))) return new Map();
@@ -204,7 +211,7 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
   function adminView(state) {
     const now = clock();
     return {
-      role:'admin', environment, missions:missions.map(mission => ({
+      role:'admin', environment, hasDraft:Boolean(proposal), missions:missions.map(mission => ({
         ...mission,
         scheduled:now < Date.parse(mission.opensAt),
         accepting:state.status === 'preparacao' && now >= Date.parse(mission.opensAt) && now < Date.parse(mission.closesAt),
@@ -300,7 +307,10 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
       if (typeof action === 'string' && action.startsWith('admin-')) {
         readTicket(token, 'admin');
         if (action === 'admin-status') return send(200, adminView((await load()).state));
-        if (action === 'admin-finalists') return send(200, { finalists:await finalists() });
+        if (action === 'admin-finalists') {
+          const roster = await finalists();
+          return send(200, { finalists:roster, proposal:proposedTeams(roster) });
+        }
         if (action === 'admin-teams') {
           const roster = new Map((await finalists()).map(person => [person.id, person]));
           const assignments = body.assignments;

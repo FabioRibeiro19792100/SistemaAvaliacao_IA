@@ -12,7 +12,8 @@
   let stage = 0;
   let filter = 'todos';
   let search = '';
-  const draftGroups = new URLSearchParams(location.hash.slice(1)).get('trios')?.split(';').map(group => group.split(','));
+  const draftFromLink = new URLSearchParams(location.hash.slice(1)).get('trios')?.split(';').map(group => group.split(','));
+  let draftGroups;
   let draftReviewed = false;
   const api = (action, fields) => request(action, token, fields);
 
@@ -47,7 +48,8 @@
 
   function compositionSummary(groups) {
     return groups.map((group,index) => `<div class="colx"><h3>Trio ${index+1}</h3>
-      ${group.map(id => `<span>${e(roster.find(person => person.id === id)?.name)}</span>`).join('')}</div>`).join('');
+      ${group.map(id => `<span>${e(roster.find(person => person.id === id)?.name)}</span>`).join('')}
+      ${group.length === 3 ? `<a class="alink" href="${preview()}&trio=${index+1}#integrantes=${encodeURIComponent(group.join(','))}">Ver formulário</a>` : ''}</div>`).join('');
   }
 
   function readAssignments(form) {
@@ -203,10 +205,12 @@
   }
 
   async function loadDraft() {
-    if (current.teams.some(team => team.link) || draftGroups?.length !== 5 || !draftGroups.every(group => group.length === 3)) return;
+    if (current.teams.some(team => team.link) || (!draftFromLink && !current.hasDraft)) return;
+    const { finalists, proposal } = await api('admin-finalists');
+    draftGroups = draftFromLink || proposal;
+    if (draftGroups?.length !== 5 || !draftGroups.every(group => group.length === 3)) return;
     const ids = new Set(draftGroups.flat());
     if (ids.size !== 15) return;
-    const { finalists } = await api('admin-finalists');
     if (!finalists.every(person => ids.has(person.id))) throw new Error('A composição do plano não corresponde aos 15 finalistas da base.');
     roster = finalists;
     draftReviewed = true;
@@ -332,7 +336,7 @@
         current = await api('admin-banca', { open:true, rulesConfirmed:true });
       }
       render();
-      if (form.dataset.form === 'login' && draftReviewed) document.getElementById('links').scrollIntoView();
+      if (form.dataset.form === 'login' && draftReviewed && draftFromLink) document.getElementById('links').scrollIntoView();
     });
   });
 
@@ -349,7 +353,7 @@
       else notify(error.message, true);
     }
     render();
-    if (draftReviewed) document.getElementById('links').scrollIntoView();
+    if (draftReviewed && draftFromLink) document.getElementById('links').scrollIntoView();
     else if (location.hash === '#pareceristas') document.getElementById('pareceristas')?.scrollIntoView();
   })();
 })();

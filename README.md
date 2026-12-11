@@ -41,6 +41,9 @@ variáveis do projeto.
   Quando a seleção oficial estiver em outro ambiente da mesma base, configurar
   `IMERSAO_ROSTER_ENVIRONMENT` para essa leitura. As entregas, fichas e links
   da Imersão continuam vinculados ao ambiente definido em `IMERSAO_ENVIRONMENT`.
+- A variável opcional `IMERSAO_PROPOSTA_TRIOS` preenche a composição para
+  revisão no painel autenticado. Os IDs de cada trio são separados por vírgula
+  e os trios são separados por ponto e vírgula.
 - No controle da Imersão, carregar os finalistas, conferir a composição
   proposta e salvar os trios. Cadastrar os seis pareceristas e os materiais
   autorizados de cada missão antes de distribuir os links individuais.

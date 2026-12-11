@@ -52,6 +52,7 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
     SUPABASE_URL:'https://example.test', SUPABASE_SECRET_KEY:'sb_secret_example',
     IMERSAO_ADMIN_KEY:password, IMERSAO_SESSION_SECRET:'segredo-de-teste-exclusivo-de-integracao',
     IMERSAO_ENVIRONMENT:'producao', IMERSAO_ROSTER_ENVIRONMENT:'homolog',
+    IMERSAO_PROPOSTA_TRIOS:'1,2,3;4,5,6;7,8,9;10,11,12;13,14,15',
   }, db, () => now);
 
   async function call(action, fields, expected = 200) {
@@ -69,9 +70,12 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   await call('admin-login', { password:'errada' }, 401);
   let { token } = await call('admin-login', { password });
   const admin = fields => ({ ...fields, token });
-  assert.equal((await call('admin-finalists', admin())).finalists.length, 15);
   const ids = roster.map(r => r.id_curto);
   const assignments = Array.from({ length:5 }, (_, i) => ids.slice(i * 3, i * 3 + 3));
+  const availableFinalists = await call('admin-finalists', admin());
+  assert.equal(availableFinalists.finalists.length, 15);
+  assert.deepEqual(availableFinalists.proposal, assignments);
+  assert.ok((await call('admin-status', admin())).teams.every(team => !team.link));
   await call('admin-teams', admin({ assignments:[...assignments.slice(0,4), assignments[0]] }), 400);
   const { teams } = await call('admin-teams', admin({ assignments }));
   const access = await call('team-access',{ token:teams[0].link });

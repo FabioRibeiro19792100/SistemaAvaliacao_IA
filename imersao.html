@@ -24,8 +24,13 @@
     .team-back{position:absolute;top:24px;right:24px;z-index:2;border:1px solid var(--lav2);padding:7px 10px;color:var(--lav);background:var(--band);font-size:13px;font-weight:600;text-decoration:none}
     .team-back:hover{color:#fff;border-color:#fff}
     .team-submit{margin-left:40px}
-    .team-tabs .tab{grid-template-columns:minmax(0,1fr);align-content:start;gap:4px;min-width:136px}
-    .team-tabs .tab.on .tt{color:var(--lime)}
+    .team-page{row-gap:26px}
+    .team-tabs{grid-column:1/-1;margin:0;border-bottom:1px solid var(--rule)}
+    .team-tabs .tab{grid-template-columns:minmax(0,1fr);align-content:start;gap:4px;min-width:136px;border-top:0;border-bottom:3px solid transparent}
+    .team-tabs .tab .tt{color:var(--ink)}
+    .team-tabs .tab .ts{color:var(--ink2)}
+    .team-tabs .tab.on{border-bottom-color:var(--key)}
+    .team-tabs .tab.on .tt{color:var(--key)}
     .team-tab-icon{display:grid;place-items:center;width:37px;height:37px;margin-bottom:4px;background:#402d78;color:#e5d8ff}
     .team-tab-icon[data-icon="campanha"]{background:#45357f;color:#daccff}
     .team-tab-icon[data-icon="spin-off"]{background:#612362;color:#fbd0f0}
@@ -57,7 +62,7 @@
     @media(max-width:600px){
       .team-submit{margin-left:0}
       .team-tabs .tab{min-width:0;flex:1 1 0;margin-right:8px;padding:10px 4px 12px 0;hyphens:auto;overflow-wrap:anywhere}
-      .team-tabs .tab:last-child{margin-right:0}
+      .team-tabs .tab:last-child{margin-right:0;flex-grow:1.3}
       .team-tabs .tab .tt{font-size:clamp(12px,3.4vw,15px);line-height:1.2}
       .team-tabs .tab .ts{font-size:12px;line-height:1.25}
       .team-tab-icon{width:32px;height:32px}
@@ -80,10 +85,10 @@
       <p class="sub" id="teamMembers" hidden></p>
       <div class="team-session" id="teamSession" hidden><span id="teamSignedIn"></span>
         <button class="linkbtn" id="switchMember" type="button">Trocar integrante</button></div>
-      <nav class="tabs team-tabs" id="tabs" aria-label="Entregas do trio" hidden></nav>
     </div>
   </header>
-  <main class="page">
+  <main class="page team-page">
+    <nav class="tabs team-tabs" id="tabs" aria-label="Entregas do trio" hidden></nav>
     <div class="form"><div id="feedback" aria-live="polite" hidden></div><div id="form" class="form"><p>Carregando…</p></div></div>
     <aside class="side" id="side" hidden></aside>
     <footer>Maratona de IA · Academia LED Globo</footer>

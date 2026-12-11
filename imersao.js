@@ -74,6 +74,7 @@
 
   function profiles(team) {
     return `<section class="imersao-profiles"><h3 class="workshop-evidence-title">Perfis dos integrantes</h3>
+      ${!team.members.length ? '<p>Formação do trio em revisão.</p>' : ''}
       ${team.members.map(person => {
         const profile = person.profile || {};
         const education = [profile.institution,profile.course,profile.period,profile.state].filter(Boolean).map(esc).join(' · ');
@@ -84,7 +85,8 @@
             ${profile.workshopTitle ? `<p><strong>Projeto do Workshop</strong><br>${esc(profile.workshopTitle)}</p>` : ''}
             <div class="imersao-profile-links">${profile.originalVideo ? `<a class="btn btn-secondary btn-sm" href="${esc(profile.originalVideo)}" target="_blank" rel="noopener noreferrer">Vídeo da inscrição</a>` : ''}
               ${profile.prototype ? `<a class="btn btn-secondary btn-sm" href="${esc(profile.prototype)}" target="_blank" rel="noopener noreferrer">Protótipo do Workshop</a>` : ''}</div>
-            ${!profile.tools && !profile.workshopTitle && !profile.originalVideo && !profile.prototype ? '<p>Sem outros dados de trajetória cadastrados.</p>' : ''}
+            ${!profile.tools && !profile.workshopTitle && !profile.originalVideo && !profile.prototype
+              ? `<p>${preview ? 'Dados de trajetória disponíveis na ficha da banca.' : 'Sem outros dados de trajetória cadastrados.'}</p>` : ''}
           </div></details>`;
       }).join('')}</section>`;
   }
@@ -154,13 +156,13 @@
         const data = await api(preview ? 'admin-status' : 'reviewer-status');
         if (preview) {
           const reviewer = data.reviewers.find(item => item.id === search.get('parecerista'));
+          const draft = data.hasDraft && data.teams.some(team => !team.members?.length) ? await api('admin-finalists') : null;
+          const finalists = new Map(draft?.finalists.map(person => [person.id,person]) || []);
           current = {
             status:'aberta', name:reviewer?.name || 'Prévia da banca', missions:data.missions, criteria:data.criteria,
             teams:data.teams.map(team => ({
               id:team.id, sheet:null,
-              members:['Pessoa 1','Pessoa 2','Pessoa 3'].map(name => ({
-                name, profile:{ institution:'Universidade de exemplo', course:'Curso de exemplo' },
-              })),
+              members:team.members || (draft?.proposal?.[Number(team.id) - 1] || []).map(id => finalists.get(id)).filter(Boolean),
               videos:data.missions.map(mission => ({
                 id:mission.id, submittedAt:true,
                 toolUses:[{ name:'ChatGPT', use:'Rascunho e revisão do roteiro.' }],

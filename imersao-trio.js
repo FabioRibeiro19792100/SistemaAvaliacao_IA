@@ -160,9 +160,9 @@
         : '<section class="intro"><h2>Acesso do trio</h2><p>Abra o link que a organização enviou para o seu trio.</p></section>';
       return;
     }
-    title.textContent = `Trio ${current.id}`;
+    title.textContent = current.id ? `Trio ${current.id}` : 'Formulário do trio';
     names.textContent = current.members.map(person => person.name).join(' · ');
-    names.hidden = false;
+    names.hidden = !current.members.length;
     teamSession.hidden = !current.signedInAs;
     document.getElementById('teamSignedIn').textContent = current.signedInAs ? `Identificado como ${current.signedInAs}` : '';
     const labels = [
@@ -225,6 +225,19 @@
     if (!accessDialog.open) accessDialog.showModal();
   }
 
+  async function previewTeam(data) {
+    const group = data.teams.find(team => team.id === params.get('trio')) || data.teams[0];
+    if (group.members?.length) return group;
+    const selection = new URLSearchParams(location.hash.slice(1)).get('integrantes')?.split(',');
+    if (selection || data.hasDraft) {
+      const { finalists, proposal } = await request('admin-finalists', token);
+      const ids = selection || proposal?.[Number(group.id) - 1];
+      const members = ids?.map(id => finalists.find(person => person.id === id));
+      if (new Set(ids).size === 3 && members.length === 3 && members.every(Boolean)) return { id:group.id, members };
+    }
+    return { id:null, members:[] };
+  }
+
   async function refresh() {
     clearTimeout(releaseTimer);
     if (!token) return preview ? render() : openAccess();
@@ -238,7 +251,7 @@
       return openAccess();
     }
     current = preview ? {
-      id:'1', members:['Pessoa 1','Pessoa 2','Pessoa 3'].map(name => ({ name })), missions:data.missions,
+      ...await previewTeam(data), missions:data.missions,
       videos:data.missions.map(mission => ({ open:true, materials:data.materials[mission.id] })),
       presentationOpen:true,
     } : data;
