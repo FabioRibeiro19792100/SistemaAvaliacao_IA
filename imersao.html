@@ -61,9 +61,11 @@
     .tool-use label{font-size:14px;font-weight:600}
     .tool-use textarea{min-height:88px}
     .team-copy{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
-    .team-video-requirements{padding-left:18px}
-    .team-video-requirements li+li{margin-top:3px}
-    .team-drive-upload{display:grid;gap:5px;padding:3px 0 5px}
+    .team-video-requirements{display:grid;gap:5px;padding:0;list-style:none}
+    .team-video-requirements li,.team-drive-upload{display:grid;grid-template-columns:16px minmax(0,1fr);align-items:start;column-gap:9px}
+    .team-video-requirements .team-icon,.team-drive-upload>.team-icon{width:16px;height:16px;margin-top:2px;color:var(--key)}
+    .team-drive-upload{padding:3px 0 5px}
+    .team-drive-upload>div{display:grid;gap:4px}
     .team-switch{display:inline-flex;align-items:center;justify-content:center;gap:6px;grid-column:2;grid-row:1;min-height:36px;padding:5px 9px;border:1px solid var(--rule);background:var(--card);color:var(--ink2);font-family:inherit;font-size:13px;font-weight:600;line-height:1.3;cursor:pointer}
     .team-switch:hover{border-color:var(--key);color:var(--key)}
     .team-switch .team-icon{width:16px;height:16px}
@@ -118,6 +120,6 @@
   <script defer src="./imersao-drive.js"></script>
   <script defer src="./imersao-client.js?v=20261211.15"></script>
   <script defer src="./workshop-ai-tools.js"></script>
-  <script defer src="./imersao-trio.js?v=20261211.16"></script>
+  <script defer src="./imersao-trio.js?v=20261211.17"></script>
 </body>
 </html>

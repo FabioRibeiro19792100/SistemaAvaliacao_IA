@@ -47,6 +47,10 @@
     apresentacao:'<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 17v4m-4 0h8M7 13l3-3 2 2 4-4"/>',
     fechada:'<rect x="6" y="10" width="12" height="10" rx="2"/><path d="M9 10V7a3 3 0 0 1 6 0v3m-3 4v2"/>',
     prazo:'<rect x="4" y="6" width="16" height="15" rx="2"/><path d="M8 3v6m8-6v6M4 11h16m-12 5h2"/>',
+    videoVertical:'<rect x="6" y="3" width="12" height="18" rx="2"/><path d="m11 9 4 3-4 3z"/>',
+    duracao:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/>',
+    legendas:'<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M6 11h4m3 0h5M6 14h6m3 0h3"/>',
+    pastaUpload:'<path d="M4 19h16V7h-8L9 4H4zM12 16v-6m-3 3 3-3 3 3"/>',
     pessoa:'<circle cx="12" cy="8" r="3.25"/><path d="M5 20v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2"/>',
     trocar:'<path d="M5 7h14m-4-4 4 4-4 4M19 17H5m4-4-4 4 4 4"/>',
   };
@@ -56,7 +60,11 @@
   const dayFormatter = new Intl.DateTimeFormat('pt-BR', { timeZone:'America/Sao_Paulo', day:'2-digit', month:'2-digit' });
   const questions = [
     { key:'videoUrl', label:'Link do arquivo no Google Drive', short:'Link do vídeo', type:'url',
-      requirements:['Vídeo vertical em MP4', 'Duração de até 1 minuto', 'Revise o contraste e confira a qualidade e a fluidez das legendas.'],
+      requirements:[
+        { icon:'videoVertical', text:'Vídeo vertical em MP4' },
+        { icon:'duracao', text:'Duração de até 1 minuto' },
+        { icon:'legendas', text:'Revise o contraste e confira a qualidade e a fluidez das legendas.' },
+      ],
       uploadHelp:'Faça o upload do seu vídeo na pasta do trio no Google Drive da Mastertech.',
       help:'Copie o link do arquivo e cole abaixo.' },
     { key:'tools', label:'Quais ferramentas de IA vocês usaram?', short:'Ferramentas de IA', type:'tools' },
@@ -221,8 +229,10 @@
       : `<input id="${id}" name="${field.key}" type="${field.type}" value="${e(value)}" ${field.max ? `maxlength="${field.max}"` : ''} ${descriptions ? `aria-describedby="${descriptions}"` : ''} ${readonly ? 'readonly' : 'required'}>`;
     return `<div class="field" id="field-${field.key}"><div class="fh"><span class="fn">${i + 1}</span>${label}</div>
       <div class="body">
-      ${requirements ? `<ul class="help team-video-requirements" id="${id}-requirements">${requirements.map(line => `<li>${e(line)}</li>`).join('')}</ul>` : ''}
-      ${uploadHelp ? `<div class="team-drive-upload"><p class="help">${e(uploadHelp)}</p>${folderLink}<p class="help">Mantenha as permissões da pasta.</p></div>` : ''}
+      ${requirements ? `<ul class="help team-video-requirements" id="${id}-requirements">${requirements.map(item => `<li>${icon(item.icon)}<span>${e(item.text)}</span></li>`).join('')}</ul>` : ''}
+      ${uploadHelp ? `<div class="team-drive-upload">${icon('pastaUpload')}<div>
+        <p class="help">${e(uploadHelp)}</p><p class="help">Mantenha as permissões da pasta.</p>${folderLink}
+      </div></div>` : ''}
       ${help ? `<p class="help" id="${id}-help">${e(help)}</p>` : ''}
       ${!uploadHelp && folderLink ? `<div>${folderLink}</div>` : ''}${control}
       ${field.max ? `<div class="count"><span>Até ${field.max} caracteres</span><span class="n" data-count="${field.key}"></span></div>` : ''}</div></div>`;
