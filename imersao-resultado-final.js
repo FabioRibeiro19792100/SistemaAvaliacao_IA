@@ -13,10 +13,11 @@
   let pending = false;
   let reviewerDetailsOpen = false;
 
-  function gradeCells(entry, criteria) {
+  function gradeCells(entry, criteria, weighted = true) {
     return criteria.map(({ weight }, index) => {
       const value = entry.scores?.[index];
       if (value == null) return '<td class="crit-td"><span class="res-faint">—</span></td>';
+      if (!weighted) return `<td class="crit-td"><span class="res-criterion-score">${value}</span></td>`;
       return `<td class="crit-td"><div class="res-criterion-result"><span class="res-criterion-score">${score.format(value)}</span>
         <span class="res-criterion-calc">${score.format(value)} × ${weight}% = ${score.format(value * weight / 100)}</span></div></td>`;
     }).join('');
@@ -51,8 +52,8 @@
       <td class="sticky s5"><a class="imersao-final-reviewer" href="${esc(link('rehearsal-reviewer',reviewer.link,reviewer.id))}"
         target="_blank" rel="noopener noreferrer">${esc(reviewer.name)}</a></td>
       <td>${reviewer.savedAt ? 'Avaliada' : 'Pendente'}</td>
-      <td class="s7 imersao-final-reviewer-total">${reviewer.total == null ? '—' : score.format(reviewer.total)}</td>
-      ${gradeCells(reviewer, criteria)}
+      <td class="s7"></td>
+      ${gradeCells(reviewer, criteria, false)}
     </tr>`).join('') : '';
     const scrollLeft = content.querySelector('.tbl-scroll')?.scrollLeft || 0;
     content.classList.add('tbl-card');

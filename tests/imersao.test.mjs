@@ -204,6 +204,7 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   assert.equal(completeTest.rehearsalTeam.done,6);
   assert.equal(completeTest.rehearsal.total,16 / 6);
   assert.deepEqual(completeTest.rehearsalReviewers.map(reviewer => reviewer.scores),[testGrade.scores,...otherScores]);
+  assert.ok(completeTest.rehearsalReviewers.every(reviewer => !('total' in reviewer)));
   assert.deepEqual((await call('rehearsal-reviewer',{ token:legacyToken })).teams[0].sheet,testSheet);
   assert.deepEqual(row,{ revision:0, state:{} });
   assert.deepEqual(rehearsalRow.state.materials,{ preserved:true });

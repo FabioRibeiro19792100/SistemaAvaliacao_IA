@@ -462,7 +462,7 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
       return {
         id, name:rehearsalReviewerName(id), savedAt:sheet?.savedAt || null,
         link:ticket({ role:'rehearsal-reviewer', id, expires }),
-        ...(sheet ? averageScores([sheet]) : { scores:null,total:null }),
+        scores:sheet?.scores ?? null,
       };
     });
   }
