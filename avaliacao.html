@@ -6657,7 +6657,7 @@ const PARECERISTAS_DEFAULT = [
   { id:'p3', nome:'Fernanda Souza Dias', email:'fernanda@parecerista.com', inst:'FMU', cota:null, cotaManual:false, isTest:false },
 ];
 const VIEWER_PASSWORD = '2026mia';
-const ADMIN_PASSWORD = 'fabio';
+const WORKSHOP_ADMIN_SESSION = 'maratona-ia-workshop-admin-session-v1';
 const ACCESS_ROLE_KEY = 'maratonaia_access_role_v1';
 const AVALIACAO_SCALE_KEY = 'maratonaia_avaliacao_scale_v1';
 const BANCA_SELECTION_KEY = 'maratonaia_banca_selection_v1';
@@ -6709,6 +6709,7 @@ let authPromptMandatory = false;
 let authPromptAfterSuccess = null;
 let authPromptAuthenticate = null;
 let authPromptReturnFocus = null;
+let authPromptPreviousOverflow = '';
 let viewerLoginAfterSuccess = null;
 
 function syncPainelAtivo(panel) {
@@ -6888,6 +6889,27 @@ function showLoginView(options = {}) {
   setTimeout(() => input?.focus(), 20);
 }
 
+async function systemWorkshopApi(payload) {
+  const response = await fetch('/api/workshop', {
+    method:'POST',
+    headers:{ 'Content-Type':'application/json' },
+    body:JSON.stringify(payload),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error(data.error || 'O serviço do Workshop está indisponível.');
+    error.status = response.status;
+    throw error;
+  }
+  return data;
+}
+
+async function authenticateSystemAdmin(password) {
+  const { adminToken } = await systemWorkshopApi({ action:'admin-login', adminKey:password });
+  if (!adminToken) throw new Error('Não foi possível iniciar a sessão administrativa.');
+  sessionStorage.setItem(WORKSHOP_ADMIN_SESSION, adminToken);
+}
+
 function openAuthPrompt(mode = 'viewer', options = {}) {
   const overlay = document.getElementById('overlayAuth');
   const label = document.getElementById('authLabel');
@@ -6904,8 +6926,9 @@ function openAuthPrompt(mode = 'viewer', options = {}) {
   authPromptMode = mode;
   authPromptMandatory = !!options.mandatory;
   authPromptAfterSuccess = options.afterSuccess || null;
-  authPromptAuthenticate = options.authenticate || null;
+  authPromptAuthenticate = mode === 'admin' ? authenticateSystemAdmin : options.authenticate || null;
   authPromptReturnFocus = options.returnFocus || document.activeElement;
+  authPromptPreviousOverflow = document.body.style.overflow;
   label.textContent = 'Acesso admin';
   input.setAttribute('aria-label', 'Senha administrativa');
   if (mode === 'admin') {
@@ -6946,7 +6969,7 @@ function closeAuthPrompt(force = false) {
   overlay.classList.remove('open');
   if (error) error.textContent = '';
   if (input) input.value = '';
-  document.body.style.overflow = '';
+  document.body.style.overflow = authPromptPreviousOverflow;
   authPromptAuthenticate = null;
   authPromptReturnFocus?.focus();
   authPromptReturnFocus = null;
@@ -7015,11 +7038,11 @@ async function submitAuthPrompt() {
       submit.disabled = cancel.disabled = false;
       submit.textContent = label;
     }
-  } else {
-    if (authPromptMode === 'admin') {
-      if (normalizeSecret(input.value) !== ADMIN_PASSWORD) return showError('Senha admin inválida.');
-      accessRole = 'admin';
-    } else if (accessRole !== 'admin') accessRole = 'viewer';
+  }
+
+  if (authPromptMode !== 'imersao') {
+    if (authPromptMode === 'admin') accessRole = 'admin';
+    else if (accessRole !== 'admin') accessRole = 'viewer';
     persistAccessRole();
     applyAccessUi();
   }
@@ -10971,19 +10994,21 @@ function toggleRes(i) {
 const workshopEvidenceCache = new Map();
 async function loadWorkshopEvidence(inscId) {
   const key = shortInscId(inscId);
-  if (workshopEvidenceCache.has(key)) return workshopEvidenceCache.get(key);
   const payload = { action:'banca-participant', participantExternalId:key };
   if (bancaReviewerBootMode) payload.reviewerId = currentParId || requestedBancaParId;
-  else payload.adminKey = ADMIN_PASSWORD;
-  const request = fetch('/api/workshop', {
-    method:'POST',
-    headers:{ 'Content-Type':'application/json' },
-    body:JSON.stringify(payload),
-  }).then(async response => {
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.error || 'Não foi possível carregar as respostas do workshop.');
-    return data;
-  }).catch(error => {
+  else {
+    payload.adminToken = sessionStorage.getItem(WORKSHOP_ADMIN_SESSION);
+    if (!payload.adminToken) {
+      const error = new Error('Acesso administrativo necessário.');
+      error.status = 401;
+      throw error;
+    }
+  }
+  if (workshopEvidenceCache.has(key)) return workshopEvidenceCache.get(key);
+  const request = systemWorkshopApi(payload).catch(error => {
+    if (error.status === 401 && payload.adminToken === sessionStorage.getItem(WORKSHOP_ADMIN_SESSION)) {
+      sessionStorage.removeItem(WORKSHOP_ADMIN_SESSION);
+    }
     workshopEvidenceCache.delete(key);
     throw error;
   });
@@ -11134,6 +11159,20 @@ async function appendWorkshopEvidence(target, e) {
     section.querySelector('.workshop-evidence-loading').outerHTML = workshopEvidenceHTML(data);
   } catch(error) {
     if (!section.isConnected) return;
+    if (error.status === 401 && !bancaReviewerBootMode) {
+      const login = document.createElement('button');
+      login.type = 'button';
+      login.className = 'btn btn-secondary';
+      login.textContent = 'Entrar para ver as entregas do Workshop';
+      login.addEventListener('click', () => openAuthPrompt('admin', {
+        afterSuccess() {
+          section.remove();
+          appendWorkshopEvidence(target, e);
+        },
+      }));
+      section.querySelector('.workshop-evidence-loading').replaceWith(login);
+      return;
+    }
     section.querySelector('.workshop-evidence-loading').outerHTML = `<div class="workshop-evidence-empty">${escapeHtmlAttr(error.message || error)}</div>`;
   }
 }

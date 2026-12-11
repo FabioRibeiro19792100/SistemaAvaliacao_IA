@@ -28,7 +28,7 @@ variáveis do projeto.
 - Aplicar a migração `20261210121932_add_imersao_2026.sql`, que adiciona uma
   tabela exclusiva e o bucket privado `imersao-2026`.
 - Configurar `SUPABASE_URL`, `SUPABASE_SECRET_KEY` (ou
-  `SUPABASE_SERVICE_ROLE_KEY`), `IMERSAO_ADMIN_KEY` (pelo menos 16 caracteres)
+  `SUPABASE_SERVICE_ROLE_KEY`), `IMERSAO_ADMIN_KEY`
   e `IMERSAO_SESSION_SECRET` (pelo menos 32 caracteres aleatórios).
   Manter as credenciais somente no servidor.
 - Usar `IMERSAO_ENVIRONMENT=homolog` no ensaio e `producao` na publicação.

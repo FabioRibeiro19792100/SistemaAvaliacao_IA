@@ -38,7 +38,7 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
     row = JSON.parse(options.body);
     return Response.json([{ revision:row.revision }]);
   };
-  const password = 'senha-ficticia-de-integracao';
+  const password = 'qaSenha';
   const handler = imersao.makeHandler({
     SUPABASE_URL:'https://example.test', SUPABASE_SECRET_KEY:'sb_secret_example',
     IMERSAO_ADMIN_KEY:password, IMERSAO_SESSION_SECRET:'segredo-de-teste-exclusivo-de-integracao',
@@ -57,6 +57,7 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   }
 
   await call('admin-status', {}, 401);
+  await call('admin-login', { password:'errada' }, 401);
   let { token } = await call('admin-login', { password });
   const admin = fields => ({ ...fields, token });
   assert.equal((await call('admin-finalists', admin())).finalists.length, 15);

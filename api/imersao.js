@@ -183,7 +183,7 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
     res.setHeader('Cache-Control', 'no-store');
     const send = (status, data) => res.status(status).json(data);
     if (req.method !== 'POST') return send(405, { error:'Método inválido.' });
-    if (!url || !key || secret.length < 32 || adminKey.length < 16 ||
+    if (!url || !key || secret.length < 32 || !adminKey ||
         !['homolog','producao'].includes(environment) || !['homolog','producao'].includes(rosterEnvironment)) {
       return send(503, { error:'O servidor da Imersão ainda precisa ser configurado.' });
     }
