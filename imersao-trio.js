@@ -56,7 +56,7 @@
   const dayFormatter = new Intl.DateTimeFormat('pt-BR', { timeZone:'America/Sao_Paulo', day:'2-digit', month:'2-digit' });
   const questions = [
     { key:'videoUrl', label:'Link do arquivo no Google Drive', short:'Link do vídeo', type:'url',
-      help:'O vídeo deve ser vertical e ter até 1 minuto. Suba o MP4 na pasta do trio e cole o link do arquivo.',
+      help:'O vídeo deve ser vertical e ter até 1 minuto. Envie o MP4 na pasta do trio e cole aqui o link do arquivo. Mantenha as permissões de compartilhamento da pasta.',
       reminder:'Garanta a acessibilidade do material. Revise o contraste e confira a qualidade e a fluidez das legendas.' },
     { key:'tools', label:'Quais ferramentas de IA vocês usaram?', short:'Ferramentas de IA', type:'tools' },
     { key:'choices', label:'Quais foram as escolhas criativas do trio?', short:'Escolhas criativas', type:'textarea', max:1600 },

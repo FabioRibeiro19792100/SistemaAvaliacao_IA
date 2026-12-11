@@ -1,6 +1,6 @@
 window.Imersao = {
   adminKey: 'imersao_2026_admin',
-  videoChecklistLabel: 'Confirmamos que a banca tem acesso ao arquivo e que o material inclui legendas e recursos de acessibilidade.',
+  videoChecklistLabel: 'Confirmamos que o MP4 foi enviado na pasta do nosso trio e que o material inclui legendas e recursos de acessibilidade.',
   videoChecklist(delivery) {
     return window.imersaoDriveFileUrl?.(delivery?.url) ? this.videoChecklistLabel :
       'Confirmamos que o link abre sem login e que o vídeo inclui legendas e recursos de acessibilidade.';
