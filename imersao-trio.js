@@ -57,7 +57,7 @@
   const questions = [
     { key:'videoUrl', label:'Link do vídeo no YouTube', short:'Link do vídeo', type:'url',
       help:'Publique como não listado. O vídeo deve ser vertical e ter até 1 minuto.',
-      reminder:'Revise as legendas e confira o contraste e a legibilidade dos textos no celular.' },
+      reminder:'Para um vídeo acessível, revise as legendas, o contraste e a legibilidade no celular.' },
     { key:'tools', label:'Quais ferramentas de IA vocês usaram?', short:'Ferramentas de IA', type:'tools' },
     { key:'choices', label:'Quais foram as escolhas criativas do trio?', short:'Escolhas criativas', type:'textarea', max:1600 },
     { key:'checklist', label:videoChecklistLabel, short:'Conferência do vídeo', type:'checkbox' },
@@ -209,14 +209,12 @@
         <div class="opts cols" role="group" aria-labelledby="tools-label">${toolOptions.map((tool,index) => `<label class="o"><input type="checkbox"
           name="tool-${index}" data-tool="${index}" ${draft[`tool-${index}`] ? 'checked' : ''}><span>${e(tool)}</span></label>`).join('')}</div>
         <div class="tool-uses" id="tool-uses">${usageFields(draft)}</div>`}</div></div>`;
-    const reminder = !readonly && field.reminder;
+    const help = !readonly && field.help;
     const control = field.type === 'textarea'
       ? `<textarea id="${id}" name="${field.key}" maxlength="${field.max}" ${readonly ? 'readonly' : 'required'}>${e(value)}</textarea>`
-      : `<input id="${id}" name="${field.key}" type="${field.type}" value="${e(value)}" ${field.max ? `maxlength="${field.max}"` : ''} ${reminder ? `aria-describedby="${id}-help ${id}-reminder"` : ''} ${readonly ? 'readonly' : 'required'}>`;
+      : `<input id="${id}" name="${field.key}" type="${field.type}" value="${e(value)}" ${field.max ? `maxlength="${field.max}"` : ''} ${help ? `aria-describedby="${id}-help"` : ''} ${readonly ? 'readonly' : 'required'}>`;
     return `<div class="field" id="field-${field.key}"><div class="fh"><span class="fn">${i + 1}</span>${label}</div>
-      <div class="body">${field.help && !readonly ? `<p class="help" id="${id}-help">${e(field.help)}</p>` : ''}${control}
-      ${reminder ? `<div class="attn team-video-reminder" id="${id}-reminder">
-        <b>Lembrete sobre acessibilidade</b><p>${e(reminder)}</p></div>` : ''}
+      <div class="body">${help ? `<p class="help" id="${id}-help">${e(help)}${field.reminder ? `<br>${e(field.reminder)}` : ''}</p>` : ''}${control}
       ${field.max ? `<div class="count"><span>Até ${field.max} caracteres</span><span class="n" data-count="${field.key}"></span></div>` : ''}</div></div>`;
   }
 
