@@ -55,15 +55,15 @@
   });
   const dayFormatter = new Intl.DateTimeFormat('pt-BR', { timeZone:'America/Sao_Paulo', day:'2-digit', month:'2-digit' });
   const questions = [
-    { key:'videoUrl', label:'Link do vídeo no YouTube', short:'Link do vídeo', type:'url',
-      help:'Publique como não listado. O vídeo deve ser vertical e ter até 1 minuto.',
-      reminder:'Garanta a acessibilidade do vídeo. Confira o contraste e revise a qualidade e a fluidez das legendas.' },
+    { key:'videoUrl', label:'Link do arquivo no Google Drive', short:'Link do vídeo', type:'url',
+      help:'O vídeo deve ser vertical e ter até 1 minuto. Suba o MP4 na pasta do trio e cole o link do arquivo.',
+      reminder:'Garanta a acessibilidade do material. Revise o contraste e confira a qualidade e a fluidez das legendas.' },
     { key:'tools', label:'Quais ferramentas de IA vocês usaram?', short:'Ferramentas de IA', type:'tools' },
     { key:'choices', label:'Quais foram as escolhas criativas do trio?', short:'Escolhas criativas', type:'textarea', max:1600 },
     { key:'checklist', label:videoChecklistLabel, short:'Conferência do vídeo', type:'checkbox' },
   ];
   const pitch = [{ key:'link', label:'Link da apresentação final', short:'Link da apresentação', type:'url',
-    help:'Cole o link do arquivo ou dos slides. Se estiver no Google Drive, confirme que a banca tem acesso.' }];
+    help:'Suba o arquivo ou os slides na pasta do trio e cole o link. Confira se a banca tem acesso.' }];
   const isPitch = () => selected === current.missions.length;
   const fields = () => isPitch() ? pitch : questions;
   const deliveryName = () => isPitch() ? 'apresentacao' : current.missions[selected]?.id;
@@ -198,7 +198,7 @@
     const label = `<label for="${id}">${e(field.label)}${readonly ? '' : ' <span class="req" aria-label="obrigatória">*</span>'}</label>`;
     if (field.type === 'checkbox') return readonly ? `<div class="field" id="field-${field.key}">
       <div class="fh"><span class="fn">${i + 1}</span><span class="q">Conferência do vídeo</span></div>
-      <div class="body"><p class="team-copy">${value ? e(field.label) : 'Confirmação indisponível.'}</p></div></div>` :
+      <div class="body"><p class="team-copy">${value ? e(Imersao.videoChecklist({ url:draft.videoUrl })) : 'Confirmação indisponível.'}</p></div></div>` :
       `<div class="field" id="field-${field.key}"><div class="fh">
       <span class="fn">${i + 1}</span><label class="o" for="${id}">
       <input id="${id}" type="checkbox" name="${field.key}" required ${value ? 'checked' : ''}>
@@ -210,11 +210,13 @@
           name="tool-${index}" data-tool="${index}" ${draft[`tool-${index}`] ? 'checked' : ''}><span>${e(tool)}</span></label>`).join('')}</div>
         <div class="tool-uses" id="tool-uses">${usageFields(draft)}</div>`}</div></div>`;
     const help = !readonly && field.help;
+    const folder = help && current.driveFolder;
     const control = field.type === 'textarea'
       ? `<textarea id="${id}" name="${field.key}" maxlength="${field.max}" ${readonly ? 'readonly' : 'required'}>${e(value)}</textarea>`
       : `<input id="${id}" name="${field.key}" type="${field.type}" value="${e(value)}" ${field.max ? `maxlength="${field.max}"` : ''} ${help ? `aria-describedby="${id}-help"` : ''} ${readonly ? 'readonly' : 'required'}>`;
     return `<div class="field" id="field-${field.key}"><div class="fh"><span class="fn">${i + 1}</span>${label}</div>
-      <div class="body">${help ? `<p class="help" id="${id}-help">${e(help)}${field.reminder ? `<br>${e(field.reminder)}` : ''}</p>` : ''}${control}
+      <div class="body">${help ? `<p class="help" id="${id}-help">${e(help)}${field.reminder ? `<br>${e(field.reminder)}` : ''}</p>` : ''}
+      ${folder ? `<div><a class="linkbtn" href="${e(folder)}" target="_blank" rel="noopener noreferrer">${isPitch() ? 'Abrir pasta do trio no Drive' : 'Enviar MP4 na pasta do trio'}</a></div>` : ''}${control}
       ${field.max ? `<div class="count"><span>Até ${field.max} caracteres</span><span class="n" data-count="${field.key}"></span></div>` : ''}</div></div>`;
   }
 
@@ -538,6 +540,11 @@
     const link = values.link || values.videoUrl;
     if (!link?.startsWith('https://')) {
       message('Informe um link que comece com https://.', true);
+      event.target.querySelector('input[type=url]').focus();
+      return;
+    }
+    if (!isPitch() && !imersaoDriveFileUrl(link)) {
+      message('Cole o link do arquivo no Google Drive.', true);
       event.target.querySelector('input[type=url]').focus();
       return;
     }

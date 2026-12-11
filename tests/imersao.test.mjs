@@ -3,6 +3,7 @@ import { createHmac, randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import imersao from '../api/imersao.js';
 import youtubeVideoId from '../imersao-youtube.js';
+import driveFileUrl from '../imersao-drive.js';
 
 test('Extrai o ID dos links aceitos para o player da Imersão', () => {
   const id = 'abcdef12345';
@@ -15,6 +16,16 @@ test('Extrai o ID dos links aceitos para o player da Imersão', () => {
     `https://youtube.com.example.test/watch?v=${id}`, `https://example.test/shorts/${id}`,
     `https://alguem@youtube.com/watch?v=${id}`, 'https://youtu.be/curto',
   ]) assert.equal(youtubeVideoId(url),null);
+});
+
+test('Normaliza links de arquivos do Drive para entrega na Imersão', () => {
+  const url = 'https://drive.google.com/file/d/ArquivoDeTeste-1/view';
+  assert.equal(driveFileUrl(`${url}?usp=sharing`), url);
+  assert.equal(driveFileUrl('https://drive.google.com/open?id=ArquivoDeTeste-1&resourcekey=0-chave'), `${url}?resourcekey=0-chave`);
+  for (const value of ['https://drive.google.com/drive/folders/PastaDeTeste-1',
+    'https://drive.google.com.example.test/file/d/ArquivoDeTeste-1/view', 'https://youtu.be/abcdef12345']) {
+    assert.equal(driveFileUrl(value), null);
+  }
 });
 
 test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', async () => {
@@ -84,6 +95,7 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
     IMERSAO_ADMIN_KEY:password, IMERSAO_SESSION_SECRET:secret,
     IMERSAO_ENVIRONMENT:'producao', IMERSAO_ROSTER_ENVIRONMENT:'homolog',
     IMERSAO_PROPOSTA_TRIOS:'1,2,3;4,5,6;7,8,9;10,11,12;13,14,15',
+    IMERSAO_DRIVE_FOLDERS:'PastaTrioTeste1,PastaTrioTeste2,,,,PastaMastertechTeste',
   }, db, () => now);
 
   async function call(action, fields, expected = 200) {
@@ -120,6 +132,7 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   const testSession = await call('rehearsal-login', { ...testInvite, memberId:'2', birthYear:2000 });
   const otherTestSession = await call('rehearsal-login', { ...testInvite, memberId:'3', birthYear:2000 });
   const testTeam = await call('rehearsal-status', testSession);
+  assert.equal(testTeam.driveFolder, 'https://drive.google.com/drive/folders/PastaMastertechTeste');
   assert.equal(testTeam.signedInMemberId,'2');
   assert.equal(testTeam.presentationOpen,true);
   assert.ok(testTeam.videos.every(video => video.open));
@@ -131,9 +144,10 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   const testPitchId = randomUUID();
   await call('rehearsal-reserve-delivery', { ...otherTestSession, delivery:'apresentacao', editId:testPitchId });
   assert.equal((await call('rehearsal-release-delivery', { ...otherTestSession, delivery:'spin-off', editId:testEditId })).released,false);
-  const sample = { ...testSession, editId:testEditId, missionId:'spin-off', videoUrl:'https://youtu.be/abcdef12345',
+  const sample = { ...testSession, editId:testEditId, missionId:'spin-off', videoUrl:'https://drive.google.com/file/d/ArquivoDeTeste-1/view',
     toolUses:[{tool:'ChatGPT',use:'Roteiro de demonstração'}], choices:'Teste da ficha', checklist:true };
   await call('rehearsal-submit-video', { ...sample, checklist:false }, 400);
+  await call('rehearsal-submit-video', { ...sample, videoUrl:'https://youtu.be/abcdef12345' }, 400);
   const testSubmission = await call('rehearsal-submit-video', sample);
   assert.equal(testSubmission.checklist,true);
   assert.equal((await call('rehearsal-submit-video',sample)).submittedAt,testSubmission.submittedAt);
@@ -283,6 +297,8 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   const { token:colleague } = await login(teams[0],'2');
   const campaign = { delivery:'campanha', editId:randomUUID() };
   const firstReservation = await call('reserve-delivery', { token:firstTeam, ...campaign });
+  assert.equal((await call('team-status', { token:firstTeam })).driveFolder, 'https://drive.google.com/drive/folders/PastaTrioTeste1');
+  assert.equal((await call('team-status', { token:secondTeam })).driveFolder, 'https://drive.google.com/drive/folders/PastaTrioTeste2');
   const denied = await call('reserve-delivery', { token:colleague, ...campaign, editId:randomUUID() },409);
   assert.equal(denied.error,`${roster[0].lider} está preenchendo esta entrega.`);
   await call('reserve-delivery', { token:secondTeam, ...campaign });
@@ -291,7 +307,7 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   now += firstReservation.validForMs;
   const colleagueEdit = { ...campaign, editId:randomUUID() };
   await call('reserve-delivery', { token:colleague, ...colleagueEdit });
-  await call('submit-video', { token:firstTeam, editId:campaign.editId, missionId:'campanha', videoUrl:'https://youtu.be/abcdef12345',
+  await call('submit-video', { token:firstTeam, editId:campaign.editId, missionId:'campanha', videoUrl:sample.videoUrl,
     checklist:true, tools:'Ferramenta de teste', choices:'Rascunho anterior' },409);
   assert.equal((await call('release-delivery', { token:firstTeam, ...campaign })).released,false);
   assert.equal((await call('release-delivery', { token:colleague, ...colleagueEdit })).released,true);
@@ -364,8 +380,9 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
           { tool:'ChatGPT', use:'Rascunho de roteiro' },
           { tool:'Outra ferramenta', name:'Editor local', use:'Montagem' },
         ];
-        fields.videoUrl = 'https://youtu.be/abcdef12345?si=exemplo';
+        fields.videoUrl = `${sample.videoUrl}?usp=sharing`;
         await call('submit-video', { ...fields, videoUrl:'https://example.test/watch?v=abcdef12345' }, 400);
+        await call('submit-video', { ...fields, videoUrl:'https://youtu.be/abcdef12345' }, 400);
         await call('submit-video', { ...fields, toolUses:[{ tool:'ChatGPT', use:' ' }] }, 400);
       }
       const { submittedAt } = await call('submit-video', fields);
@@ -399,6 +416,9 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   await call('admin-banca', admin({ open:false }), 409);
   const play = await call('play-video', { token:reviewers[0].link, role:'reviewer', team:'1', missionId:'campanha' });
   assert.match(play.url, /token=player$/);
+  const drive = await call('play-video', { token:reviewers[0].link, role:'reviewer', team:'2', missionId:'campanha' });
+  assert.equal(drive.url, sample.videoUrl);
+  row.state.submissions['2:campanha'].url = 'https://www.youtube.com/watch?v=abcdef12345';
   const youtube = await call('play-video', { token:reviewers[0].link, role:'reviewer', team:'2', missionId:'campanha' });
   assert.equal(youtube.url, 'https://www.youtube.com/watch?v=abcdef12345');
   for (const team of teams) {

@@ -52,7 +52,7 @@
   drawer.className = 'results-stats-drawer imersao-member-drawer open';
   drawer.setAttribute('aria-labelledby','imersaoProfileName');
   document.body.append(drawer);
-  const { escape:esc, date, videoChecklistLabel, request } = Imersao;
+  const { escape:esc, date, request } = Imersao;
   const deliveryDialog = document.createElement('dialog');
   deliveryDialog.className = 'imersao-delivery-dialog';
   deliveryDialog.setAttribute('aria-labelledby','imersaoDeliveryTitle');
@@ -96,7 +96,7 @@
         `<div><dt>${esc(entry.name)}</dt><dd>${esc(entry.use)}</dd></div>`).join('')}</dl>` :
         video.tools ? `<p>${esc(video.tools)}</p>` : pending}</section>
       <section><h4>Escolhas criativas</h4>${video.choices ? `<p>${esc(video.choices)}</p>` : pending}</section>
-      ${video.checklist === true ? `<section><h4>Confirmação de acessibilidade</h4><p>${esc(videoChecklistLabel)}</p></section>` : ''}`;
+      ${video.checklist === true ? `<section><h4>Confirmação de acessibilidade</h4><p>${esc(Imersao.videoChecklist(video))}</p></section>` : ''}`;
   }
 
   function loadYouTubeApi() {
@@ -176,10 +176,19 @@
       const url = delivery.url || (await api('play-video', { team:teamId, role:preview ? 'admin' : 'reviewer', missionId })).url;
       if (!slot.isConnected || !deliveryDialog.open) return;
       const id = imersaoYoutubeVideoId(url);
+      const driveUrl = imersaoDriveFileUrl(url);
       if (id) {
         notice.textContent = 'Carregando o vídeo…';
         slot.insertAdjacentHTML('beforeend',mediaLink(`https://www.youtube.com/watch?v=${id}`,'Abrir no YouTube'));
         await embedYouTube(slot,notice,id,title);
+      } else if (driveUrl && !isPresentation) {
+        const src = new URL(driveUrl);
+        src.pathname = src.pathname.replace(/\/view$/, '/preview');
+        const iframe = document.createElement('iframe');
+        Object.assign(iframe,{ src:src.href, title, allow:'fullscreen', allowFullscreen:true, referrerPolicy:'no-referrer' });
+        slot.prepend(iframe);
+        notice.textContent = 'Se o Google pedir acesso, abra o arquivo com o e-mail autorizado.';
+        slot.insertAdjacentHTML('beforeend',mediaLink(driveUrl,'Abrir no Drive'));
       } else if (isPresentation) {
         notice.textContent = '';
         slot.insertAdjacentHTML('beforeend',mediaLink(url,'Abrir arquivo ou slides'));

@@ -2,6 +2,7 @@ const { createHmac, createHash, randomUUID, timingSafeEqual } = require('node:cr
 const AI_TOOLS = require('../workshop-ai-tools.js');
 const { workshopEvaluationView } = require('./workshop.js');
 const youtubeVideoId = require('../imersao-youtube.js');
+const driveFileUrl = require('../imersao-drive.js');
 const OTHER_TOOL = 'Outra ferramenta';
 
 const missions = [
@@ -131,6 +132,11 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
   const rosterEnvironment = env.IMERSAO_ROSTER_ENVIRONMENT || environment;
   const workshopEnvironment = env.WORKSHOP_ENVIRONMENT === 'homolog' ? 'homolog' : 'producao';
   const proposal = env.IMERSAO_PROPOSTA_TRIOS?.split(';').map(team => team.split(','));
+  const folderIds = (env.IMERSAO_DRIVE_FOLDERS || '').split(',');
+  const teamDriveFolder = id => {
+    const folder = folderIds[[...teamIds,rehearsalTeam.id].indexOf(id)];
+    return /^[\w-]{10,128}$/.test(folder || '') ? `https://drive.google.com/drive/folders/${folder}` : undefined;
+  };
   const url = (env.SUPABASE_URL || env.VITE_SUPABASE_URL || '').replace(/\/$/, '');
   const key = env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_ROLE_KEY || '';
   const secret = env.IMERSAO_SESSION_SECRET || '';
@@ -547,15 +553,18 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
     if (action === 'rehearsal-status') {
       const { state } = await load(rehearsalEvent);
       assertRehearsalEnabled(state);
-      return { ...rehearsalView(state,run), missions, signedInMemberId:person.id, presentationOpen:true, presentationOpensAt };
+      return { ...rehearsalView(state,run), missions, signedInMemberId:person.id, presentationOpen:true, presentationOpensAt,
+        driveFolder:teamDriveFolder(rehearsalTeam.id) };
     }
     const presentation = action === 'rehearsal-submit-presentation';
     check(presentation || action === 'rehearsal-submit-video', 400, 'Ação inválida.');
     const mission = missions.find(item => item.id === body.missionId);
     check(presentation || mission, 400, 'Missão inválida.');
     const fields = presentation ? {} : videoAnswers(body);
-    const url = presentation ? httpsLink(body.link) : youtubeVideoUrl(body.videoUrl);
-    check(url, 400, presentation ? 'Informe um link HTTPS para a apresentação.' : 'Informe o link HTTPS de um vídeo do YouTube.');
+    const driveUrl = presentation ? httpsLink(body.link) : driveFileUrl(body.videoUrl);
+    const url = driveUrl || (!presentation && youtubeVideoUrl(body.videoUrl));
+    const invalidLink = presentation ? 'Informe um link HTTPS para a apresentação.' : 'Cole o link do arquivo no Google Drive.';
+    check(url, 400, invalidLink);
     return update(state => {
       readTicket(token,'rehearsal-session');
       assertRehearsalEnabled(state);
@@ -563,10 +572,12 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
       const videos = rehearsal.videos ||= {};
       const previous = presentation ? rehearsal.presentation : videos[mission.id];
       if (!presentation && previous) {
+        check(driveUrl || previous.url === url, 400, invalidLink);
         check(previous.submittedBy === person.name && previous.url === url && previous.tools === fields.tools && previous.choices === fields.choices,
           409, 'O trio de teste já enviou esta missão.');
         return { unchanged:true, result:previous };
       }
+      check(driveUrl, 400, invalidLink);
       const key = deliveryKey({ id:rehearsalTeam.id, version:'teste' },presentation ? presentationDelivery : mission.id);
       assertDeliveryEdit(rehearsal,key,token,body.editId);
       const saved = { ...fields,url,submittedBy:person.name,submittedAt:new Date(clock()).toISOString() };
@@ -749,7 +760,7 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
           role:'team', id, members:state.teams[id].members, signedInAs:person.name, signedInMemberId:person.id, serverTime:now,
           missions:releasedMissions(now),
           videos:videos.map((video, index) => now >= Date.parse(missions[index].opensAt) ? video : null),
-          presentation:presentationView(state,id),
+          presentation:presentationView(state,id), driveFolder:teamDriveFolder(id),
           presentationOpensAt,
           presentationOpen:presentationIsOpen(state, now),
         });
@@ -789,20 +800,23 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
         const { tools,choices } = answers;
         let source;
         let upload;
+        let driveUrl;
         if (body.receipt) {
           upload = readTicket(body.receipt, 'upload');
           check(upload.id === id && upload.memberId === person.id && upload.mission === mission.id &&
             upload.version === state.teams[id].version, 403, 'O arquivo pertence a outro envio.');
           source = { path:upload.path };
         } else {
-          const videoUrl = youtubeVideoUrl(body.videoUrl);
-          check(videoUrl, 400, 'Informe o link HTTPS de um vídeo do YouTube.');
+          driveUrl = driveFileUrl(body.videoUrl);
+          const videoUrl = driveUrl || youtubeVideoUrl(body.videoUrl);
+          check(videoUrl, 400, 'Cole o link do arquivo no Google Drive.');
           source = { url:videoUrl };
         }
         const alreadySaved = previous => previous?.memberId === person.id && (upload ? previous.path === source.path :
           previous.url === source.url && previous.tools === tools && previous.choices === choices);
         const previous = state.submissions[cell];
         if (alreadySaved(previous)) return send(200, { submittedAt:previous.submittedAt });
+        check(upload || driveUrl, 400, 'Cole o link do arquivo no Google Drive.');
         check(deliveryIsOpen(state, id, mission, clock()), 409, 'O prazo de envio terminou.');
         if (upload) {
           const file = await upstream(`/storage/v1/object/info/authenticated/${bucket}/${upload.path}`);
