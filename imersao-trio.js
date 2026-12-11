@@ -56,8 +56,9 @@
   const dayFormatter = new Intl.DateTimeFormat('pt-BR', { timeZone:'America/Sao_Paulo', day:'2-digit', month:'2-digit' });
   const questions = [
     { key:'videoUrl', label:'Link do arquivo no Google Drive', short:'Link do vídeo', type:'url',
-      help:'O vídeo deve ser vertical e ter até 1 minuto. Envie o MP4 na pasta do trio e cole aqui o link do arquivo. Mantenha as permissões de compartilhamento da pasta.',
-      reminder:'Garanta a acessibilidade do material. Revise o contraste e confira a qualidade e a fluidez das legendas.' },
+      requirements:['Vídeo vertical em MP4', 'Duração de até 1 minuto', 'Revise o contraste e confira a qualidade e a fluidez das legendas.'],
+      uploadHelp:'Faça o upload do seu vídeo na pasta do trio no Google Drive da Mastertech.',
+      help:'Copie o link do arquivo e cole abaixo.' },
     { key:'tools', label:'Quais ferramentas de IA vocês usaram?', short:'Ferramentas de IA', type:'tools' },
     { key:'choices', label:'Quais foram as escolhas criativas do trio?', short:'Escolhas criativas', type:'textarea', max:1600 },
     { key:'checklist', label:videoChecklistLabel, short:'Conferência do vídeo', type:'checkbox' },
@@ -210,13 +211,20 @@
           name="tool-${index}" data-tool="${index}" ${draft[`tool-${index}`] ? 'checked' : ''}><span>${e(tool)}</span></label>`).join('')}</div>
         <div class="tool-uses" id="tool-uses">${usageFields(draft)}</div>`}</div></div>`;
     const help = !readonly && field.help;
+    const requirements = !readonly && field.requirements;
+    const uploadHelp = !readonly && field.uploadHelp;
     const folder = help && current.driveFolder;
+    const folderLink = folder ? `<a class="linkbtn" href="${e(folder)}" target="_blank" rel="noopener noreferrer">${uploadHelp ? 'Abrir pasta do trio <span aria-hidden="true">↗</span>' : 'Abrir pasta do trio no Drive'}</a>` : '';
+    const descriptions = [requirements && `${id}-requirements`,help && `${id}-help`].filter(Boolean).join(' ');
     const control = field.type === 'textarea'
       ? `<textarea id="${id}" name="${field.key}" maxlength="${field.max}" ${readonly ? 'readonly' : 'required'}>${e(value)}</textarea>`
-      : `<input id="${id}" name="${field.key}" type="${field.type}" value="${e(value)}" ${field.max ? `maxlength="${field.max}"` : ''} ${help ? `aria-describedby="${id}-help"` : ''} ${readonly ? 'readonly' : 'required'}>`;
+      : `<input id="${id}" name="${field.key}" type="${field.type}" value="${e(value)}" ${field.max ? `maxlength="${field.max}"` : ''} ${descriptions ? `aria-describedby="${descriptions}"` : ''} ${readonly ? 'readonly' : 'required'}>`;
     return `<div class="field" id="field-${field.key}"><div class="fh"><span class="fn">${i + 1}</span>${label}</div>
-      <div class="body">${help ? `<p class="help" id="${id}-help">${e(help)}${field.reminder ? `<br>${e(field.reminder)}` : ''}</p>` : ''}
-      ${folder ? `<div><a class="linkbtn" href="${e(folder)}" target="_blank" rel="noopener noreferrer">${isPitch() ? 'Abrir pasta do trio no Drive' : 'Enviar MP4 na pasta do trio'}</a></div>` : ''}${control}
+      <div class="body">
+      ${requirements ? `<ul class="help team-video-requirements" id="${id}-requirements">${requirements.map(line => `<li>${e(line)}</li>`).join('')}</ul>` : ''}
+      ${uploadHelp ? `<div class="team-drive-upload"><p class="help">${e(uploadHelp)}</p>${folderLink}<p class="help">Mantenha as permissões da pasta.</p></div>` : ''}
+      ${help ? `<p class="help" id="${id}-help">${e(help)}</p>` : ''}
+      ${!uploadHelp && folderLink ? `<div>${folderLink}</div>` : ''}${control}
       ${field.max ? `<div class="count"><span>Até ${field.max} caracteres</span><span class="n" data-count="${field.key}"></span></div>` : ''}</div></div>`;
   }
 
