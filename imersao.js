@@ -223,10 +223,28 @@
   function render() {
     if (role === 'reviewer') return reviewerPage();
     if (current) app.innerHTML = { admin:adminPage, team:teamPage }[role]();
-    else if (role === 'admin') app.innerHTML = `<section class="panel"><h2>Acesso administrativo</h2>
-      <form class="stack" data-action="login"><label>Senha da Imersão<input type="password" name="password" required autocomplete="current-password"></label>
-      <div><button class="primary" type="submit">Entrar</button></div></form></section>`;
+    else if (role === 'admin') app.innerHTML = '<div><button class="btn btn-primary" type="button" data-action="login">Entrar no controle da Imersão</button></div>';
     else app.innerHTML = '<section class="panel"><h2>Use o link de acesso à Imersão</h2><p>A equipe da Maratona envia os links dos trios e dos pareceristas.</p></section>';
+  }
+
+  function requestAdminLogin() {
+    openAuthPrompt('imersao', {
+      returnFocus:app.querySelector('[data-action="login"]'),
+      async authenticate(password) {
+        const access = await api('admin-login', { password });
+        const status = await api('admin-status', { token:access.token });
+        sessionStorage.setItem(tokenKey, access.token);
+        token = access.token;
+        current = status;
+      },
+      afterSuccess() {
+        message('');
+        render();
+        const title = app.querySelector('h2');
+        title.tabIndex = -1;
+        title.focus();
+      },
+    });
   }
 
   async function refresh() {
@@ -267,6 +285,7 @@
     const button = event.target.closest('button[data-action]');
     if (!button) return;
     const { action, team, reviewer, mission } = button.dataset;
+    if (action === 'login') return requestAdminLogin();
     if (action === 'select-team') return selectTeam(team);
     if (action === 'open-reviewer') {
       const item = current.reviewers.find(r => r.id === reviewer);
@@ -314,11 +333,6 @@
     const fields = new FormData(form);
     const { action, mission, team, reviewer } = form.dataset;
     run(submit, async () => {
-      if (action === 'login') {
-        ({ token } = await api('admin-login', { password:fields.get('password') }));
-        sessionStorage.setItem(tokenKey, token);
-        return refresh();
-      }
       if (action === 'delivery') {
         const { submittedAt } = await api('submit-video', {
           missionId:mission, videoUrl:fields.get('videoUrl'), tools:fields.get('tools'), choices:fields.get('choices'),
@@ -357,7 +371,9 @@
     });
   });
 
-  const start = () => refresh().catch(error => {
+  const start = () => refresh().then(() => {
+    if (role === 'admin' && !token && integrated.classList.contains('active')) requestAdminLogin();
+  }).catch(error => {
     render();
     if (role === 'reviewer') document.getElementById('avalGridSplit').textContent = error.message;
     message(error.message, true);

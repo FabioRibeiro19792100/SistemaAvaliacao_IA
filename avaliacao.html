@@ -1969,8 +1969,11 @@ tr:hover td.sticky{background:#FAFAFA}
 #overlay .modal{max-width:784px}
 #overlayAuth{z-index:420;background:rgba(15,23,42,.46);backdrop-filter:blur(3px)}
 #overlayAuth .modal{max-width:430px;border-radius:18px;overflow:hidden;border:1px solid #E6E8EE;box-shadow:0 18px 48px rgba(15,23,42,.18)}
-.auth-modal-head{padding:30px 28px 12px}
+.auth-modal-head{padding:30px 28px 24px;text-align:center}
+.auth-modal-head .login-mark{margin-bottom:14px}
 .auth-modal-body{padding:0 28px 28px}
+.auth-modal-body :is(.auth-helper,.auth-error){text-align:center}
+.auth-modal-actions{display:grid;gap:10px;margin-top:14px}
 .auth-error{min-height:18px;font-size:12px;color:#D93025;margin-top:8px}
 .auth-helper{font-size:12px;color:var(--text-secondary);margin-top:4px}
 .login-view{min-height:100%;padding:0 !important;display:none;align-items:center;justify-content:center;background:linear-gradient(180deg,#FBFCFE 0%,#F3F5F8 100%)}
@@ -5238,7 +5241,7 @@ body:has(#view-avaliacao.reviewer-direct-mode.active) #btnProximaPendente{displa
       <div class="login-access-title">Acesse o sistema</div>
       <p class="login-access-copy">Informe a senha de acesso para continuar.</p>
       <div>
-        <input type="password" id="loginPassword" class="login-field" aria-label="Senha administrativa" placeholder="••••••" onkeydown="if(event.key==='Enter')submitViewerLogin()">
+        <input type="password" id="loginPassword" class="login-field" aria-label="Senha do sistema" autocomplete="current-password" aria-describedby="loginError" placeholder="••••••" onkeydown="if(event.key==='Enter')submitViewerLogin()">
         <div class="auth-error" id="loginError" style="text-align:center;margin-top:10px"></div>
       </div>
       <button class="btn btn-primary login-btn" type="button" onclick="submitViewerLogin()">Entrar</button>
@@ -6483,22 +6486,22 @@ body:has(#view-avaliacao.reviewer-direct-mode.active) #btnProximaPendente{displa
 </div>
 
 <div class="overlay" id="overlayAuth">
-  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="authTitle">
-    <div class="auth-modal-head" style="padding-bottom:24px">
-      <div class="login-mark" style="margin-bottom:14px"><i class="ti ti-lock"></i></div>
-      <div class="section-label" id="authLabel" style="text-align:center">Acesso admin</div>
-      <div class="page-title" id="authTitle" style="text-align:center">Informe a senha admin</div>
-      <div class="page-sub" id="authSub" style="text-align:center">Pareceristas, Auditoria e Configurações pedem validação extra.</div>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="authTitle" aria-describedby="authSub">
+    <div class="auth-modal-head">
+      <div class="login-mark" aria-hidden="true"><i class="ti ti-lock"></i></div>
+      <div class="section-label" id="authLabel">Acesso admin</div>
+      <div class="page-title" id="authTitle">Informe a senha admin</div>
+      <div class="page-sub" id="authSub">Pareceristas, Auditoria e Configurações pedem validação extra.</div>
     </div>
-    <div class="auth-modal-body" style="padding-top:0">
-      <input type="password" id="authPassword" class="login-field" placeholder="••••••" onkeydown="if(event.key==='Enter')submitAuthPrompt()">
-      <div class="auth-helper" id="authHelper" style="text-align:center">Ao liberar o admin, as abas administrativas aparecem nesta sessão.</div>
-      <div class="auth-error" id="authError" style="text-align:center"></div>
-      <div style="display:flex;flex-direction:column;gap:10px;margin-top:14px">
-        <button class="btn btn-primary login-btn" type="button" id="authSubmitBtn" onclick="submitAuthPrompt()">Liberar admin</button>
+    <form class="auth-modal-body" id="authPromptForm" onsubmit="event.preventDefault();submitAuthPrompt()">
+      <input type="password" id="authPassword" name="password" class="login-field" autocomplete="current-password" aria-label="Senha administrativa" aria-describedby="authHelper authError" placeholder="••••••">
+      <div class="auth-helper" id="authHelper">Ao liberar o admin, as abas administrativas aparecem nesta sessão.</div>
+      <div class="auth-error" id="authError" role="status" aria-live="polite"></div>
+      <div class="auth-modal-actions">
+        <button class="btn btn-primary login-btn" type="submit" id="authSubmitBtn">Liberar admin</button>
         <button class="btn btn-secondary" type="button" id="authCancelBtn" onclick="cancelAuthPrompt()" style="display:none">Cancelar</button>
       </div>
-    </div>
+    </form>
   </div>
 </div>
 
@@ -6704,6 +6707,8 @@ let accessRole = 'guest';
 let authPromptMode = 'viewer';
 let authPromptMandatory = false;
 let authPromptAfterSuccess = null;
+let authPromptAuthenticate = null;
+let authPromptReturnFocus = null;
 let viewerLoginAfterSuccess = null;
 
 function syncPainelAtivo(panel) {
@@ -6884,11 +6889,8 @@ function showLoginView(options = {}) {
 }
 
 function openAuthPrompt(mode = 'viewer', options = {}) {
-  authPromptMode = mode;
-  authPromptMandatory = !!options.mandatory;
-  authPromptAfterSuccess = typeof options.afterSuccess === 'function' ? options.afterSuccess : null;
-
   const overlay = document.getElementById('overlayAuth');
+  const label = document.getElementById('authLabel');
   const title = document.getElementById('authTitle');
   const sub = document.getElementById('authSub');
   const helper = document.getElementById('authHelper');
@@ -6897,13 +6899,27 @@ function openAuthPrompt(mode = 'viewer', options = {}) {
   const cancel = document.getElementById('authCancelBtn');
   const submit = document.getElementById('authSubmitBtn');
 
-  if (!overlay || !title || !sub || !helper || !error || !input || !cancel || !submit) return;
+  if (overlay.classList.contains('open')) return;
 
+  authPromptMode = mode;
+  authPromptMandatory = !!options.mandatory;
+  authPromptAfterSuccess = options.afterSuccess || null;
+  authPromptAuthenticate = options.authenticate || null;
+  authPromptReturnFocus = options.returnFocus || document.activeElement;
+  label.textContent = 'Acesso admin';
+  input.setAttribute('aria-label', 'Senha administrativa');
   if (mode === 'admin') {
     title.textContent = 'Área administrativa';
     sub.textContent = 'Pareceristas, Auditoria e Configurações pedem a senha admin.';
     helper.textContent = 'Ao liberar o admin, as abas administrativas aparecem nesta sessão.';
     submit.textContent = 'Liberar admin';
+  } else if (mode === 'imersao') {
+    label.textContent = 'Área administrativa';
+    title.textContent = 'Controle da Imersão';
+    sub.textContent = 'Informe a senha da Imersão para acessar o painel.';
+    helper.textContent = '';
+    submit.textContent = 'Entrar';
+    input.setAttribute('aria-label', 'Senha da Imersão');
   } else {
     title.textContent = 'Acesso liberado';
     sub.textContent = 'O acesso de visualização não exige mais senha.';
@@ -6912,6 +6928,8 @@ function openAuthPrompt(mode = 'viewer', options = {}) {
   }
 
   cancel.style.display = authPromptMandatory ? 'none' : '';
+  input.required = mode !== 'viewer';
+  input.removeAttribute('aria-invalid');
   input.value = '';
   error.textContent = '';
   overlay.classList.add('open');
@@ -6929,6 +6947,9 @@ function closeAuthPrompt(force = false) {
   if (error) error.textContent = '';
   if (input) input.value = '';
   document.body.style.overflow = '';
+  authPromptAuthenticate = null;
+  authPromptReturnFocus?.focus();
+  authPromptReturnFocus = null;
 }
 
 function ensureViewerAccess(options = {}) {
@@ -6951,30 +6972,58 @@ function requestAdminAccess(targetView = null) {
 }
 
 function cancelAuthPrompt() {
+  if (document.getElementById('authSubmitBtn').disabled || authPromptMandatory) return;
   authPromptAfterSuccess = null;
   closeAuthPrompt();
 }
 
-function submitAuthPrompt() {
+document.getElementById('overlayAuth').addEventListener('keydown', event => {
+  if (event.key === 'Escape') return cancelAuthPrompt();
+  if (event.key !== 'Tab') return;
+  const controls = [...event.currentTarget.querySelectorAll('input, button')].filter(control => !control.disabled && control.offsetWidth);
+  const edge = event.shiftKey ? controls[0] : controls.at(-1);
+  if (event.target !== edge) return;
+  event.preventDefault();
+  (event.shiftKey ? controls.at(-1) : controls[0]).focus();
+});
+
+async function submitAuthPrompt() {
   const input = document.getElementById('authPassword');
   const error = document.getElementById('authError');
-  if (!input || !error) return;
-  const secret = normalizeSecret(input.value);
+  const submit = document.getElementById('authSubmitBtn');
+  const cancel = document.getElementById('authCancelBtn');
+  if (submit.disabled) return;
+  const showError = message => {
+    error.textContent = message;
+    input.setAttribute('aria-invalid', 'true');
+    input.focus();
+    input.select();
+  };
 
-  if (authPromptMode !== 'admin') {
-    if (accessRole !== 'admin') accessRole = 'viewer';
-  } else {
-    if (secret !== ADMIN_PASSWORD) {
-      error.textContent = 'Senha admin inválida.';
-      input.focus();
-      input.select();
+  if (authPromptAuthenticate) {
+    error.textContent = '';
+    input.removeAttribute('aria-invalid');
+    const label = submit.textContent;
+    submit.disabled = cancel.disabled = true;
+    submit.textContent = 'Entrando…';
+    try {
+      await authPromptAuthenticate(input.value);
+    } catch (failure) {
+      showError(failure.message);
       return;
+    } finally {
+      submit.disabled = cancel.disabled = false;
+      submit.textContent = label;
     }
-    accessRole = 'admin';
+  } else {
+    if (authPromptMode === 'admin') {
+      if (normalizeSecret(input.value) !== ADMIN_PASSWORD) return showError('Senha admin inválida.');
+      accessRole = 'admin';
+    } else if (accessRole !== 'admin') accessRole = 'viewer';
+    persistAccessRole();
+    applyAccessUi();
   }
 
-  persistAccessRole();
-  applyAccessUi();
   const afterSuccess = authPromptAfterSuccess;
   closeAuthPrompt(true);
   authPromptAfterSuccess = null;
