@@ -57,7 +57,7 @@
   const questions = [
     { key:'videoUrl', label:'Link do vídeo no YouTube', short:'Link do vídeo', type:'url',
       help:'Publique como não listado. O vídeo deve ser vertical e ter até 1 minuto.',
-      reminder:'Antes de enviar, revise as legendas e confira se os textos do vídeo estão legíveis e têm bom contraste na tela do celular.' },
+      reminder:'Revise as legendas e confira o contraste e a legibilidade dos textos no celular.' },
     { key:'tools', label:'Quais ferramentas de IA vocês usaram?', short:'Ferramentas de IA', type:'tools' },
     { key:'choices', label:'Quais foram as escolhas criativas do trio?', short:'Escolhas criativas', type:'textarea', max:1600 },
     { key:'checklist', label:videoChecklistLabel, short:'Conferência do vídeo', type:'checkbox' },
@@ -215,7 +215,8 @@
       : `<input id="${id}" name="${field.key}" type="${field.type}" value="${e(value)}" ${field.max ? `maxlength="${field.max}"` : ''} ${reminder ? `aria-describedby="${id}-help ${id}-reminder"` : ''} ${readonly ? 'readonly' : 'required'}>`;
     return `<div class="field" id="field-${field.key}"><div class="fh"><span class="fn">${i + 1}</span>${label}</div>
       <div class="body">${field.help && !readonly ? `<p class="help" id="${id}-help">${e(field.help)}</p>` : ''}${control}
-      ${reminder ? `<p class="help" id="${id}-reminder">${e(reminder)}</p>` : ''}
+      ${reminder ? `<div class="attn team-video-reminder" id="${id}-reminder">
+        <b>Acessibilidade</b><p>${e(reminder)}</p></div>` : ''}
       ${field.max ? `<div class="count"><span>Até ${field.max} caracteres</span><span class="n" data-count="${field.key}"></span></div>` : ''}</div></div>`;
   }
 
