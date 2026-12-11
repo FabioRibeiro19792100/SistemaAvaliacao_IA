@@ -216,7 +216,7 @@
     return `<div class="field" id="field-${field.key}"><div class="fh"><span class="fn">${i + 1}</span>${label}</div>
       <div class="body">${field.help && !readonly ? `<p class="help" id="${id}-help">${e(field.help)}</p>` : ''}${control}
       ${reminder ? `<div class="attn team-video-reminder" id="${id}-reminder">
-        <b>Acessibilidade</b><p>${e(reminder)}</p></div>` : ''}
+        <b>Lembrete sobre acessibilidade</b><p>${e(reminder)}</p></div>` : ''}
       ${field.max ? `<div class="count"><span>Até ${field.max} caracteres</span><span class="n" data-count="${field.key}"></span></div>` : ''}</div></div>`;
   }
 
