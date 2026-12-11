@@ -330,7 +330,7 @@ function renderForm() {
     });
     h += `</div>`;
   });
-  if (!ro) h += `<div class="actions"><button class="btn" type="button" data-act="review">Revisar e enviar</button><span class="legend">Você confere todas as respostas antes do envio.</span></div>`;
+  if (!ro) h += `<div class="actions"><button class="btn" type="button" data-act="review">Revisar e enviar</button><span class="legend">Conferir respostas antes do envio.</span></div>`;
   else h += `<div class="actions"><button class="btn ghost" type="button" data-act="viewsent">Ver respostas enviadas</button></div>`;
   document.getElementById("form").innerHTML = h;
   allFields(F).forEach(f => { updateCount(f); });

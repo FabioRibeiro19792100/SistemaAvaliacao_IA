@@ -1,5 +1,5 @@
 (() => {
-  const { adminKey, escape:e, date, request, link:accessLink, videoChecklistLabel } = Imersao;
+  const { adminKey, escape:e, date, request, videoChecklistLabel } = Imersao;
   const params = new URLSearchParams(location.search);
   const preview = params.get('area') === 'previa';
   const simulateAccess = preview && params.get('simular') === '1';
@@ -292,8 +292,7 @@
     if (delivery?.submittedAt) {
       html += `<div class="sentbar"><b>${preview ? 'Envio simulado' : rehearsal ? 'Entrega de teste registrada' : 'Entrega registrada'}</b><span>${e(date(delivery.submittedAt))} · horário de Brasília</span>
         ${delivery.submittedBy ? `<span>Enviada por ${e(delivery.submittedBy)}</span>` : ''}
-        ${delivery.url ? `<a class="linkbtn" href="${e(delivery.url)}" target="_blank" rel="noopener noreferrer">Abrir link enviado</a>` : '<button type="button" class="linkbtn" data-action="play">Reproduzir vídeo enviado</button>'}
-        ${rehearsal ? `<a class="linkbtn" href="${e(accessLink('rehearsal-reviewer',invitation,undefined,runId))}" target="_blank" rel="noopener noreferrer">Ver na ficha de teste</a>` : ''}</div>`;
+        ${delivery.url ? `<a class="linkbtn" href="${e(delivery.url)}" target="_blank" rel="noopener noreferrer">Abrir link enviado</a>` : '<button type="button" class="linkbtn" data-action="play">Reproduzir vídeo enviado</button>'}</div>`;
     }
     if (isPitch() && delivery?.submittedAt && current.presentationOpen && !editable) {
       html += '<button class="btn ghost" type="button" data-action="edit-presentation">Editar link da apresentação</button>';
@@ -309,7 +308,7 @@
       html += `<form id="deliveryForm" ${open ? '' : 'data-readonly="1"'}>${open ? '<p class="legend"><span class="req">*</span> Indica pergunta obrigatória.</p>' : ''}
         <div class="group"><h3>${isPitch() ? 'Apresentação do trio' : 'Entrega da missão'}</h3>
         ${fields().map((field,i) => fieldMarkup(field,i,data,!open)).join('')}</div>
-        ${open ? '<div class="actions team-submit"><button class="btn" type="submit">Revisar e enviar</button><span class="legend">Você confere todas as respostas antes do envio.</span></div>' : ''}</form>`;
+        ${open ? '<div class="actions team-submit"><button class="btn" type="submit">Revisar e enviar</button><span class="legend">Conferir respostas antes do envio.</span></div>' : ''}</form>`;
     } else if (!editable) {
       html += `<div class="attn"><b>${opensAt ? 'Envio ainda não liberado' : 'Envio fechado'}</b>
         ${opensAt ? `<span>Disponível em ${e(date(opensAt))} · horário de Brasília</span>` : ''}

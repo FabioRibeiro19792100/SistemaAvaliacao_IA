@@ -511,14 +511,13 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
 
   async function rehearse(action, token, body) {
     if (action === 'rehearsal-reviewer') {
-      const access = readTicket(token,['rehearsal-reviewer','rehearsal-invite']);
+      const access = readTicket(token,'rehearsal-reviewer');
       const { state } = await load(rehearsalEvent);
       assertRehearsalEnabled(state);
-      const readOnly = access.role !== 'rehearsal-reviewer';
-      const id = readOnly ? null : rehearsalReviewerId(access);
+      const id = rehearsalReviewerId(access);
       return { missions, criteria, status:'aberta',
-        name:id ? access.run?.reviewer || rehearsalReviewerName(id) : 'Ficha de teste', readOnly,
-        teams:[{ ...rehearsalView(state,access.run), sheet:id ? rehearsalSheet(state,id,access.run) || null : null }] };
+        name:access.run?.reviewer || rehearsalReviewerName(id), readOnly:false,
+        teams:[{ ...rehearsalView(state,access.run), sheet:rehearsalSheet(state,id,access.run) || null }] };
     }
     if (action === 'rehearsal-save-grade') {
       const access = readTicket(token,'rehearsal-reviewer');

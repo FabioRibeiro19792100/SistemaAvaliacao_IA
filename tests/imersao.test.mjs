@@ -139,9 +139,10 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   assert.equal((await call('rehearsal-submit-video',sample)).submittedAt,testSubmission.submittedAt);
   await call('rehearsal-submit-video',{ ...sample, choices:'Sobrescrita inesperada' },409);
   await call('rehearsal-submit-presentation', { ...otherTestSession, editId:testPitchId, link:'https://example.test/apresentacao-de-teste' });
-  const testReview = await call('rehearsal-reviewer', testInvite);
+  await call('rehearsal-reviewer', testInvite,401);
+  await call('rehearsal-reviewer',testSession,401);
   const testReviewer = { token:configured.rehearsalReviewerAccess };
-  assert.equal(testReview.readOnly,true);
+  const testReview = await call('rehearsal-reviewer',testReviewer);
   assert.equal(testReview.teams[0].videos[1].choices,'Teste da ficha');
   assert.equal(testReview.teams[0].videos[1].checklist,true);
   assert.equal((await call('rehearsal-status',testSession)).videos[1].checklist,true);
@@ -222,6 +223,8 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   assert.deepEqual((await call('rehearsal-access',studentInvite)).members,[{ id:'1', name:'Ju' }]);
   await call('rehearsal-login',{ ...studentInvite, memberId:'2', birthYear:2000 },400);
   const pairSession = await call('rehearsal-login',{ ...studentInvite, memberId:'1', birthYear:2000 });
+  await call('rehearsal-reviewer',studentInvite,401);
+  await call('rehearsal-reviewer',pairSession,401);
   const emptyPair = await call('rehearsal-status',pairSession);
   assert.ok(emptyPair.videos.every(video => video.open));
   assert.equal(emptyPair.presentationOpen,true);
