@@ -3,25 +3,37 @@
 #view-avaliacao.imersao-reviewer .imersao-queue-trio .reviewer-queue-item .reviewer-queue-status{width:var(--queue-status)}
 #view-avaliacao.imersao-reviewer .imersao-member-list{list-style:none;margin:0;padding:2px 0 8px}
 #view-avaliacao.imersao-reviewer.reviewer-direct-mode .imersao-member-list button{display:block;width:100%;min-width:0;padding:6px var(--queue-pad) 6px calc(var(--queue-pad) + var(--queue-status) + var(--queue-gap) + var(--queue-edge));border:0;background:none;color:#584671;font-family:inherit;font-size:13px;font-weight:500;line-height:1.4;text-align:left;text-transform:uppercase;cursor:pointer}
-#view-avaliacao.imersao-reviewer .imersao-member-list button span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#view-avaliacao.imersao-reviewer .imersao-member-list button span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-decoration:underline;text-decoration-color:#8672a7;text-underline-offset:4px;text-decoration-thickness:1px}
 #view-avaliacao.imersao-reviewer .imersao-member-list button:hover{background:#EDE6F8}
 #view-avaliacao.imersao-reviewer .imersao-member-list button:focus-visible{outline:2px solid #6A48F0;outline-offset:0}
 .results-stats-drawer.imersao-member-drawer{inset:0 0 0 auto;width:min(880px,100%);height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;color:#241B31;font-family:Inter,system-ui,sans-serif}
 .imersao-member-drawer:not([open]){display:none}
 .imersao-member-drawer::backdrop{background:rgba(21,12,39,.46)}
-.imersao-member-drawer .results-drawer-head{align-items:center;flex:none;padding:22px clamp(18px,4vw,36px);border-top:4px solid #6A48F0}
+.imersao-member-drawer .results-drawer-head{align-items:flex-start;flex:none;padding:22px clamp(18px,4vw,36px);border-top:4px solid #6A48F0}
 .imersao-member-drawer .results-drawer-head h2{font-size:clamp(18px,3vw,24px);text-transform:uppercase;overflow-wrap:anywhere}
+.imersao-profile-meta:not(:empty){display:grid;gap:3px;margin-top:8px}
+.imersao-member-drawer .imersao-profile-meta p{color:#655875;font-size:13px;line-height:1.4}
+.imersao-member-drawer .imersao-profile-meta .imersao-profile-institution{color:#443353;font-size:14px;font-weight:650}
 .imersao-member-drawer .results-drawer-body{display:grid;align-content:start;gap:24px;padding:20px clamp(18px,4vw,36px) 36px;min-height:0}
 .imersao-member-drawer h3,.imersao-team-evidence h3{margin:0;color:#241440;font-size:16px;font-weight:700;line-height:1.3}
 .imersao-member-drawer h4,.imersao-delivery h4{margin:0 0 5px;color:#4C3A65;font-size:13px;font-weight:700;line-height:1.4}
 .imersao-member-drawer p,.imersao-delivery p,.imersao-tool-uses dd{margin:0;color:#302438;font-size:14px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
-.imersao-member-drawer .imersao-profile-academic{font-size:15px;color:#544A64}
-.imersao-profile-highlights{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(225px,100%),1fr));gap:12px}
-.imersao-profile-highlights>div{display:grid;justify-items:start;align-content:start;gap:6px;padding:16px;background:#F9F7FE;border:1px solid #E6E2F2}
-.imersao-profile-highlights .imersao-profile-player{grid-column:1/-1}
+.imersao-profile-highlights{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.imersao-profile-highlights article{--media-accent:#582ed6;--media-tint:#eee8ff;display:grid;grid-template-columns:auto minmax(0,1fr);align-content:start;gap:12px;padding:16px;background:#fbf9ff;border:1px solid #E6E2F2;border-left:3px solid var(--media-accent)}
+.imersao-profile-highlights article[data-media='prototipo']{--media-accent:#186956;--media-tint:#e1f4eb;background:#f7fcfa}
+.imersao-profile-highlights article div{display:grid;align-content:start;justify-items:start;gap:5px}
+.imersao-profile-highlights article p{font-size:13px;color:#655875}
+.imersao-profile-highlights article .imersao-media-action{margin-top:3px;color:var(--media-accent)}
+.imersao-profile-media-icon{display:grid;place-items:center;width:42px;height:42px;background:var(--media-tint);color:var(--media-accent)}
+.imersao-profile-media-icon svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+.imersao-profile-highlights .imersao-profile-player{grid-column:1/-1;display:grid;justify-items:start;gap:8px}
 .imersao-profile-highlights .imersao-profile-player[hidden]{display:none}
-.imersao-profile-attachments,.imersao-profile-section{display:grid;gap:12px}
-.imersao-profile-attachments>div{display:flex;flex-wrap:wrap;gap:8px}
+.imersao-profile-section{display:grid;gap:12px}
+.imersao-profile-history>header h3{font-size:18px}
+.imersao-member-drawer .imersao-profile-history>header p{margin-top:3px;color:#655875;font-size:13px}
+.imersao-profile-attachments{padding:12px 0 0;border-top:1px solid #e6e2f2}
+.imersao-profile-attachments summary{width:fit-content;color:#554368;font-size:13px;font-weight:650;cursor:pointer}
+.imersao-profile-attachments>div{display:flex;flex-wrap:wrap;gap:8px;margin-top:9px}
 .imersao-member-drawer .workshop-evidence-stage{margin:0;overflow:visible}
 .imersao-member-drawer .workshop-evidence-stage summary{min-height:52px}
 .imersao-member-drawer .workshop-evidence-stage-body{padding:0 clamp(12px,3vw,22px) 6px}
@@ -32,6 +44,8 @@
 .imersao-media-action{display:inline-flex;align-items:center;justify-content:center;gap:7px;width:fit-content;min-height:36px;padding:6px 10px;border:1px solid #D9CEEF;background:#fff;color:#432481;font:600 13px/1.25 Inter,system-ui,sans-serif;text-align:left;text-decoration:none;cursor:pointer}
 .imersao-media-action:hover{background:#F0E9FC;color:#32105F}
 .imersao-media-action[hidden]{display:none}
+.imersao-media-action:disabled{border-color:#e1dde8;background:#f6f4f8;color:#655c70;cursor:default}
+.imersao-delivery p.imersao-pending{color:#675D75;font-size:13px}
 .imersao-pending{color:#675D75;font-size:12px;line-height:1.35}
 .imersao-team-evidence{display:grid;gap:14px}
 .imersao-team-evidence h2{margin:0;color:#241440;font-size:20px;line-height:1.25}
@@ -77,3 +91,4 @@ body:has(#view-avaliacao.imersao-reviewer.active) #footerBar :is(#btnSalvarAvali
   body:has(#view-avaliacao.imersao-reviewer.active) #footerBar .footer-actions { width:100%; gap:8px }
 }
 @media(max-width:480px){.imersao-tool-uses div{grid-template-columns:1fr;gap:2px}}
+@media(max-width:540px){.imersao-profile-highlights{grid-template-columns:minmax(0,1fr)}}

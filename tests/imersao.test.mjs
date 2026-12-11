@@ -9,7 +9,8 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   const roster = Array.from({ length:15 }, (_, i) => ({
     id_curto:String(i + 1), lider:`Finalista de teste ${i + 1}`, instituicao:'Universidade fictícia',
     curso:'Design', video_url:'https://example.test/inscricao.mp4', roteiro_30_url:'https://example.test/comprovante.pdf',
-    campanha_url:'https://example.test/roteiro.pdf', raw_json:{ periodo:'4º', 'Comprovante de vínculo estudantil (matrícula ou declaração escolar)':'https://example.test/comprovante.pdf' },
+    campanha_url:'https://example.test/roteiro.pdf', raw_json:{ periodo:'4º', 'Comprovante de vínculo estudantil (matrícula ou declaração escolar)':'https://example.test/comprovante.pdf',
+      'Data Nascimento':'31/12/2000', 'Como você se identifica?':'Feminino' },
   }));
   const db = async (address, options) => {
     const url = new URL(address);
@@ -126,16 +127,15 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   const firstDay = await call('team-status', { token:firstTeam });
   assert.equal(firstDay.missions[0].title, 'Campanha');
   assert.equal(firstDay.signedInAs, roster[0].lider);
+  assert.equal(firstDay.signedInMemberId,'1');
   assert.deepEqual(firstDay.missions.slice(1).map(mission => mission.title), ['Entrega 2', 'Entrega 3']);
   assert.deepEqual(firstDay.videos.slice(1), [null,null]);
   assert.doesNotMatch(JSON.stringify(firstDay), /spin-off|novos-formatos|Briefing reservado|narrativa inédita/);
-  assert.equal(firstDay.presentationOpen,true);
+  assert.equal(firstDay.presentationOpensAt,'2026-12-18T00:00:00-03:00');
+  assert.equal(firstDay.presentationOpen,false);
   await call('submit-presentation', { token:teams[0].link, link:'https://example.test/apresentacao' }, 401);
   await call('submit-presentation', { token:firstTeam, link:'http://example.test/apresentacao' }, 400);
-  await call('submit-presentation', { token:firstTeam, link:'https://example.test/apresentacao' });
-  const savedPitch = (await call('team-status',{ token:firstTeam })).presentation;
-  assert.equal(savedPitch.url, 'https://example.test/apresentacao');
-  assert.equal(savedPitch.submittedBy, roster[0].lider);
+  await call('submit-presentation', { token:firstTeam, link:'https://example.test/apresentacao' }, 409);
   assert.equal((await call('team-status',{ token:secondTeam })).presentation, null);
   const missions = ['campanha','spin-off','novos-formatos'];
 
@@ -172,6 +172,17 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
     }
   }
 
+  now = Date.parse('2026-12-17T23:59:59-03:00');
+  const { token:pitchTeam } = await login(teams[0]);
+  assert.equal((await call('team-status', { token:pitchTeam })).presentationOpen, false);
+  await call('submit-presentation', { token:pitchTeam, link:'https://example.test/apresentacao' }, 409);
+  now = Date.parse('2026-12-18T00:00:00-03:00');
+  assert.equal((await call('team-status', { token:pitchTeam })).presentationOpen, true);
+  await call('submit-presentation', { token:pitchTeam, link:'https://example.test/apresentacao' });
+  const savedPitch = (await call('team-status',{ token:pitchTeam })).presentation;
+  assert.equal(savedPitch.url, 'https://example.test/apresentacao');
+  assert.equal(savedPitch.submittedBy, roster[0].lider);
+
   now = Date.parse('2026-12-18T10:30:00-03:00');
   ({ token } = await call('admin-login', { password }));
   await call('admin-banca', admin({ open:true }), 409);
@@ -203,6 +214,9 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   const { profile } = await call('reviewer-profile', { token:reviewers[0].link, team:'1', memberId:'1' });
   assert.equal(profile.course, 'Design');
   assert.equal(profile.period, '4º');
+  assert.equal(profile.age,25);
+  assert.equal(profile.gender,'Feminino');
+  assert.doesNotMatch(JSON.stringify(profile), /31\/12\/2000/);
   assert.deepEqual(profile.materials.map(item => item.label), ['Vídeo da inscrição','Comprovante acadêmico','Roteiro da campanha']);
   assert.equal(profile.responses.find(response => response.activity === 'fase2').fields.find(field => field.id === 'link').value, 'https://example.test/prototipo');
   assert.deepEqual(view.teams[0].sheet.scores, [3,4,3,2,2]);

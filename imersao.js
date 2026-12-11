@@ -72,17 +72,19 @@
 
   function videoCard(video, team) {
     const mission = current.missions.find(item => item.id === video.id);
-    const action = video.url ? mediaLink(video.url,'Ver vídeo','ti-player-play')
+    const action = !video.submittedAt ? '<button type="button" class="imersao-media-action" disabled><i class="ti ti-player-play" aria-hidden="true"></i>Vídeo pendente</button>'
+      : video.url ? mediaLink(video.url,'Ver vídeo','ti-player-play')
       : `<button type="button" class="imersao-media-action" data-action="play" data-team="${team}" data-mission="${video.id}"><i class="ti ti-player-play" aria-hidden="true"></i>Ver vídeo</button>`;
     return `<article class="imersao-mission" data-mission="${video.id}">
       <header><div><h3>${esc(mission?.title)}</h3>${video.submittedBy ? `<p>${esc(video.submittedBy)}</p>` : ''}</div>
-        ${video.submittedAt ? action : '<span class="imersao-pending">Aguardando envio</span>'}</header>
-      ${video.submittedAt ? `<div class="imersao-delivery" data-video-slot>
-        ${video.toolUses?.length || video.tools ? `<section><h4>Ferramentas de IA</h4>
+        ${action}</header>
+      <div class="imersao-delivery" data-video-slot>
+        <section><h4>Ferramentas de IA</h4>
           ${video.toolUses?.length ? `<dl class="imersao-tool-uses">${video.toolUses.map(entry =>
-            `<div><dt>${esc(entry.name)}</dt><dd>${esc(entry.use)}</dd></div>`).join('')}</dl>` : `<p>${esc(video.tools)}</p>`}</section>` : ''}
-        ${video.choices ? `<section><h4>Escolhas criativas</h4><p>${esc(video.choices)}</p></section>` : ''}
-      </div>` : ''}</article>`;
+            `<div><dt>${esc(entry.name)}</dt><dd>${esc(entry.use)}</dd></div>`).join('')}</dl>` :
+            video.tools ? `<p>${esc(video.tools)}</p>` : '<p class="imersao-pending">Aguardando resposta</p>'}</section>
+        <section><h4>Escolhas criativas</h4>${video.choices ? `<p>${esc(video.choices)}</p>` : '<p class="imersao-pending">Aguardando resposta</p>'}</section>
+      </div></article>`;
   }
 
   function memberList(team) {
@@ -98,44 +100,50 @@
     const prototypeUrl = prototype?.fields.find(field => field.id === 'link')?.value;
     const originalVideo = profile.materials?.find(item => item.label === 'Vídeo da inscrição');
     const highlights = [
-      { title:'Vídeo da inscrição', detail:'Seleção inicial', url:originalVideo?.url, icon:'ti-player-play' },
-      { title:'Protótipo do Workshop', detail:format, url:prototypeUrl, icon:/vídeo/i.test(format) ? 'ti-player-play' : 'ti-file' },
+      { kind:'inscricao', title:'Vídeo da inscrição', detail:'Seleção inicial', url:originalVideo?.url, action:'Ver vídeo',
+        icon:'<rect x="3" y="6" width="12" height="12" rx="2"/><path d="m15 10 6-3v10l-6-3"/>' },
+      { kind:'prototipo', title:'Protótipo do Workshop', detail:format, url:prototypeUrl, action:/vídeo/i.test(format) ? 'Ver vídeo' : 'Abrir protótipo',
+        icon:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/>' },
     ];
     const attachments = (profile.materials || []).filter(item => item !== originalVideo);
-    const academic = [profile.institution, profile.course, profile.period].filter(Boolean);
-    return `${academic.length ? `<p class="imersao-profile-academic">${academic.map(esc).join(' · ')}</p>` : ''}
-      <section class="imersao-profile-highlights" aria-label="Vídeo e protótipo">
-        ${highlights.map(item => `<div><h3>${item.title}</h3>${item.detail ? `<p>${esc(item.detail)}</p>` : ''}
-          ${mediaLink(item.url,/player/.test(item.icon) ? 'Ver vídeo' : 'Abrir protótipo',item.icon,true) || '<span class="imersao-pending">Arquivo indisponível</span>'}</div>`).join('')}
+    return `<section class="imersao-profile-highlights" aria-label="Vídeo e protótipo">
+        ${highlights.map(item => `<article data-media="${item.kind}"><span class="imersao-profile-media-icon"><svg viewBox="0 0 24 24" aria-hidden="true">${item.icon}</svg></span>
+          <div><h3>${item.title}</h3>${item.detail ? `<p>${esc(item.detail)}</p>` : ''}
+          ${mediaLink(item.url,item.action,item.action === 'Ver vídeo' ? 'ti-player-play' : 'ti-external-link',true) || '<span class="imersao-pending">Arquivo indisponível</span>'}</div></article>`).join('')}
         <div class="imersao-profile-player" hidden></div>
       </section>
-      ${attachments.length ? `<section class="imersao-profile-attachments"><h3>Anexos da inscrição</h3><div>
-        ${attachments.map(item => mediaLink(item.url,item.label,'ti-file')).join('')}</div></section>` : ''}
-      ${profile.introduction || profile.tools ? `<section class="imersao-profile-section"><h3>Inscrição</h3>
-        ${profile.introduction ? `<div><h4>Apresentação pessoal</h4><p>${esc(profile.introduction)}</p></div>` : ''}
-        ${profile.tools ? `<div><h4>Uso de IA</h4><p>${esc(profile.tools)}</p></div>` : ''}</section>` : ''}
-      <section class="imersao-profile-section"><h3>Workshop</h3>
+      <section class="imersao-profile-section imersao-profile-history"><header><h3>Histórico no desafio</h3><p>Participação no Workshop</p></header>
       ${profile.responses ? profile.responses.map(response => `<details class="workshop-evidence-stage">
         <summary><strong class="workshop-stage-title">${esc(response.label)}</strong>
           <span class="workshop-stage-status ${response.submitted ? 'is-sent' : ''}">${response.submitted ? 'Enviado' : 'Pendente'}</span></summary>
         <div class="workshop-evidence-stage-body">
           ${response.submitted ? workshopFieldsHTML(response) : '<p class="workshop-evidence-empty">Aguardando envio.</p>'}
         </div></details>`).join('') : '<p>As respostas do Workshop estão indisponíveis no momento.</p>'}
-      </section>`;
+      </section>
+      ${profile.introduction || profile.tools ? `<section class="imersao-profile-section"><h3>Inscrição</h3>
+        ${profile.introduction ? `<div><h4>Apresentação pessoal</h4><p>${esc(profile.introduction)}</p></div>` : ''}
+        ${profile.tools ? `<div><h4>Uso de IA</h4><p>${esc(profile.tools)}</p></div>` : ''}</section>` : ''}
+      ${attachments.length ? `<details class="imersao-profile-attachments"><summary>Anexos da inscrição</summary><div>
+        ${attachments.map(item => mediaLink(item.url,item.label,'ti-file')).join('')}</div></details>` : ''}`;
   }
 
   async function showProfile(teamId, memberId) {
     const team = current.teams.find(item => item.id === teamId);
     const person = team?.members.find(item => item.id === memberId);
     if (!person) return;
-    drawer.innerHTML = `<div class="results-drawer-head"><h2 class="workshop-evidence-title" id="imersaoProfileName">${esc(person.name)}</h2>
+    drawer.innerHTML = `<div class="results-drawer-head"><div><h2 class="workshop-evidence-title" id="imersaoProfileName">${esc(person.name)}</h2><div class="imersao-profile-meta"></div></div>
       <form method="dialog"><button class="btn btn-secondary btn-sm" type="submit" autofocus>Fechar</button></form></div>
       <div class="results-drawer-body" aria-live="polite">Carregando perfil…</div>`;
     drawer.showModal();
     const body = drawer.querySelector('.results-drawer-body');
     try {
       const { profile } = await api(preview ? 'admin-preview-profile' : 'reviewer-profile',{ team:teamId, memberId });
-      if (body.isConnected) body.innerHTML = profileBody(profile);
+      if (body.isConnected) {
+        const info = [profile.age ? `${profile.age} anos` : '', profile.gender, profile.course, profile.period].filter(Boolean);
+        drawer.querySelector('.imersao-profile-meta').innerHTML = `${profile.institution ? `<p class="imersao-profile-institution">${esc(profile.institution)}</p>` : ''}
+          ${info.length ? `<p>${info.map(esc).join(' · ')}</p>` : ''}`;
+        body.innerHTML = profileBody(profile);
+      }
     } catch (error) { if (body.isConnected) body.textContent = error.message; }
   }
   drawer.addEventListener('close', () => drawer.replaceChildren());
@@ -179,9 +187,9 @@
     evidence.innerHTML = `<div class="imersao-review-content">
       <section class="imersao-team-evidence" aria-labelledby="imersao-deliveries">
         <h2 id="imersao-deliveries">Entregas do trio</h2>
-        <div class="imersao-presentation"><h3>Apresentação final</h3>
-          ${mediaLink(team.presentation?.url,'Abrir apresentação') || '<span class="imersao-pending">Aguardando envio</span>'}</div>
         ${team.videos.map(video => videoCard(video,team.id)).join('')}
+        <div class="imersao-presentation"><h3>Apresentação final</h3>
+          ${mediaLink(team.presentation?.url,'Abrir apresentação') || '<button type="button" class="imersao-media-action" disabled><i class="ti ti-presentation" aria-hidden="true"></i>Apresentação pendente</button>'}</div>
       </section>
     </div>`;
     grade.innerHTML = `${team.sheet ? `<p class="badge b-ok">Ficha registrada em ${date(team.sheet.savedAt)}</p>` : ''}

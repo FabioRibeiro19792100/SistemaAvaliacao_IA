@@ -21,6 +21,7 @@ const criteria = [
 ];
 const teamIds = ['1', '2', '3', '4', '5'];
 const reviewerIds = ['1', '2', '3', '4', '5', '6'];
+const presentationOpensAt = '2026-12-18T00:00:00-03:00';
 const maxBytes = 50 * 1024 * 1024;
 const bucket = 'imersao-2026';
 const loginWindowMs = 15 * 60_000;
@@ -50,6 +51,26 @@ function deliveryIsOpen(state, team, mission, now) {
   const cell = `${team}:${mission.id}`;
   if (now < Date.parse(state.overrides[cell])) return true;
   return !state.submissions[cell] && now < Date.parse(mission.closesAt);
+}
+
+function presentationIsOpen(state, now) {
+  return state.status === 'preparacao' && now >= Date.parse(presentationOpensAt);
+}
+
+const brazilDate = new Intl.DateTimeFormat('pt-BR', { timeZone:'America/Sao_Paulo', day:'numeric', month:'numeric', year:'numeric' });
+
+function participantAge(value, now) {
+  const date = String(value ?? '').trim();
+  const br = date.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:$|[ T])/);
+  const iso = date.match(/^(\d{4})-(\d{2})-(\d{2})(?:$|[ T])/);
+  if (!br && !iso) return null;
+  const [year,month,day] = (iso ? iso.slice(1) : [br[3],br[2],br[1]]).map(Number);
+  const birth = new Date(Date.UTC(year,month - 1,day));
+  if (birth.getUTCDate() !== day || birth.getUTCMonth() + 1 !== month || birth.getUTCFullYear() !== year) return null;
+  const today = Object.fromEntries(brazilDate.formatToParts(now).map(({type,value}) => [type,Number(value)]));
+  const birthdayPassed = today.month > month || (today.month === month && today.day >= day);
+  const age = today.year - year - (birthdayPassed ? 0 : 1);
+  return age > 0 && age < 120 ? age : null;
 }
 
 function youtubeVideoUrl(value) {
@@ -188,7 +209,9 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
     ];
     const used = new Set();
     return {
-      name, institution:row.instituicao, course:row.curso,
+      name, institution:row.instituicao, course:row.curso || raw['Curso de graduação que você cursa'],
+      gender:String(raw['Como você se identifica?'] || raw['Gênero'] || raw['Genero'] || raw.genero || '').trim(),
+      age:participantAge(raw['Data Nascimento'] || raw['Data de nascimento'] || raw.Nascimento, clock()),
       tools:row.ia_descricao, introduction:row.defesa_conceitual,
       period:raw['Qual período do curso você está cursando?'] || raw['Período do curso'] || raw.periodo || '',
       materials:materials.filter(item => {
@@ -219,7 +242,7 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
   function adminView(state) {
     const now = clock();
     return {
-      role:'admin', environment, hasDraft:Boolean(proposal), missions:missions.map(mission => ({
+      role:'admin', environment, hasDraft:Boolean(proposal), presentationOpensAt, missions:missions.map(mission => ({
         ...mission,
         scheduled:now < Date.parse(mission.opensAt),
         accepting:state.status === 'preparacao' && now >= Date.parse(mission.opensAt) && now < Date.parse(mission.closesAt),
@@ -423,13 +446,14 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
         const now = clock();
         const videos = videoViews(state, id);
         return send(200, {
-          role:'team', id, members:state.teams[id].members, signedInAs:person.name, serverTime:now,
+          role:'team', id, members:state.teams[id].members, signedInAs:person.name, signedInMemberId:person.id, serverTime:now,
           missions:missions.map((mission, index) => now >= Date.parse(mission.opensAt) ? mission : {
             title:`Entrega ${index + 1}`, day:mission.day, opensAt:mission.opensAt, locked:true,
           }),
           videos:videos.map((video, index) => now >= Date.parse(missions[index].opensAt) ? video : null),
           presentation:presentationView(state,id),
-          presentationOpen:state.status === 'preparacao' && now >= Date.parse(missions[0].opensAt),
+          presentationOpensAt,
+          presentationOpen:presentationIsOpen(state, now),
         });
       }
       if (action === 'submit-presentation') {
@@ -438,8 +462,9 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
         check(url, 400, 'Informe um link HTTPS para a apresentação.');
         return send(200, await update(current => {
           teamSession(current, token);
-          check(current.status === 'preparacao' && clock() >= Date.parse(missions[0].opensAt), 409, 'O envio da apresentação está fechado.');
-          const presentation = { url, submittedAt:new Date(clock()).toISOString(), memberId:person.id };
+          const now = clock();
+          check(presentationIsOpen(current, now), 409, 'O envio da apresentação está fechado.');
+          const presentation = { url, submittedAt:new Date(now).toISOString(), memberId:person.id };
           current.presentations[id] = presentation;
           return presentationView(current,id);
         }));

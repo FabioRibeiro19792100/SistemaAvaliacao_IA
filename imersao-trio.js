@@ -15,6 +15,7 @@
   const invitation = !preview && (direct || params.get('convite') === '1') ? sessionStorage.getItem(inviteKey) : null;
   let token = sessionStorage.getItem(preview ? adminKey : sessionKey);
   const nav = document.getElementById('tabs');
+  const teamNavigation = document.getElementById('teamNavigation');
   const formRoot = document.getElementById('form');
   const side = document.getElementById('side');
   const mobile = document.getElementById('mbar');
@@ -23,7 +24,7 @@
   const accessDialog = document.getElementById('teamAccess');
   const title = document.getElementById('title');
   const names = document.getElementById('teamMembers');
-  const teamSession = document.getElementById('teamSession');
+  const switchMember = document.getElementById('switchMember');
   const drafts = new Map();
   let current;
   let simulatedGroups;
@@ -40,10 +41,13 @@
     apresentacao:'<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 17v4m-4 0h8M7 13l3-3 2 2 4-4"/>',
     fechada:'<rect x="6" y="10" width="12" height="10" rx="2"/><path d="M9 10V7a3 3 0 0 1 6 0v3m-3 4v2"/>',
     prazo:'<rect x="4" y="6" width="16" height="15" rx="2"/><path d="M8 3v6m8-6v6M4 11h16m-12 5h2"/>',
+    pessoa:'<circle cx="12" cy="8" r="3.25"/><path d="M5 20v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2"/>',
+    trocar:'<path d="M5 7h14m-4-4 4 4-4 4M19 17H5m4-4-4 4 4 4"/>',
   };
   const deadlineFormatter = new Intl.DateTimeFormat('pt-BR', {
     timeZone:'America/Sao_Paulo', weekday:'long', day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit', hourCycle:'h23',
   });
+  const dayFormatter = new Intl.DateTimeFormat('pt-BR', { timeZone:'America/Sao_Paulo', day:'2-digit', month:'2-digit' });
   const questions = [
     { key:'videoUrl', label:'Link do vídeo no YouTube', short:'Link do vídeo', type:'url',
       help:'Publique como não listado. O vídeo deve ser vertical e ter até 1 minuto.' },
@@ -65,6 +69,8 @@
   function icon(name) {
     return `<svg class="team-icon" viewBox="0 0 24 24" aria-hidden="true">${iconPaths[name]}</svg>`;
   }
+
+  switchMember.innerHTML = `${icon('trocar')} Trocar integrante`;
 
   function deadline(value) {
     const parts = Object.fromEntries(deadlineFormatter.formatToParts(new Date(value)).map(({ type,value }) => [type,value]));
@@ -154,35 +160,45 @@
   }
 
   function render() {
-    nav.hidden = !current;
+    teamNavigation.hidden = !current;
+    switchMember.hidden = !current?.signedInMemberId;
     document.getElementById('back').hidden = !preview;
     if (!current) {
       title.textContent = 'Imersão';
-      names.hidden = teamSession.hidden = side.hidden = mobile.hidden = true;
+      names.hidden = side.hidden = mobile.hidden = true;
       formRoot.innerHTML = preview
         ? '<section class="intro"><h2>Prévia da Imersão</h2><p>Entre no painel para abrir a simulação de acesso.</p><a href="./imersao-admin.html#simular">Abrir painel</a></section>'
         : '<section class="intro"><h2>Acesso à Imersão</h2><p>Identifique-se para acessar as entregas do seu trio.</p></section>';
       return;
     }
     title.textContent = current.id ? `Trio ${current.id}` : 'Formulário do trio';
-    names.textContent = current.members.map(person => person.name).join(' · ');
+    names.innerHTML = current.members.map(person => {
+      const active = current.signedInMemberId === person.id;
+      return `<li class="team-member${active ? ' is-current' : ''}"${active ? ' aria-current="true"' : ''}>${icon('pessoa')}
+        <span class="member-name">${e(person.name)}</span>${active ? '<span class="current-badge">Você</span>' : ''}</li>`;
+    }).join('');
     names.hidden = !current.members.length;
-    teamSession.hidden = !current.signedInAs;
-    document.getElementById('teamSignedIn').textContent = current.signedInAs ? `Identificado como ${current.signedInAs}` : '';
+    const presentationScheduled = current.serverTime < Date.parse(current.presentationOpensAt);
     const labels = [
       ...current.missions.map((m,i) => ({
-        title:`Entrega ${i + 1}`, sub:m.locked ? `Disponível em ${m.day}/12` : current.videos[i]?.submittedAt ? 'Enviada' : `${m.day}/12`,
-        icon:m.locked ? 'fechada' : m.id,
+        title:`Entrega ${i + 1}`, sub:m.locked ? `Disponível em ${m.day}/12` : current.videos[i]?.submittedAt ? 'Enviada' : current.videos[i]?.open ? `${m.day}/12` : 'Envio fechado',
+        locked:!current.videos[i]?.open && !current.videos[i]?.submittedAt, icon:m.id,
       })),
-      { title:'Apresentação final', sub:current.presentation ? 'Enviada' : '18/12', icon:'apresentacao' },
+      { title:'Apresentação final', sub:current.presentation ? 'Enviada' : presentationScheduled ? `Disponível em ${dayFormatter.format(new Date(current.presentationOpensAt))}` : current.presentationOpen ? 'Disponível' : 'Envio fechado',
+        locked:!current.presentationOpen && !current.presentation, icon:'apresentacao' },
     ];
-    nav.innerHTML = labels.map((tab,i) => `<button type="button" data-tab="${i}" class="tab ${selected === i ? 'on' : ''}" ${selected === i ? 'aria-current="page"' : ''}>
-      <span class="team-tab-icon" data-icon="${e(tab.icon)}">${icon(tab.icon)}</span>
-      <span class="tt">${e(tab.title)}</span><span class="ts">${e(tab.sub)}</span></button>`).join('');
+    nav.innerHTML = labels.map((tab,i) => {
+      const active = selected === i && !tab.locked;
+      const iconName = tab.locked ? 'fechada' : tab.icon;
+      return `<button type="button" data-tab="${i}" class="tab${active ? ' on' : ''}" ${active ? 'aria-current="page"' : ''} ${tab.locked ? 'disabled' : ''}>
+        <span class="team-tab-icon" data-icon="${e(iconName)}">${icon(iconName)}</span>
+        <span class="tt">${e(tab.title)}</span><span class="ts">${e(tab.sub)}</span></button>`;
+    }).join('');
     const mission = current.missions[selected];
     const delivery = isPitch() ? current.presentation : current.videos[selected];
     const open = isPitch() ? current.presentationOpen : delivery?.open;
-    const intro = isPitch() ? 'Envie o link da apresentação que o trio vai usar na banca de sexta.' : mission.summary;
+    const opensAt = isPitch() ? (presentationScheduled ? current.presentationOpensAt : null) : (mission.locked ? mission.opensAt : null);
+    const intro = isPitch() ? (open ? 'Envie o link da apresentação que o trio vai usar na banca de sexta.' : '') : mission.summary;
     let html = `<section class="intro"><h2>${e(formName())}</h2>${intro ? `<p>${e(intro)}</p>` : ''}</section>`;
     if (mission && !mission.locked && open) {
       html += deadline(delivery?.closesAt || mission.closesAt);
@@ -204,8 +220,8 @@
         ${fields().map((field,i) => fieldMarkup(field,i,data,!open)).join('')}</div>
         ${open ? '<div class="actions team-submit"><button class="btn" type="submit">Revisar e enviar</button><span class="legend">Você confere todas as respostas antes do envio.</span></div>' : ''}</form>`;
     } else {
-      html += `<div class="attn"><b>${mission?.locked ? 'Envio ainda não liberado' : 'Envio fechado'}</b>
-        ${mission?.locked ? `<span>Disponível em ${e(date(mission.opensAt))} · horário de Brasília</span>` : ''}
+      html += `<div class="attn"><b>${opensAt ? 'Envio ainda não liberado' : 'Envio fechado'}</b>
+        ${opensAt ? `<span>Disponível em ${e(date(opensAt))} · horário de Brasília</span>` : ''}
         <button class="linkbtn" data-action="refresh" type="button">Atualizar</button></div>`;
     }
     formRoot.innerHTML = html;
@@ -280,7 +296,9 @@
             title:`Entrega ${i + 1}`, day:mission.day, opensAt:mission.opensAt, locked:true,
           } : firstMission),
           videos:[{ open:true, closesAt:firstMission.closesAt, materials:data.materials[firstMission.id] }, null, null],
-          presentationOpen:true,
+          presentationOpensAt:data.presentationOpensAt,
+          presentationOpen:false,
+          serverTime:Date.parse(firstMission.opensAt),
         };
         if (!current) {
           render();
@@ -291,18 +309,20 @@
         current = {
           id:team.members.length ? team.id : null, members:team.members, missions:data.missions,
           videos:data.missions.map(mission => ({ open:true, materials:data.materials[mission.id] })),
-          presentationOpen:true,
+          presentationOpensAt:data.presentationOpensAt, presentationOpen:true,
         };
       }
     } else current = data;
     if (selected === undefined) {
       const active = current.videos.findIndex(video => video?.open);
-      selected = preview && requested >= 0 && requested <= current.missions.length ? requested : Math.max(active,0);
+      selected = preview && requested >= 0 && requested <= current.missions.length ? requested :
+        active >= 0 ? active : current.presentationOpen ? current.missions.length : 0;
     }
     render();
-    const upcoming = !preview && current.missions.find(mission => mission.locked);
+    const upcoming = !preview && (current.missions.find(mission => mission.locked)?.opensAt ||
+      (data.serverTime < Date.parse(data.presentationOpensAt) ? data.presentationOpensAt : null));
     if (upcoming) {
-      const delay = Date.parse(upcoming.opensAt) - data.serverTime + 500;
+      const delay = Date.parse(upcoming) - data.serverTime + 500;
       releaseTimer = setTimeout(() => refresh().catch(error => message(error.message,true)), Math.max(1000,delay));
     }
   }
@@ -331,7 +351,7 @@
         const team = simulatedGroups.find(group => group.members.some(person => person.id === credentials.memberId));
         const member = team?.members.find(person => person.id === credentials.memberId);
         if (!member || credentials.birthYear !== simulatedYear) throw new Error(`Para simular, confira o nome escolhido e use o ano ${simulatedYear}.`);
-        current = { ...team, ...simulatedDeliveries, videos:[...simulatedDeliveries.videos], signedInAs:member.name };
+        current = { ...team, ...simulatedDeliveries, videos:[...simulatedDeliveries.videos], signedInMemberId:member.id };
         selected = 0;
         accessDialog.close();
         render();
@@ -351,7 +371,7 @@
     } finally { button.disabled = false; }
   });
 
-  document.getElementById('switchMember').addEventListener('click', () => {
+  switchMember.addEventListener('click', () => {
     if (!simulateAccess) {
       sessionStorage.removeItem(sessionKey);
       token = null;
@@ -369,7 +389,7 @@
 
   nav.addEventListener('click', event => {
     const tab = event.target.closest('[data-tab]');
-    if (!tab) return;
+    if (!tab || tab.disabled) return;
     selected = Number(tab.dataset.tab);
     message();
     render();
