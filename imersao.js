@@ -196,7 +196,8 @@
         <div class="imersao-evidence-heading"><h2 id="imersao-deliveries">Entregas do trio</h2>
           ${rehearsal ? '<button type="button" class="imersao-media-action" data-action="refresh">Atualizar envios</button>' : ''}</div>
         ${team.videos.map(video => videoCard(video,team.id)).join('')}
-        <div class="imersao-presentation"><h3>Apresentação final</h3>
+        <div class="imersao-presentation"><div><h3>Apresentação final</h3>
+          ${team.presentation?.submittedBy ? `<p>${esc(team.presentation.submittedBy)} · ${esc(date(team.presentation.submittedAt))}</p>` : ''}</div>
           ${mediaLink(team.presentation?.url,'Abrir apresentação') || '<button type="button" class="imersao-media-action" disabled><i class="ti ti-presentation" aria-hidden="true"></i>Apresentação pendente</button>'}</div>
       </section>
     </div>`;

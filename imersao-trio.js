@@ -60,7 +60,7 @@
     { key:'checklist', label:'Confirmamos que o link abre sem login e que o vídeo inclui legendas e recursos de acessibilidade.', short:'Conferência do vídeo', type:'checkbox' },
   ];
   const pitch = [{ key:'link', label:'Link da apresentação final', short:'Link da apresentação', type:'url',
-    help:'Confiram se a banca consegue abrir o link.' }];
+    help:'Cole o link do arquivo ou dos slides. Se estiver no Google Drive, confirme que a banca tem acesso.' }];
   const isPitch = () => selected === current.missions.length;
   const fields = () => isPitch() ? pitch : questions;
   const deliveryName = () => isPitch() ? 'apresentacao' : current.missions[selected]?.id;
