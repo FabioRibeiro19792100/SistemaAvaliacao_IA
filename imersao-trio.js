@@ -86,6 +86,7 @@
       edit.error = '';
     } catch (error) {
       if (deliveryEdit !== edit) return;
+      if (hideDisabledRehearsal(error)) return;
       edit.error = error.message;
       edit.expiresAt = 0;
     } finally {
@@ -126,6 +127,19 @@
     feedback.textContent = text;
     feedback.className = error ? 'errsum' : 'sentbar';
     feedback.hidden = !text;
+  }
+
+  function hideDisabledRehearsal(error) {
+    if (!rehearsal || error.status !== 403) return false;
+    releaseEdit();
+    current = null;
+    pending = null;
+    if (accessDialog.open) accessDialog.close();
+    if (review.open) review.close();
+    render();
+    formRoot.innerHTML = '';
+    message(error.message,true);
+    return true;
   }
 
   function icon(name) {
@@ -436,6 +450,7 @@
       accessDialog.close();
       await refresh();
     } catch (failure) {
+      if (hideDisabledRehearsal(failure)) return;
       if (accessDialog.open) {
         error.textContent = failure.message;
         error.hidden = false;
@@ -502,7 +517,9 @@
         player.style.maxWidth = '100%';
         button.replaceWith(player);
       }
-    } catch (error) { message(error.message,true); }
+    } catch (error) {
+      if (!hideDisabledRehearsal(error)) message(error.message,true);
+    }
     finally { button.disabled = false; }
   });
 
@@ -566,6 +583,7 @@
       else await refresh();
       message(preview ? 'Envio simulado com sucesso.' : rehearsal ? 'Envio registrado no trio de teste.' : 'Entrega recebida com sucesso.');
     } catch (error) {
+      if (hideDisabledRehearsal(error)) return;
       if (!preview && error.status === 409 && deliveryEdit) {
         deliveryEdit.expiresAt = 0;
         deliveryEdit.error = error.message;
@@ -576,5 +594,13 @@
     } finally { buttons.forEach(item => { item.disabled = false; }); }
   });
 
-  refresh().catch(error => { render(); message(error.message,true); });
+  refresh().catch(error => {
+    if (hideDisabledRehearsal(error)) return;
+    render();
+    message(error.message,true);
+  });
+  if (rehearsal) window.addEventListener('focus', () => {
+    if (!current && !accessDialog.open) return;
+    void request(token ? 'rehearsal-status' : 'rehearsal-access', token || invitation).catch(hideDisabledRehearsal);
+  });
 })();

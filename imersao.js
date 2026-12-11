@@ -31,6 +31,7 @@
   });
 
   let current;
+  let disabledMessage = '';
   let currentTeam = rehearsal ? 'mastertech' : '1';
   const drawer = document.createElement('dialog');
   drawer.className = 'results-stats-drawer imersao-member-drawer open';
@@ -138,7 +139,7 @@
       <div class="results-drawer-body" aria-live="polite">Carregando perfil…</div>`;
     drawer.showModal();
     const body = drawer.querySelector('.results-drawer-body');
-    if (rehearsal) {
+    if (teamId === 'mastertech') {
       body.textContent = 'Integrante fictício do trio de teste da Mastertech.';
       return;
     }
@@ -175,7 +176,8 @@
     const identity = document.getElementById('reviewerEvalIdentity');
     identity.querySelector('b').textContent = current?.name || '';
     identity.hidden = !current?.name;
-    document.getElementById('reviewerQueueProgress').textContent = team ? `${teams.filter(item => item.sheet).length} de ${teams.length} avaliados` : '';
+    const assignments = rehearsal ? teams : teams.filter(item => item.id !== 'mastertech');
+    document.getElementById('reviewerQueueProgress').textContent = team ? `${assignments.filter(item => item.sheet).length} de ${assignments.length} avaliados` : '';
     document.getElementById('reviewerQueueList').innerHTML = teams.map(item => `<div class="imersao-queue-trio"><button type="button"
       class="reviewer-queue-item${item.id === team.id ? ' active' : ''}${item.sheet ? ' completed' : ''}"
       data-action="select-team" data-team="${item.id}" aria-expanded="${item.id === team.id}">
@@ -185,7 +187,7 @@
     document.getElementById('footerBar').style.display = team && !locked ? 'flex' : 'none';
     nextButton.disabled = !teams.some(item => !item.sheet && item.id !== team?.id);
     if (!team) {
-      const text = rehearsal ? 'Abra o link da ficha de teste pelo painel da Imersão.' : preview ? 'Entre no painel para abrir a prévia da ficha.' :
+      const text = rehearsal ? disabledMessage || 'Abra o link da ficha de teste pelo painel da Imersão.' : preview ? 'Entre no painel para abrir a prévia da ficha.' :
         current ? 'A banca ainda está em preparação.' : 'Abra o link individual enviado pela organização.';
       evidence.innerHTML = `<p class="goup-loading-state">${text}</p>${current ? '<button type="button" class="btn btn-secondary" data-action="refresh">Atualizar</button>' : ''}`;
       grade.innerHTML = '';
@@ -232,21 +234,31 @@
     if (token) {
       try {
         const data = await api(rehearsal ? 'rehearsal-reviewer' : preview ? 'admin-status' : 'reviewer-status');
+        disabledMessage = '';
         if (preview && !rehearsal) {
           const reviewer = data.reviewers.find(item => item.id === search.get('parecerista'));
           const draft = data.hasDraft && data.teams.some(team => !team.members?.length) ? await api('admin-finalists') : null;
           const finalists = new Map(draft?.finalists.map(person => [person.id,person]) || []);
           current = {
             status:'aberta', name:reviewer?.name, missions:data.missions, criteria:data.criteria,
+            rehearsalReviewerAccess:data.rehearsalReviewerAccess,
             teams:data.teams.map(team => ({
               id:team.id, sheet:null,
               members:team.members?.length ? team.members : (draft?.proposal?.[Number(team.id) - 1] || []).map(id => finalists.get(id)).filter(Boolean),
               videos:team.videos, presentation:team.presentation,
             })),
           };
+          if (data.rehearsalPreview) current.teams.push(data.rehearsalPreview);
+          if (!current.teams.some(team => team.id === currentTeam)) currentTeam = current.teams[0]?.id;
         } else current = data;
       }
       catch (error) {
+        if (rehearsal && error.status === 403) {
+          disabledMessage = error.message;
+          current = null;
+          reviewerPage();
+          return;
+        }
         if (error.status !== 401) throw error;
         sessionStorage.removeItem(tokenKey);
         token = null;
@@ -294,13 +306,18 @@
       const scores = current.criteria.map((_, i) => REVIEWER_SCORE_LABELS.indexOf(fields.get(`score${i}`)) + 1);
       const team = form.dataset.team;
       const comment = fields.get('comment');
-      const sheet = preview && !rehearsal ? { scores, comment, savedAt:new Date().toISOString() }
-        : (await api(rehearsal ? 'rehearsal-save-grade' : 'save-grade', { team, scores, comment })).sheet;
+      const testTeam = team === 'mastertech';
+      const sheet = testTeam
+        ? (await api('rehearsal-save-grade', { team, scores, comment, token:rehearsal ? token : current.rehearsalReviewerAccess })).sheet
+        : preview ? { scores, comment, savedAt:new Date().toISOString() } : (await api('save-grade', { team, scores, comment })).sheet;
       current.teams.find(item => item.id === team).sheet = sheet;
       delete form.dataset.dirty;
       reviewerPage();
-      notify(rehearsal ? 'Avaliação de teste registrada.' : preview ? 'Nota preenchida na prévia.' : `Avaliação do Trio ${team} registrada.`);
-    } catch(error) { notify(error.message); }
+      notify(testTeam ? 'Avaliação de teste registrada.' : preview ? 'Nota preenchida na prévia.' : `Avaliação do Trio ${team} registrada.`);
+    } catch(error) {
+      notify(error.message);
+      if (form.dataset.team === 'mastertech' && error.status === 403) await refresh().catch(failure => notify(failure.message));
+    }
     finally { saveButton.disabled = false; }
   });
 
@@ -308,5 +325,8 @@
     reviewerPage();
     document.getElementById('avalGridSplit').textContent = error.message;
     notify(error.message);
+  });
+  if (preview) window.addEventListener('focus', () => {
+    if (!document.getElementById('imersaoGradeForm')?.dataset.dirty) void refresh().catch(error => notify(error.message));
   });
 })();

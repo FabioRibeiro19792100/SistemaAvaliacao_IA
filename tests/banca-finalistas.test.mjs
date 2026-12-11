@@ -25,7 +25,7 @@ assert.doesNotMatch(
 );
 assert.match(
   app,
-  /#view-banca \.res-criterion-calc\{font-size:10\.5px;font-weight:600;color:#687386/,
+  /:is\(#view-banca,#view-resultado-final\) \.res-criterion-calc\{font-size:10\.5px;font-weight:600;color:#687386/,
   'A conta ponderada precisa ter tamanho e contraste legíveis na Banca.',
 );
 assert.match(

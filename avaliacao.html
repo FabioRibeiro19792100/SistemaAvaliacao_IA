@@ -1089,7 +1089,7 @@ tr:hover td.sticky{background:#FAFAFA}
 :is(#view-resultados,#view-portal) .results-reset-btn i{
   font-size:14px;
 }
-:is(#view-resultados,#view-portal,#view-banca) .tbl-card{overflow:hidden}
+:is(#view-resultados,#view-portal,#view-banca,#view-resultado-final) .tbl-card{overflow:hidden}
 :is(#view-resultados,#view-portal,#view-banca) .tbl-scroll{
   overflow:auto;
   position:relative;
@@ -1153,20 +1153,20 @@ tr:hover td.sticky{background:#FAFAFA}
   position:static;
   top:auto;
 }
-:is(#view-resultados,#view-portal,#view-banca) th{border-bottom-color:#C7CDD6}
-:is(#view-resultados,#view-portal,#view-banca) td{border-bottom-color:#D3D8E0}
+:is(#view-resultados,#view-portal,#view-banca,#view-resultado-final) th{border-bottom-color:#C7CDD6}
+:is(#view-resultados,#view-portal,#view-banca,#view-resultado-final) td{border-bottom-color:#D3D8E0}
 :is(#view-resultados,#view-portal,#view-banca) .crit,
 :is(#view-resultados,#view-portal,#view-banca) .crit-td{border-left-color:#D3D8E0}
-:is(#view-resultados,#view-portal,#view-banca) thead tr:first-child th + th,
-:is(#view-resultados,#view-portal,#view-banca) thead tr:nth-child(2) th + th{border-left:1px solid #D3D8E0}
-:is(#view-resultados,#view-portal,#view-banca) thead th{background:#F3F4F6}
-:is(#view-resultados,#view-portal,#view-banca) thead th.crit{
+:is(#view-resultados,#view-portal,#view-banca,#view-resultado-final) thead tr:first-child th + th,
+:is(#view-resultados,#view-portal,#view-banca,#view-resultado-final) thead tr:nth-child(2) th + th{border-left:1px solid #D3D8E0}
+:is(#view-resultados,#view-portal,#view-banca,#view-resultado-final) thead th{background:#F3F4F6}
+:is(#view-resultados,#view-portal,#view-banca,#view-resultado-final) thead th.crit{
   white-space:normal;
   line-height:1.25;
   overflow-wrap:normal;
   word-break:normal;
 }
-:is(#view-resultados,#view-portal,#view-banca) thead th.crit .peso{
+:is(#view-resultados,#view-portal,#view-banca,#view-resultado-final) thead th.crit .peso{
   font-size:var(--font-size-label);
   line-height:1.2;
 }
@@ -1223,16 +1223,16 @@ tr:hover td.sticky{background:#FAFAFA}
 #view-resultados .results-table thead tr:first-child th{height:58px;vertical-align:top;padding-top:8px;padding-bottom:8px}
 #view-resultados .results-table thead tr:first-child th.crit{position:relative;vertical-align:top;padding-top:8px;padding-bottom:22px}
 #view-resultados .results-table thead tr:first-child th.crit .peso{position:absolute;left:4px;right:4px;bottom:7px;margin:0;text-align:center}
-:is(#view-resultados,#view-portal,#view-banca) .results-table{
+:is(#view-resultados,#view-portal,#view-banca,#view-resultado-final) .results-table{
   table-layout:fixed;
   flex:0 0 auto;
 }
-:is(#view-resultados,#view-portal,#view-banca) .results-table th,
-:is(#view-resultados,#view-portal,#view-banca) .results-table td{
+:is(#view-resultados,#view-portal,#view-banca,#view-resultado-final) .results-table th,
+:is(#view-resultados,#view-portal,#view-banca,#view-resultado-final) .results-table td{
   box-sizing:border-box;
 }
 #view-resultados .results-table tbody{position:relative;z-index:0}
-:is(#view-resultados,#view-portal,#view-banca) .results-table tbody > tr:not(.sub-row) > td{
+:is(#view-resultados,#view-portal,#view-banca,#view-resultado-final) .results-table tbody > tr:not(.sub-row) > td{
   height:96px;
 }
 #view-resultados .results-table tbody > tr:not(.sub-row) > td{
@@ -1264,9 +1264,9 @@ tr:hover td.sticky{background:#FAFAFA}
   order:3;
 }
 #view-resultados .results-table .nota-actions > .badge{order:2}
-:is(#view-resultados,#view-portal,#view-banca) .results-table thead tr:first-child th:last-child,
-:is(#view-resultados,#view-portal,#view-banca) .results-table thead tr:nth-child(2) th:last-child,
-:is(#view-resultados,#view-portal,#view-banca) .results-table tbody tr > td:last-child{
+:is(#view-resultados,#view-portal,#view-banca,#view-resultado-final) .results-table thead tr:first-child th:last-child,
+:is(#view-resultados,#view-portal,#view-banca,#view-resultado-final) .results-table thead tr:nth-child(2) th:last-child,
+:is(#view-resultados,#view-portal,#view-banca,#view-resultado-final) .results-table tbody tr > td:last-child{
   border-right:1px solid #D3D8E0;
 }
 :is(#view-resultados,#view-portal,#view-banca) .results-table th.id-col{
@@ -1274,7 +1274,7 @@ tr:hover td.sticky{background:#FAFAFA}
   color:#4B5563;
   text-align:left;
 }
-:is(#view-resultados,#view-banca) .results-table th.rank-col-head{text-align:left}
+:is(#view-resultados,#view-banca,#view-resultado-final) .results-table th.rank-col-head{text-align:left}
 :is(#view-resultados,#view-portal,#view-banca) .results-table td.id-col{
   background:#fff;
 }
@@ -1400,7 +1400,7 @@ tr:hover td.sticky{background:#FAFAFA}
   display:block;
   padding-bottom:48px;
 }
-#view-banca .tbl-card{
+:is(#view-banca,#view-resultado-final) .tbl-card{
   min-height:auto;
   margin-bottom:0;
   overflow:visible;
@@ -1412,14 +1412,14 @@ tr:hover td.sticky{background:#FAFAFA}
   padding-right:0;
   overscroll-behavior:auto;
 }
-#view-banca .results-table thead{
+:is(#view-banca,#view-resultado-final) .results-table thead{
   position:sticky;
   top:0;
   z-index:20;
 }
-#view-banca .results-table thead tr:first-child th,
-#view-banca .results-table thead tr:nth-child(2) th,
-#view-banca .results-table thead th[rowspan="2"]{
+:is(#view-banca,#view-resultado-final) .results-table thead tr:first-child th,
+:is(#view-banca,#view-resultado-final) .results-table thead tr:nth-child(2) th,
+:is(#view-banca,#view-resultado-final) .results-table thead th[rowspan="2"]{
   position:static;
   top:auto;
 }
@@ -1432,9 +1432,9 @@ tr:hover td.sticky{background:#FAFAFA}
 }
 /* A grade da segunda sessão compartilha exatamente a mesma geometria da grade
    de Resultados. As diferenças entre as telas são apenas de conteúdo. */
-#view-banca .results-table{width:100%!important;min-width:1200px!important;table-layout:fixed}
-:is(#view-resultados,#view-banca):not(.results-summary-open) .results-table .s0{left:0;width:5.5%;min-width:0;max-width:none}
-:is(#view-resultados,#view-banca):not(.results-summary-open) .results-table .s5{left:5.5%;width:24.5%;min-width:0;max-width:none}
+:is(#view-banca,#view-resultado-final) .results-table{width:100%!important;min-width:1200px!important;table-layout:fixed}
+:is(#view-resultados,#view-banca,#view-resultado-final):not(.results-summary-open) .results-table .s0{left:0;width:5.5%;min-width:0;max-width:none}
+:is(#view-resultados,#view-banca,#view-resultado-final):not(.results-summary-open) .results-table .s5{left:5.5%;width:24.5%;min-width:0;max-width:none}
 :is(#view-resultados,#view-banca).results-id-open:not(.results-summary-open) .results-table .s5{left:10%;width:20%}
 #view-banca col.res-id-number-col,
 #view-banca th.res-id-number-col,
@@ -1458,34 +1458,34 @@ tr:hover td.sticky{background:#FAFAFA}
 :is(#view-resultados,#view-banca):not(.results-summary-open) .results-table .res-race-col{width:7.5%;min-width:90px;max-width:none}
 :is(#view-resultados,#view-banca) .results-table .res-gender-col,
 :is(#view-resultados,#view-banca) .results-table .res-race-col{vertical-align:top;text-transform:uppercase;font-size:10.5px;font-weight:400;font-style:normal;line-height:1.35;color:#202124}
-:is(#view-resultados,#view-banca):not(.results-summary-open) .results-table .s7{width:10%;min-width:0;max-width:none}
-:is(#view-resultados,#view-banca):not(.results-summary-open) .results-table .crit,
-:is(#view-resultados,#view-banca):not(.results-summary-open) .results-table .crit-td{width:10%;min-width:0;max-width:none}
-#view-banca .results-table th,
-#view-banca .results-table td{border-right:1px solid #DDE3EA}
-#view-banca .results-table thead th{vertical-align:top;padding-left:8px;padding-right:8px;font-size:9.5px;font-weight:600;font-style:normal;line-height:1.25;letter-spacing:.04em;text-transform:uppercase;color:#3C4043}
-#view-banca .results-table thead th .peso{font-size:9.5px;font-weight:600;font-style:normal;line-height:1.2;letter-spacing:.04em;text-transform:uppercase;color:#3C4043}
-#view-banca .results-table th.rank-col-head{font-size:9.5px;padding-left:6px;padding-right:6px}
-:is(#view-resultados,#view-banca) .results-header-label{display:block;font-family:inherit!important;font-size:9.5px!important;font-weight:600!important;font-style:normal!important;line-height:1.25!important;letter-spacing:.04em!important;text-transform:uppercase!important;color:#3C4043!important}
-#view-banca .results-table th:last-child,
-#view-banca .results-table td:last-child{border-right:0}
-#view-banca .results-table .crit,
-#view-banca .results-table .crit-td{border-left:0}
-#view-banca .results-table thead tr:first-child th{height:58px;vertical-align:top;padding-top:8px;padding-bottom:8px}
-#view-banca .results-table thead tr:first-child th.crit{position:relative;vertical-align:top;padding-top:8px;padding-bottom:22px}
-#view-banca .results-table thead tr:first-child th.crit .peso{position:absolute;left:4px;right:4px;bottom:7px;margin:0;text-align:center}
-#view-banca .results-table tbody{position:relative;z-index:0}
-#view-banca .results-table tbody > tr:not(.sub-row) > td{height:92px;padding-top:8px;padding-bottom:8px;vertical-align:top}
-:is(#view-resultados,#view-banca) .results-table .leader-cell{min-height:0}
-:is(#view-resultados,#view-banca) .results-table .nota-cell{min-height:76px;gap:4px;padding-top:0;justify-content:flex-start}
+:is(#view-resultados,#view-banca,#view-resultado-final):not(.results-summary-open) .results-table .s7{width:10%;min-width:0;max-width:none}
+:is(#view-resultados,#view-banca,#view-resultado-final):not(.results-summary-open) .results-table .crit,
+:is(#view-resultados,#view-banca,#view-resultado-final):not(.results-summary-open) .results-table .crit-td{width:10%;min-width:0;max-width:none}
+:is(#view-banca,#view-resultado-final) .results-table th,
+:is(#view-banca,#view-resultado-final) .results-table td{border-right:1px solid #DDE3EA}
+:is(#view-banca,#view-resultado-final) .results-table thead th{vertical-align:top;padding-left:8px;padding-right:8px;font-size:9.5px;font-weight:600;font-style:normal;line-height:1.25;letter-spacing:.04em;text-transform:uppercase;color:#3C4043}
+:is(#view-banca,#view-resultado-final) .results-table thead th .peso{font-size:9.5px;font-weight:600;font-style:normal;line-height:1.2;letter-spacing:.04em;text-transform:uppercase;color:#3C4043}
+:is(#view-banca,#view-resultado-final) .results-table th.rank-col-head{font-size:9.5px;padding-left:6px;padding-right:6px}
+:is(#view-resultados,#view-banca,#view-resultado-final) .results-header-label{display:block;font-family:inherit!important;font-size:9.5px!important;font-weight:600!important;font-style:normal!important;line-height:1.25!important;letter-spacing:.04em!important;text-transform:uppercase!important;color:#3C4043!important}
+:is(#view-banca,#view-resultado-final) .results-table th:last-child,
+:is(#view-banca,#view-resultado-final) .results-table td:last-child{border-right:0}
+:is(#view-banca,#view-resultado-final) .results-table .crit,
+:is(#view-banca,#view-resultado-final) .results-table .crit-td{border-left:0}
+:is(#view-banca,#view-resultado-final) .results-table thead tr:first-child th{height:58px;vertical-align:top;padding-top:8px;padding-bottom:8px}
+:is(#view-banca,#view-resultado-final) .results-table thead tr:first-child th.crit{position:relative;vertical-align:top;padding-top:8px;padding-bottom:22px}
+:is(#view-banca,#view-resultado-final) .results-table thead tr:first-child th.crit .peso{position:absolute;left:4px;right:4px;bottom:7px;margin:0;text-align:center}
+:is(#view-banca,#view-resultado-final) .results-table tbody{position:relative;z-index:0}
+:is(#view-banca,#view-resultado-final) .results-table tbody > tr:not(.sub-row) > td{height:92px;padding-top:8px;padding-bottom:8px;vertical-align:top}
+:is(#view-resultados,#view-banca,#view-resultado-final) .results-table .leader-cell{min-height:0}
+:is(#view-resultados,#view-banca,#view-resultado-final) .results-table .nota-cell{min-height:76px;gap:4px;padding-top:0;justify-content:flex-start}
 :is(#view-resultados,#view-banca) .results-table .nota-actions{flex-direction:column;gap:4px;margin-top:2px}
 :is(#view-resultados,#view-banca) .results-table .nota-progress-btn{flex-direction:row;gap:0;order:3}
-#view-banca .results-table thead th.s7{background:#EAF2FD}
-#view-banca .results-table tbody > tr:not(.sub-row) > td.s7{background:#F4F8FE}
+:is(#view-banca,#view-resultado-final) .results-table thead th.s7{background:#EAF2FD}
+:is(#view-banca,#view-resultado-final) .results-table tbody > tr:not(.sub-row) > td.s7{background:#F4F8FE}
 #view-banca .results-table tbody > tr.sub-row > td.s7{background:#F8FBFF}
-#view-banca .results-table tbody > tr:hover > td.s7{background:#EAF2FD}
-#view-banca .results-criteria-floating-label{height:24px;display:flex;align-items:center;justify-content:flex-end;background:#fff;pointer-events:none}
-#view-banca .results-criteria-floating-label > span{display:block;width:30%;color:#8B949E;font-size:9px;font-weight:500;line-height:1;letter-spacing:.05em;text-align:center;text-transform:uppercase;white-space:nowrap}
+:is(#view-banca,#view-resultado-final) .results-table tbody > tr:hover > td.s7{background:#EAF2FD}
+:is(#view-banca,#view-resultado-final) .results-criteria-floating-label{height:24px;display:flex;align-items:center;justify-content:flex-end;background:#fff;pointer-events:none}
+:is(#view-banca,#view-resultado-final) .results-criteria-floating-label > span{display:block;width:var(--results-criteria-width,30%);color:#8B949E;font-size:9px;font-weight:500;line-height:1;letter-spacing:.05em;text-align:center;text-transform:uppercase;white-space:nowrap}
 .workshop-evidence{grid-column:1/-1;margin-top:22px;padding:0 0 28px;background:#fff;color:#170944}
 .workshop-evidence-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:18px;padding-top:2px}
 .workshop-evidence-title{font-size:19px;font-weight:650;line-height:1.25;letter-spacing:-.01em;color:#170944}
@@ -1553,8 +1553,8 @@ tr:hover td.sticky{background:#FAFAFA}
 .res-criterion-result{display:flex;flex-direction:column;align-items:center;gap:6px;line-height:1.15}
 .res-criterion-score{font-size:12px;font-weight:600;color:#3F4752;font-variant-numeric:tabular-nums}
 .res-criterion-calc{font-size:8.5px;font-weight:500;color:#B0B6BE;white-space:nowrap;font-variant-numeric:tabular-nums}
-#view-banca .res-criterion-score{font-size:15px;font-weight:600;color:#252D3B}
-#view-banca .res-criterion-calc{font-size:10.5px;font-weight:600;color:#687386;line-height:1.35}
+:is(#view-banca,#view-resultado-final) .res-criterion-score{font-size:15px;font-weight:600;color:#252D3B}
+:is(#view-banca,#view-resultado-final) .res-criterion-calc{font-size:10.5px;font-weight:600;color:#687386;line-height:1.35}
 .results-stats-drawer{position:fixed;top:0;right:0;width:min(420px,92vw);height:100vh;background:#fff;box-shadow:-10px 0 30px rgba(15,23,42,.16);z-index:120;transform:translateX(105%);transition:transform .22s ease;display:flex;flex-direction:column}
 .results-stats-drawer.open{transform:translateX(0)}
 .results-drawer-backdrop{position:fixed;inset:0;background:rgba(15,23,42,.18);z-index:119;opacity:0;pointer-events:none;transition:opacity .2s ease}
@@ -5133,7 +5133,7 @@ body:has(#view-avaliacao.reviewer-direct-mode.active) #btnProximaPendente{displa
   margin:0;
   white-space:nowrap;
 }
-:is(#view-resultados,#view-banca) .admin-grid-head-actions{
+:is(#view-resultados,#view-banca,#view-resultado-final) .admin-grid-head-actions{
   display:flex;
   align-items:center;
   justify-content:flex-end;
@@ -5187,21 +5187,21 @@ body:has(#view-avaliacao.reviewer-direct-mode.active) #btnProximaPendente{displa
   height:40px;
   padding:0 6px;
 }
-:is(#view-resultados,#view-banca) > div > .tbl-card{
+:is(#view-resultados,#view-banca,#view-resultado-final) > div > .tbl-card{
   margin-top:0!important;
   border:0;
   border-radius:0;
   background:transparent;
   box-shadow:none;
 }
-:is(#view-resultados,#view-banca) > div > .tbl-card::before{display:none!important}
-:is(#view-resultados,#view-banca) .results-criteria-floating-label{height:30px!important;background:#fff}
-:is(#view-resultados,#view-banca) .results-table thead tr:first-child th{height:64px!important}
-:is(#view-resultados,#view-banca) .results-table tbody > tr:not(.sub-row) > td{height:96px!important}
+:is(#view-resultados,#view-banca,#view-resultado-final) > div > .tbl-card::before{display:none!important}
+:is(#view-resultados,#view-banca,#view-resultado-final) .results-criteria-floating-label{height:30px!important;background:#fff}
+:is(#view-resultados,#view-banca,#view-resultado-final) .results-table thead tr:first-child th{height:64px!important}
+:is(#view-resultados,#view-banca,#view-resultado-final) .results-table tbody > tr:not(.sub-row) > td{height:96px!important}
 @media (max-width:900px){
   :is(#view-resultados,#view-banca,#view-resultado-final){padding:8px 16px 40px!important}
   :is(#view-resultados,#view-banca,#view-resultado-final) .admin-grid-head{align-items:flex-start;flex-direction:column;padding:8px 0 12px!important}
-  :is(#view-resultados,#view-banca) .admin-grid-head-actions{width:100%;justify-content:flex-start;overflow-x:auto}
+  :is(#view-resultados,#view-banca,#view-resultado-final) .admin-grid-head-actions{width:100%;justify-content:flex-start;overflow-x:auto}
   :is(#view-resultados,#view-banca) .results-top-sticky{padding:0 0 10px!important}
 }
 
@@ -5735,7 +5735,12 @@ body:has(#view-avaliacao.reviewer-direct-mode.active) #btnProximaPendente{displa
   <div>
     <header class="admin-grid-head">
       <h2 class="page-title">Resultado final da Imersão</h2>
-      <div id="imersaoFinalStatus" role="status"></div>
+      <div class="admin-grid-head-actions">
+        <div class="banca-evaluation-progress" id="imersaoFinalStatus" role="status"></div>
+        <button class="btn btn-secondary btn-sm" id="imersaoFinalRefresh" type="button" data-refresh hidden>
+          <i class="ti ti-refresh" aria-hidden="true"></i>Atualizar resultado
+        </button>
+      </div>
     </header>
     <div id="imersaoFinalContent"></div>
   </div>

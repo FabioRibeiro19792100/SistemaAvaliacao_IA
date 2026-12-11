@@ -29,6 +29,6 @@ assert.match(app, /if \(bancaViewMode === 'finalistas'\) \{[\s\S]*?body\.innerHT
 assert.doesNotMatch(app, /Mesma grade da Banca dos 80/, 'A próxima fase não deve exibir explicação redundante sobre a grade.');
 assert.match(app, /function bancaTableHeaderHTML\(\)[\s\S]*?>Ranking</, 'A tela da próxima fase deve preservar a coluna de ranking; somente o Excel fica sem posição.');
 assert.match(app, /const viewRows = finalistView[\s\S]*?\.sort\(\(a, b\) => displayPersonName\(a\.e\.lider\)\.localeCompare/, 'A lista da próxima fase deve aparecer em ordem alfabética.');
-assert.match(app, /:is\(#view-resultados,#view-banca\) \.admin-grid-head[\s\S]*?:is\(#view-resultados,#view-banca\) \.results-top-sticky[\s\S]*?:is\(#view-resultados,#view-banca\) > div > \.tbl-card/, 'Resultados, Banca e Próxima fase devem compartilhar a mesma geometria de cabeçalho, filtros e grade.');
+assert.match(app, /:is\(#view-resultados,#view-banca,#view-resultado-final\) \.admin-grid-head[\s\S]*?:is\(#view-resultados,#view-banca\) \.results-top-sticky[\s\S]*?:is\(#view-resultados,#view-banca,#view-resultado-final\) > div > \.tbl-card/, 'As telas administrativas compartilham o cabeçalho e a grade. Resultados, Banca e Próxima fase compartilham os filtros.');
 
 console.log('Filtros compartilhados e exportação da próxima fase validados.');

@@ -15,6 +15,13 @@
     .imersao-fields{display:grid;gap:12px}
     .imersao-fields textarea,.imersao-fields input,.imersao-fields select{width:100%;min-width:0;font:inherit;padding:8px;color:var(--ink);background:var(--card);border:1px solid var(--rule)}
     .imersao-fields textarea{min-height:110px;resize:vertical}
+    .imersao-test-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 16px}
+    .imersao-test-head h2{margin:0}
+    .imersao-test-switch{display:inline-flex;align-items:center;gap:8px;padding:6px 9px;border:1px solid var(--rule);background:var(--card);color:var(--ink);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+    .imersao-test-switch span{display:block;position:relative;width:32px;height:18px;border-radius:9px;background:#c7c2d1}
+    .imersao-test-switch span::after{content:"";position:absolute;top:3px;left:3px;width:12px;height:12px;border-radius:50%;background:#fff}
+    .imersao-test-switch[aria-checked="true"] span{background:var(--key)}
+    .imersao-test-switch[aria-checked="true"] span::after{transform:translateX(14px)}
     .imersao-shared-link{display:flex;flex-wrap:wrap;align-items:center;gap:12px 18px;margin:20px 0 0;padding:16px;border:1px solid var(--rule);background:var(--card)}
     .imersao-shared-link>div:first-child{flex:1 1 340px}
     .imersao-shared-link .link{flex:1 1 290px;max-width:430px}

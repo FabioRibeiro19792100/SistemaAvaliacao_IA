@@ -13,11 +13,11 @@ const missions = [
   closesAt:`2026-12-${mission.day}T18:30:00-03:00`,
 }));
 const criteria = [
-  { label:'Criatividade, ressignificação do acervo e força narrativa', weight:55, hint:'Originalidade, transformação do acervo e adequação da narrativa à Geração Z.' },
-  { label:'Uso criativo e relevante da IA', weight:20, hint:'Como a IA amplia as possibilidades criativas e transforma o conteúdo.' },
-  { label:'Qualidade técnica e acabamento audiovisual', weight:15, hint:'Edição, imagem, som e integração dos recursos de IA.' },
-  { label:'Acessibilidade', weight:5, hint:'Legendas, legibilidade, contraste e outros recursos de acesso.' },
-  { label:'Apresentação do processo criativo', weight:5, hint:'Clareza ao apresentar decisões, ferramentas, desafios e aprendizados.' },
+  { label:'Criatividade, ressignificação do acervo e força narrativa', shortLabel:'Criatividade e ressignificação', weight:55, hint:'Originalidade, transformação do acervo e adequação da narrativa à Geração Z.' },
+  { label:'Uso criativo e relevante da IA', shortLabel:'Uso criativo de IA', weight:20, hint:'Como a IA amplia as possibilidades criativas e transforma o conteúdo.' },
+  { label:'Qualidade técnica e acabamento audiovisual', shortLabel:'Qualidade audiovisual', weight:15, hint:'Edição, imagem, som e integração dos recursos de IA.' },
+  { label:'Acessibilidade', shortLabel:'Acessibilidade', weight:5, hint:'Legendas, legibilidade, contraste e outros recursos de acesso.' },
+  { label:'Apresentação do processo criativo', shortLabel:'Processo criativo', weight:5, hint:'Clareza ao apresentar decisões, ferramentas, desafios e aprendizados.' },
 ];
 const teamIds = ['1', '2', '3', '4', '5'];
 const reviewerIds = ['1', '2', '3', '4', '5', '6'];
@@ -33,6 +33,7 @@ const rehearsalTeam = {
   id:'mastertech', label:'Trio de teste · Mastertech',
   members:['1','2','3'].map(id => ({ id, name:`Pessoa ${id}` })),
 };
+const rehearsalEnabled = state => state.rehearsal?.enabled !== false;
 
 class RequestError extends Error {
   constructor(status, message) {
@@ -266,8 +267,6 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
         presentation:presentationView(state,id),
       })),
       reviewers:reviewerIds.map(id => addLink('reviewer', id, state.reviewers[id] || {})),
-      rehearsalAccess:ticket({ role:'rehearsal-invite', expires:now + 24 * 3600_000 }),
-      rehearsalReviewerAccess:ticket({ role:'rehearsal-reviewer', expires:now + 24 * 3600_000 }),
       results:tally(state),
     };
   }
@@ -313,6 +312,7 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
     check(typeof editId === 'string' && /^[a-f0-9-]{36}$/i.test(editId), 400, 'Identificação da edição inválida.');
     return update(state => {
       const team = rehearsal ? { id:rehearsalTeam.id, version:'teste', person:rehearsalPerson(token) } : teamSession(state,token);
+      if (rehearsal && !releasing) assertRehearsalEnabled(state);
       const scope = rehearsal ? (state.rehearsal ||= {}) : state;
       const key = deliveryKey(team,delivery);
       const owner = editOwner(token);
@@ -431,10 +431,26 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
     };
   }
 
+  function assertRehearsalEnabled(state) {
+    check(rehearsalEnabled(state), 403, 'O trio de teste está desativado.');
+  }
+
+  function rehearsalAdminView(state) {
+    if (!rehearsalEnabled(state)) return { rehearsalEnabled:false };
+    const expires = clock() + 24 * 3600_000;
+    return {
+      rehearsalEnabled:true,
+      rehearsalAccess:ticket({ role:'rehearsal-invite', expires }),
+      rehearsalReviewerAccess:ticket({ role:'rehearsal-reviewer', expires }),
+      rehearsalPreview:{ ...rehearsalView(state), sheet:state.rehearsal?.sheet || null },
+    };
+  }
+
   async function rehearse(action, token, body) {
     if (action === 'rehearsal-reviewer') {
       const access = readTicket(token,['rehearsal-reviewer','rehearsal-invite']);
       const { state } = await load(rehearsalEvent);
+      assertRehearsalEnabled(state);
       return { missions, criteria, status:'aberta', name:'Parecerista de teste', readOnly:access.role !== 'rehearsal-reviewer',
         teams:[{ ...rehearsalView(state), sheet:state.rehearsal?.sheet || null }] };
     }
@@ -443,12 +459,14 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
       check(body.team === rehearsalTeam.id, 400, 'Trio de teste inválido.');
       const sheet = gradeSheet(body);
       return update(state => {
+        assertRehearsalEnabled(state);
         (state.rehearsal ||= {}).sheet = sheet;
         return { sheet };
       }, rehearsalEvent);
     }
     if (['rehearsal-access','rehearsal-login'].includes(action)) {
       const invite = readTicket(token,'rehearsal-invite');
+      assertRehearsalEnabled((await load(rehearsalEvent)).state);
       if (action === 'rehearsal-access') return { members:rehearsalTeam.members };
       check(rehearsalTeam.members.some(person => person.id === body.memberId), 400, 'Escolha um integrante do trio de teste.');
       check(Number(body.birthYear) === 2000, 401, 'Use o ano de teste 2000.');
@@ -458,9 +476,11 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
       return manageDeliveryEdit(token,body,action === 'rehearsal-release-delivery',true);
     }
     const person = rehearsalPerson(token);
-    if (action === 'rehearsal-status') return { ...rehearsalView((await load(rehearsalEvent)).state), missions,
-      signedInMemberId:person.id, presentationOpen:true, presentationOpensAt,
-    };
+    if (action === 'rehearsal-status') {
+      const { state } = await load(rehearsalEvent);
+      assertRehearsalEnabled(state);
+      return { ...rehearsalView(state), missions, signedInMemberId:person.id, presentationOpen:true, presentationOpensAt };
+    }
     const presentation = action === 'rehearsal-submit-presentation';
     check(presentation || action === 'rehearsal-submit-video', 400, 'Ação inválida.');
     const mission = missions.find(item => item.id === body.missionId);
@@ -470,6 +490,7 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
     check(url, 400, presentation ? 'Informe um link HTTPS para a apresentação.' : 'Informe o link HTTPS de um vídeo do YouTube.');
     return update(state => {
       readTicket(token,'rehearsal-session');
+      assertRehearsalEnabled(state);
       const rehearsal = state.rehearsal ||= { videos:{} };
       const videos = rehearsal.videos ||= {};
       const previous = presentation ? rehearsal.presentation : videos[mission.id];
@@ -510,10 +531,24 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
       }
       if (typeof action === 'string' && action.startsWith('admin-')) {
         readTicket(token, 'admin');
-        if (action === 'admin-status') return send(200, adminView((await load()).state));
+        if (action === 'admin-status') {
+          const [{ state }, { state:test }] = await Promise.all([load(),load(rehearsalEvent)]);
+          return send(200, { ...adminView(state), ...rehearsalAdminView(test) });
+        }
+        if (action === 'admin-rehearsal') {
+          check(typeof body.enabled === 'boolean', 400, 'Escolha ativar ou desativar o trio de teste.');
+          return send(200, await update(state => {
+            const test = state.rehearsal ||= {};
+            if (rehearsalEnabled(state) === body.enabled) return { unchanged:true, result:rehearsalAdminView(state) };
+            test.enabled = body.enabled;
+            if (!test.enabled) delete test.deliveryEdits;
+            return rehearsalAdminView(state);
+          }, rehearsalEvent));
+        }
         if (action === 'admin-final-results') {
           const [{ state }, { state:test }] = await Promise.all([load(),load(rehearsalEvent)]);
-          const sheet = test.rehearsal?.sheet;
+          const testEnabled = rehearsalEnabled(test);
+          const sheet = testEnabled ? test.rehearsal?.sheet : null;
           let rank = null;
           const result = tally(state);
           const teams = result.map((entry,i) => {
@@ -525,7 +560,8 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
           });
           return send(200, { status:state.status, criteria, reviewerCount:reviewerIds.length, teams,
             rehearsal:sheet ? { ...averageScores([sheet]), savedAt:sheet.savedAt } : null,
-            rehearsalReviewerAccess:ticket({ role:'rehearsal-reviewer', expires:clock() + 24 * 3600_000 }),
+            rehearsalTeam:testEnabled ? { ...rehearsalTeam, done:Number(Boolean(sheet)), reviewerCount:1 } : null,
+            rehearsalReviewerAccess:testEnabled ? ticket({ role:'rehearsal-reviewer', expires:clock() + 24 * 3600_000 }) : null,
           });
         }
         if (action === 'admin-finalists') {

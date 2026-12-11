@@ -7,6 +7,7 @@
   const sections = { controle:'Controle', pessoas:'Pessoas', respostas:'Respostas', estatisticas:'Estatísticas' };
   let token = sessionStorage.getItem(adminKey);
   let current;
+  let rehearsal;
   let roster;
   let screen = 'controle';
   let stage = 0;
@@ -16,7 +17,11 @@
   let draftGroups;
   let editingAssignments;
   const participantLink = new URL('./imersao.html?area=trio', location.href).href;
-  const api = (action, fields) => request(action, token, fields);
+  async function api(action, fields) {
+    const data = await request(action, token, fields);
+    if (action === 'admin-status' || action === 'admin-rehearsal') rehearsal = data;
+    return data;
+  }
 
   function notify(message, error = false) {
     feedback.textContent = message;
@@ -104,16 +109,20 @@
   }
 
   function rehearsalSection() {
-    if (!current.rehearsalAccess) return '';
-    return `<section id="teste-mastertech"><h2>Trio de teste · Mastertech</h2>
-      <p class="cap">Escolha Pessoa 1, Pessoa 2 ou Pessoa 3 e use o ano 2000. As três missões e a apresentação estão disponíveis para o teste.</p>
-      <div class="row"><a class="btn" href="${e(link('rehearsal-team',current.rehearsalAccess))}" target="_blank" rel="noopener noreferrer">Abrir formulário de teste</a>
-      ${rehearsalReviewerLink()}</div></section>`;
+    const enabled = rehearsal?.rehearsalEnabled === true;
+    return `<section id="teste-mastertech">
+      <div class="imersao-test-head"><h2>Trio de teste · Mastertech</h2>
+        <button class="imersao-test-switch" type="button" role="switch" aria-label="Trio de teste · Mastertech"
+          aria-checked="${enabled}" data-action="toggle-rehearsal"><span aria-hidden="true"></span>${enabled ? 'Ativo' : 'Desativado'}</button>
+      </div>
+      ${enabled ? `<p class="cap">Escolha Pessoa 1, Pessoa 2 ou Pessoa 3 e use o ano 2000.</p>
+      <div class="row"><a class="btn" href="${e(link('rehearsal-team',rehearsal.rehearsalAccess))}" target="_blank" rel="noopener noreferrer">Abrir formulário de teste</a>
+      ${rehearsalReviewerLink()}</div>` : ''}</section>`;
   }
 
   function rehearsalReviewerLink() {
-    return current.rehearsalReviewerAccess
-      ? `<a class="btn ghost" href="${e(link('rehearsal-reviewer',current.rehearsalReviewerAccess))}" target="_blank" rel="noopener noreferrer">Parecerista de teste</a>`
+    return rehearsal?.rehearsalReviewerAccess
+      ? `<a class="btn ghost" href="${e(link('rehearsal-reviewer',rehearsal.rehearsalReviewerAccess))}" target="_blank" rel="noopener noreferrer">Parecerista de teste</a>`
       : '';
   }
 
@@ -132,7 +141,7 @@
           <button class="alink" type="button" data-instructions="${mission.id}">Editar missão</button></div></td>
       </tr>`;
     }).join('');
-    return `<section><div class="row"><a class="btn ghost" href="#links">Trios</a><a class="btn ghost" href="#pareceristas">Pareceristas</a>${current.rehearsalAccess ? '<a class="btn ghost" href="#teste-mastertech">Trio de teste</a>' : ''}</div>
+    return `<section><div class="row"><a class="btn ghost" href="#links">Trios</a><a class="btn ghost" href="#pareceristas">Pareceristas</a><a class="btn ghost" href="#teste-mastertech">Trio de teste</a></div>
       <h2>Liberação das etapas</h2><div class="tbl"><table class="ctl">
       <colgroup><col class="c-et"><col class="c-ch"><col class="c-en"><col class="c-ul"><col class="c-ac"></colgroup>
       <thead><tr><th>Etapa</th><th>Situação</th><th>Envios</th><th>Último envio</th><th>Ações</th></tr></thead><tbody>${rows}</tbody>
@@ -314,6 +323,12 @@
     if (reopen && !confirm(`Liberar ${current.missions[stage].title} para o Trio ${reopen} por 30 minutos?`)) return;
     if (!action && copyTeam === undefined && !copyReviewer && !reopen && !detail && !play) return;
     run(button, async () => {
+      if (action === 'toggle-rehearsal') {
+        const { rehearsalEnabled } = await api('admin-rehearsal', { enabled:button.getAttribute('aria-checked') !== 'true' });
+        render();
+        view.querySelector('[data-action="toggle-rehearsal"]').focus({ preventScroll:true });
+        return notify(rehearsalEnabled ? 'Trio de teste ativado.' : 'Trio de teste desativado.');
+      }
       if (action === 'load-finalists') {
         if (!roster) roster = (await api('admin-finalists')).finalists;
         editingAssignments = new Map(composition().flatMap(team => team.people.map(person => [person.id,team.id])));
