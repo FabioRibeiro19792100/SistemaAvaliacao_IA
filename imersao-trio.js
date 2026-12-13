@@ -231,7 +231,10 @@
     const requirements = !readonly && field.requirements;
     const uploadHelp = !readonly && field.uploadHelp;
     const folder = help && current.driveFolder;
-    const folderLink = folder ? `<a class="linkbtn" href="${e(folder)}" target="_blank" rel="noopener noreferrer">${uploadHelp ? 'Abrir pasta do trio <span aria-hidden="true">↗</span>' : 'Abrir pasta do trio no Drive'}</a>` : '';
+    const folderLabel = simulateAccess ? 'Abrir pasta de teste' : uploadHelp ? 'Abrir pasta do trio' : 'Abrir pasta do trio no Drive';
+    const folderLink = folder ? `<a class="linkbtn" href="${e(folder)}" target="_blank" rel="noopener noreferrer">${folderLabel}${uploadHelp ? ' <span aria-hidden="true">↗</span>' : ''}</a>` : '';
+    const uploadInstructions = simulateAccess ? (folder ? 'Faça o upload na pasta de teste da Mastertech, no Google Drive.' :
+      'Pasta de teste indisponível. Confira o trio de teste no painel.') : uploadHelp;
     const descriptions = [requirements && `${id}-requirements`,help && `${id}-help`].filter(Boolean).join(' ');
     const control = field.type === 'textarea'
       ? `<textarea id="${id}" name="${field.key}" maxlength="${field.max}" required>${e(value)}</textarea>`
@@ -241,8 +244,8 @@
       ${requirements ? `<ul class="help team-video-requirements" id="${id}-requirements">
         ${requirements.map(item => `<li>${icon(item.icon)}<span>${e(item.text)}</span></li>`).join('')}
         ${uploadHelp ? `<li>${icon('pastaUpload')}<div class="team-drive-upload">
-          <p class="help">${e(uploadHelp)}</p>
-          <div class="team-drive-permissions"><p class="help">Mantenha as permissões da pasta.</p>${folderLink}</div>
+          <p class="help">${e(uploadInstructions)}</p>
+          ${!simulateAccess || folder ? `<div class="team-drive-permissions"><p class="help">Mantenha as permissões da pasta.</p>${folderLink}</div>` : ''}
         </div></li>` : ''}
       </ul>` : ''}
       ${help ? `<p class="help${uploadHelp ? ' team-drive-copy' : ''}" id="${id}-help">${uploadHelp ? icon('copiar') : ''}<span>${e(help)}</span></p>` : ''}
@@ -435,6 +438,7 @@
         simulatedGroups = teams;
         const firstMission = data.missions[0];
         simulatedDeliveries = {
+          driveFolder:data.rehearsalPreview?.driveFolder,
           missions:data.missions.map((mission,i) => i ? {
             title:`Entrega ${i + 1}`, day:mission.day, opensAt:mission.opensAt, locked:true,
           } : firstMission),
@@ -450,7 +454,7 @@
       } else {
         const team = teams.find(group => group.id === params.get('trio')) || teams[0];
         current = {
-          id:team.members.length ? team.id : null, members:team.members, missions:data.missions,
+          id:team.members.length ? team.id : null, members:team.members, missions:data.missions, driveFolder:team.driveFolder,
           videos:data.missions.map(mission => ({ open:true, materials:data.materials[mission.id] })),
           presentationOpensAt:data.presentationOpensAt, presentationOpen:true,
         };

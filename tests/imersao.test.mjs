@@ -143,6 +143,8 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   assert.deepEqual(availableFinalists.proposal, assignments);
   const configured = await call('admin-status', admin());
   assert.ok(configured.teams.every(team => !team.link));
+  assert.equal(configured.teams[0].driveFolder, 'https://drive.google.com/drive/folders/PastaTrioTeste1');
+  assert.equal(configured.rehearsalPreview.driveFolder, 'https://drive.google.com/drive/folders/PastaMastertechTeste');
   assert.equal(configured.rehearsalReviewers.length,6);
   assert.equal(new Set(configured.rehearsalReviewers.map(reviewer => reviewer.link)).size,6);
   const testInvite = { token:configured.rehearsalAccess };

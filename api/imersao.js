@@ -337,7 +337,7 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
         accepting:state.status === 'preparacao' && now >= Date.parse(mission.opensAt) && now < Date.parse(mission.closesAt),
       })), criteria, status:state.status, materials:state.materials,
       teams:teamIds.map(id => ({
-        ...addLink('team', id, state.teams[id] || {}), videos:videoViews(state, id),
+        ...addLink('team', id, state.teams[id] || {}), videos:videoViews(state, id), driveFolder:teamDriveFolder(id),
         reviews:reviewerIds.map(reviewer => Boolean(state.grades[`${reviewer}:${id}`])),
         presentation:presentationView(state,id),
       })),
@@ -553,7 +553,7 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
       rehearsalAccess:ticket({ role:'rehearsal-invite', expires }),
       rehearsalReviewerAccess:reviewers[0].link,
       rehearsalReviewers:reviewers,
-      rehearsalPreview:{ ...rehearsalView(state), sheet:rehearsalSheet(state,'1') || null },
+      rehearsalPreview:{ ...rehearsalView(state), driveFolder:teamDriveFolder(rehearsalTeam.id), sheet:rehearsalSheet(state,'1') || null },
     };
   }
 
