@@ -24,6 +24,7 @@
   app.querySelector('#layoutSplit .parecer-box').hidden = true;
   app.querySelector('#layoutSplit .aval-progress-meta').hidden = true;
   for (const section of app.querySelectorAll('.aval-header-shell, #layoutSeq, #splitAttachmentWorkspace')) section.inert = true;
+  for (const id of ['resultsStatsDrawer','resultsDrawerBackdrop','loadingNudge']) document.getElementById(id)?.remove();
   const saveButton = document.getElementById('btnSalvarAvaliacao');
   saveButton.removeAttribute('onclick');
   saveButton.type = 'submit';
@@ -50,7 +51,7 @@
     } catch {}
   }
   const drawer = document.createElement('dialog');
-  drawer.className = 'results-stats-drawer imersao-member-drawer open';
+  drawer.className = 'imersao-member-drawer';
   drawer.setAttribute('aria-labelledby','imersaoProfileName');
   document.body.append(drawer);
   const { escape:esc, date, request } = Imersao;
@@ -87,7 +88,13 @@
     return `<article class="imersao-mission" data-mission="${video.id}">
       <header><div><h3>${esc(mission?.title)}</h3>${video.submittedBy ? `<p>${esc(video.submittedBy)}</p>` : ''}</div>
         ${action}</header>
-      <div class="imersao-delivery">${deliveryAnswers(video)}</div></article>`;
+      <div class="imersao-delivery">${deliveryAnswers(video)}${accessibilityStatus(video)}</div></article>`;
+  }
+
+  function accessibilityStatus(delivery) {
+    return delivery.checklist === true
+      ? '<span class="imersao-accessibility-confirmed"><i class="ti ti-check" aria-hidden="true"></i>Acessibilidade confirmada pelo trio</span>'
+      : '';
   }
 
   function deliveryAnswers(video) {
@@ -166,7 +173,7 @@
       <div class="imersao-delivery-media"><div role="status">Carregando a entrega…</div></div>
       <div class="imersao-delivery imersao-delivery-answers">
         <section><h4>Envio</h4><p>${esc([delivery.submittedBy,date(delivery.submittedAt)].filter(Boolean).join(' · '))}</p>
-          ${delivery.checklist === true ? '<span class="imersao-accessibility-confirmed"><i class="ti ti-check" aria-hidden="true"></i>Acessibilidade confirmada pelo trio</span>' : ''}</section>
+          ${accessibilityStatus(delivery)}</section>
         ${deliveryAnswers(delivery)}
       </div>
     </div>`;
@@ -214,7 +221,7 @@
   function memberList(team) {
     return `<ul class="imersao-member-list" id="imersao-members-${team.id}">
       ${team.members.map(person => `<li><button type="button" data-action="profile" data-team="${team.id}"
-        data-member="${esc(person.id)}" aria-haspopup="dialog" title="${esc(person.name)}"><span>${esc(person.name)}</span></button></li>`).join('')}
+        data-member="${esc(person.id)}" aria-haspopup="dialog" title="${esc(Imersao.titleCase(person.name))}"><span>${esc(Imersao.titleCase(person.name))}</span></button></li>`).join('')}
     </ul>`;
   }
 
@@ -255,8 +262,8 @@
     const team = current.teams.find(item => item.id === teamId);
     const person = team?.members.find(item => item.id === memberId);
     if (!person) return;
-    drawer.innerHTML = `<div class="results-drawer-head"><div><h2 class="workshop-evidence-title" id="imersaoProfileName">${esc(person.name)}</h2><div class="imersao-profile-meta"></div></div>
-      <form method="dialog"><button class="btn btn-secondary btn-sm" type="submit" autofocus>Fechar</button></form></div>
+    drawer.innerHTML = `<header class="imersao-delivery-head"><div><h2 id="imersaoProfileName">${esc(Imersao.titleCase(person.name))}</h2><div class="imersao-profile-meta"></div></div>
+      <form method="dialog"><button class="imersao-media-action" type="submit" aria-label="Fechar" autofocus>×</button></form></header>
       <div class="results-drawer-body" aria-live="polite">Carregando perfil…</div>`;
     drawer.showModal();
     const body = drawer.querySelector('.results-drawer-body');
@@ -299,7 +306,9 @@
     identity.querySelector('b').textContent = current?.name || '';
     identity.hidden = !current?.name;
     const assignments = rehearsal ? teams : teams.filter(item => item.id !== 'mastertech');
-    document.getElementById('reviewerQueueProgress').textContent = team ? `${assignments.filter(item => item.sheet).length} de ${assignments.length} avaliados` : '';
+    const completed = assignments.filter(item => item.sheet).length;
+    const percentage = assignments.length ? Math.round(100 * completed / assignments.length) : 0;
+    document.getElementById('reviewerQueueProgress').textContent = team ? `${completed} de ${assignments.length} avaliados (${percentage}%)` : '';
     document.getElementById('reviewerQueueList').innerHTML = teams.map(item => `<div class="imersao-queue-trio"><button type="button"
       class="reviewer-queue-item${item.id === team.id ? ' active' : ''}${item.sheet ? ' completed' : ''}"
       data-action="select-team" data-team="${item.id}" aria-expanded="${item.id === team.id}">

@@ -170,6 +170,10 @@ module.exports = async function workshop(req, res) {
       if (!process.env.WORKSHOP_ADMIN_KEY || adminKey !== process.env.WORKSHOP_ADMIN_KEY) return json(res, 401, { error:'Senha administrativa inválida.' });
       return json(res, 200, { adminToken:createAdminToken() });
     }
+    if (action === 'admin-session') {
+      if (!readAdminToken(adminToken)) return json(res, 401, { error:'Acesso administrativo inválido.' });
+      return json(res, 200, { ok:true });
+    }
     if (['admin-status', 'set-activity', 'provision'].includes(action)) {
       const authenticated = !!readAdminToken(adminToken) || (!!process.env.WORKSHOP_ADMIN_KEY && adminKey === process.env.WORKSHOP_ADMIN_KEY);
       if (!authenticated) return json(res, 401, { error:'Acesso administrativo inválido.' });

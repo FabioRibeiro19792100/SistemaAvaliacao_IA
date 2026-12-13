@@ -19,17 +19,18 @@
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=DM+Serif+Display&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.34.1/dist/tabler-icons.min.css">
 <script src="./vendor/chart.umd.js"></script>
 <script src="./vendor/xlsx.full.min.js"></script>
 <script src="./vendor/jszip.min.js"></script>
 <script src="./vendor/supabase.js"></script>
-<link rel="stylesheet" href="./imersao-integracao.css?v=20261213.3">
-<link rel="stylesheet" href="./admin-access.css?v=20261213.1">
+<link rel="stylesheet" href="./imersao-integracao.css?v=20261213.4">
+<link rel="stylesheet" href="./admin-access.css?v=20261213.2">
 <script defer src="./imersao-drive.js"></script>
 <script defer src="./imersao-client.js?v=20261213.2"></script>
 <script defer src="./imersao-youtube.js"></script>
-<script defer src="./imersao.js?v=20261213.3"></script>
+<script defer src="./imersao.js?v=20261213.4"></script>
 <script defer src="./imersao-resultado-final.js?v=20261213.1"></script>
 <style>
 /* ══════════════════════════════════════════════
@@ -1998,183 +1999,10 @@ tr:hover td.sticky{background:#FAFAFA}
 #overlayAuth .admin-access-card{display:grid;border:1px solid #E6E2F2;border-top:4px solid #6A48F0;border-radius:0}
 .auth-error{min-height:18px;font-size:12px;color:#D93025;margin-top:8px}
 .auth-helper{font-size:12px;color:var(--text-secondary);margin-top:4px}
-.login-view{min-height:100%;padding:0 !important;display:none;align-items:center;justify-content:center;background:linear-gradient(180deg,#FBFCFE 0%,#F3F5F8 100%)}
+.login-view{min-height:100%;display:none;align-items:center;justify-content:center;padding:24px!important;background:#F7F5FC}
 .login-view.active{display:flex}
-.login-card{width:min(440px,calc(100vw - 48px));background:#fff;border:1px solid #E6E8EE;border-radius:18px;box-shadow:0 18px 48px rgba(15,23,42,.08);padding:42px 44px 30px;display:flex;flex-direction:column;gap:20px}
-.login-mark{width:58px;height:58px;border-radius:18px;background:#EAF2FF;color:#1A73E8;display:flex;align-items:center;justify-content:center;margin:0 auto 6px}
-.login-mark i{font-size:28px}
-.login-title{text-align:center;font-size:24px;font-weight:700;color:#202124;line-height:1.15}
-.login-sub{text-align:center;font-size:13.5px;color:#9AA0A6;margin-top:-8px}
-.login-field{width:100%;box-sizing:border-box;padding:16px 18px;text-align:center;font-size:18px;font-weight:600;line-height:1.1;letter-spacing:.22em;border:1px solid #DADCE0;border-radius:12px;background:#fff;color:#202124;outline:none;transition:border-color .15s, box-shadow .15s}
-.login-field:focus{border-color:#1A73E8;box-shadow:0 0 0 3px rgba(26,115,232,.12)}
-.login-field::placeholder{letter-spacing:.18em;color:#9AA0A6}
-.login-btn{justify-content:center;height:54px;border-radius:12px;font-size:16px;font-weight:600}
-.login-foot{padding-top:18px;border-top:1px solid #ECEFF3;text-align:center;font-size:12px;color:#BDC1C6;letter-spacing:.08em;text-transform:uppercase}
-.login-foot strong{color:#202124;font-weight:700;letter-spacing:.04em;margin-left:6px}
-#view-login.login-view{
-  position:relative;
-  isolation:isolate;
-  min-height:100%;
-  padding:48px!important;
-  background:#F7F5FC;
-  overflow:hidden;
-}
-#view-login.login-view::before{
-  content:"";
-  position:absolute;
-  inset:0 50% 0 0;
-  z-index:-2;
-  background:#230D56;
-}
-#view-login.login-view::after{
-  content:"";
-  position:absolute;
-  right:calc(50% - 118px);
-  top:-102px;
-  z-index:-1;
-  width:260px;
-  height:260px;
-  border:44px solid transparent;
-  border-radius:50%;
-  background:repeating-conic-gradient(from 4deg,#BCFF4D 0 4deg,transparent 4deg 12deg,#8464F3 12deg 17deg,transparent 17deg 25deg,#D400A8 25deg 30deg,transparent 30deg 38deg) border-box;
-  opacity:.94;
-}
-#view-login .login-card{
-  position:relative;
-  z-index:1;
-  display:grid;
-  grid-template-columns:minmax(0,1fr) minmax(390px,1fr);
-  width:min(1040px,calc(100vw - 96px));
-  min-height:530px;
-  padding:0;
-  gap:0;
-  overflow:hidden;
-  border:1px solid rgba(35,13,86,.12);
-  border-radius:0;
-  background:#fff;
-  box-shadow:0 26px 70px rgba(23,9,68,.18);
-}
-#view-login .login-brand-panel{
-  position:relative;
-  display:flex;
-  flex-direction:column;
-  justify-content:flex-end;
-  min-width:0;
-  padding:54px 58px;
-  overflow:hidden;
-  background:#230D56;
-  color:#fff;
-}
-#view-login .login-brand-panel::after{
-  content:"";
-  position:absolute;
-  left:58px;
-  bottom:154px;
-  width:78px;
-  height:4px;
-  background:#BCFF4D;
-}
-#view-login .login-brand-meta{
-  position:absolute;
-  left:58px;
-  top:46px;
-  display:flex;
-  flex-wrap:wrap;
-  gap:6px 16px;
-  max-width:calc(100% - 116px);
-  color:#D9CCFF;
-  font-size:13px;
-  font-weight:500;
-}
-#view-login .login-brand-meta strong{color:#BCFF4D;font-size:14px;font-weight:650}
-#view-login .login-title{
-  max-width:520px;
-  margin-bottom:70px;
-  color:#fff;
-  text-align:left;
-  font-size:40px;
-  font-weight:600;
-  line-height:1.06;
-  letter-spacing:-.025em;
-}
-#view-login .login-sub{
-  max-width:440px;
-  margin:0;
-  color:#D9CCFF;
-  text-align:left;
-  font-size:15px;
-  line-height:1.5;
-}
-#view-login .login-access-panel{
-  display:flex;
-  flex-direction:column;
-  justify-content:center;
-  min-width:0;
-  padding:54px 48px 38px;
-  background:#fff;
-}
-#view-login .login-access-eyebrow{
-  color:#6A48F0;
-  font-size:12px;
-  font-weight:700;
-  letter-spacing:.1em;
-  text-transform:uppercase;
-}
-#view-login .login-access-title{
-  margin:8px 0 8px;
-  color:#170944;
-  font-size:26px;
-  font-weight:650;
-  line-height:1.15;
-}
-#view-login .login-access-copy{margin:0 0 28px;color:#655E79;font-size:14px;line-height:1.45}
-#view-login .login-mark{
-  width:48px;
-  height:48px;
-  margin:0 0 22px;
-  border-radius:0;
-  background:#BCFF4D;
-  color:#230D56;
-}
-#view-login .login-mark i{font-size:23px}
-#view-login .login-field{
-  padding:15px 16px;
-  border:1px solid #CFC8DF;
-  border-bottom:2px solid #655E79;
-  border-radius:0;
-  color:#170944;
-}
-#view-login .login-field:focus{border-color:#6A48F0;box-shadow:0 0 0 2px rgba(106,72,240,.14)}
-#view-login .login-btn{
-  height:52px;
-  border:1px solid #BCFF4D;
-  border-radius:0;
-  background:#BCFF4D;
-  color:#170944;
-  box-shadow:none;
-  font-weight:700;
-}
-#view-login .login-btn:hover{border-color:#A8EE31;background:#A8EE31;color:#170944}
-#view-login .login-foot{
-  margin-top:28px;
-  padding-top:18px;
-  border-top:1px solid #E9E5F1;
-  color:#9B94AA;
-  text-align:left;
-  font-size:10.5px;
-}
-#view-login .login-foot strong{color:#170944}
-@media (max-width:820px){
-  #view-login.login-view{align-items:flex-start;padding:20px!important;background:#230D56;overflow-y:auto}
-  #view-login.login-view::before,#view-login.login-view::after{display:none}
-  #view-login .login-card{grid-template-columns:1fr;width:min(560px,100%);min-height:0;margin:auto}
-  #view-login .login-brand-panel{min-height:230px;padding:38px 34px 32px}
-  #view-login .login-brand-panel::after{left:34px;bottom:88px;width:58px}
-  #view-login .login-brand-meta{position:static;max-width:none;margin-bottom:54px}
-  #view-login .login-title{margin-bottom:38px;font-size:31px}
-  #view-login .login-sub{font-size:13.5px}
-  #view-login .login-access-panel{padding:36px 34px 30px}
-}
+#view-login .admin-access-card{margin:auto;box-shadow:0 16px 48px rgba(23,9,68,.12)}
+#view-login .login-foot{margin:0;padding-top:12px;border-top:1px solid #E6E2F2;color:#4A4466;font-size:13px}
 .admin-fab{position:fixed;right:20px;bottom:18px;width:38px;height:38px;border-radius:999px;border:1px solid #DADCE0;background:#fff;color:#5F6368;display:none;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(15,23,42,.08);cursor:pointer;z-index:140;transition:all .15s}
 .admin-fab:hover{color:#1A73E8;border-color:#AECBFA;background:#F8FBFF}
 .admin-fab i{font-size:16px}
@@ -5250,29 +5078,22 @@ body:has(#view-avaliacao.reviewer-direct-mode.active) #btnProximaPendente{displa
 <div id="appScroll">
 
 <div class="view login-view active" id="view-login">
-  <div class="login-card">
-    <section class="login-brand-panel" aria-label="Maratona de IA">
-      <div class="login-brand-meta">
-        <strong>Maratona de IA</strong>
-        <span>Academia LED Globo</span>
-        <span>Seleção 2026</span>
-      </div>
-      <h1 class="login-title">Sistema de Avaliação de Candidaturas</h1>
-      <p class="login-sub">Ambiente administrativo para acompanhamento e avaliação da Maratona de IA.</p>
-    </section>
-    <section class="login-access-panel" aria-label="Acesso administrativo">
-      <div class="login-mark"><i class="ti ti-lock"></i></div>
-      <div class="login-access-eyebrow">Área administrativa</div>
-      <div class="login-access-title">Acesse o sistema</div>
-      <p class="login-access-copy">Informe a senha de acesso para continuar.</p>
-      <div>
-        <input type="password" id="loginPassword" class="login-field" aria-label="Senha do sistema" autocomplete="current-password" aria-describedby="loginError" placeholder="••••••" onkeydown="if(event.key==='Enter')submitViewerLogin()">
-        <div class="auth-error" id="loginError" style="text-align:center;margin-top:10px"></div>
-      </div>
-      <button class="btn btn-primary login-btn" type="button" onclick="submitViewerLogin()">Entrar</button>
-      <div class="login-foot">Desenvolvido por <strong>Mastertech</strong></div>
-    </section>
-  </div>
+  <section class="admin-access-card" aria-labelledby="systemLoginTitle">
+    <header class="admin-access-head">
+      <span class="admin-access-mark" aria-hidden="true"></span>
+      <span class="admin-access-label">Área administrativa</span>
+      <h1 class="admin-access-title" id="systemLoginTitle">Sistema de Avaliação</h1>
+      <p class="admin-access-copy">Maratona de IA · Academia LED Globo</p>
+    </header>
+    <form class="admin-access-fields" onsubmit="event.preventDefault();submitViewerLogin()">
+      <label class="admin-access-field-label" for="loginPassword">Senha do sistema
+        <input type="password" id="loginPassword" class="admin-access-field" required autocomplete="current-password" aria-describedby="loginError">
+      </label>
+      <div class="auth-error" id="loginError" role="status" aria-live="polite"></div>
+      <div class="admin-access-actions"><button class="btn admin-access-submit" type="submit">Entrar</button></div>
+    </form>
+    <p class="login-foot">Desenvolvido por <strong>Mastertech</strong></p>
+  </section>
 </div>
 
 <!-- ═══════════════════════════════════════════════
@@ -6572,7 +6393,7 @@ body:has(#view-avaliacao.reviewer-direct-mode.active) #btnProximaPendente{displa
 </div>
 
 <div class="notify" id="notify"></div>
-<div class="loading-nudge" id="loadingNudge">Abrindo próxima avaliação...</div>
+<div class="loading-nudge" id="loadingNudge"></div>
 <button class="admin-fab" id="adminAccessFab" type="button" title="Liberar área admin" onclick="requestAdminAccess()">
   <i class="ti ti-lock"></i>
 </button>
@@ -6694,7 +6515,7 @@ const BANCA_INITIAL_SCORE_KEY = 'maratonaia_banca_include_initial_score_v1';
 const WORKSHOP_ROSTER_KEY = 'maratona-ia-workshop-roster-v1';
 const FINAL_SELECTION_LIMIT = 15;
 const ADMIN_VIEWS = ['pareceristas', 'auditoria', 'config', 'workshop'];
-const VIEWER_VIEWS = ['dashboard', 'resultados', 'selecionados', 'banca', 'finalistas', 'resultado-final', 'portal', 'avaliacao'];
+const VIEWER_VIEWS = ['dashboard', 'resultados', 'selecionados', 'banca', 'finalistas', 'portal', 'avaliacao'];
 const RESULTS_VIEW_TEMPORARILY_HIDDEN = false;
 
 // ═══ ESTADO ═══════════════════════════════════════════════
@@ -6800,8 +6621,27 @@ function parseBrDateTime(value) {
 }
 
 function hydrateAccessRole() {
-  const localHosts = new Set(['localhost', '127.0.0.1', '::1']);
-  accessRole = localHosts.has(window.location.hostname) ? 'admin' : 'guest';
+  if (isLocalRuntime()) {
+    accessRole = 'admin';
+    return;
+  }
+  try {
+    const savedRole = sessionStorage.getItem(ACCESS_ROLE_KEY);
+    if (savedRole !== 'viewer' && savedRole !== 'admin') return;
+    accessRole = 'viewer';
+    const adminToken = savedRole === 'admin' && sessionStorage.getItem(WORKSHOP_ADMIN_SESSION);
+    if (!adminToken) return;
+    void systemWorkshopApi({ action:'admin-session', adminToken }).then(() => {
+      if (sessionStorage.getItem(WORKSHOP_ADMIN_SESSION) !== adminToken) return;
+      accessRole = 'admin';
+      applyAccessUi();
+    }).catch(error => {
+      if (error.status === 401 && sessionStorage.getItem(WORKSHOP_ADMIN_SESSION) === adminToken) {
+        sessionStorage.removeItem(WORKSHOP_ADMIN_SESSION);
+        persistAccessRole();
+      }
+    });
+  } catch {}
 }
 
 function applyAvaliacaoScale(scale = 1) {
@@ -7133,6 +6973,10 @@ function showView(v, opts = {}) {
   }
 
   if (v === 'banca' || v === 'finalistas') bancaViewMode = v;
+  const address = new URL(location.href);
+  if (v === 'resultado-final') address.searchParams.set('etapa', 'resultado-final');
+  else if (address.searchParams.get('etapa') === 'resultado-final') address.searchParams.delete('etapa');
+  if (address.href !== location.href) history.replaceState(history.state, '', address);
   activateView(v);
   if (v === 'resultado-final') window.loadImersaoFinalResults?.();
 
@@ -16976,8 +16820,7 @@ function applyStartupRouteState() {
 }
 
 function preserveFinalResultsView() {
-  return currentActiveViewName() === 'resultado-final' ||
-    (__startupParams.get('etapa') === 'resultado-final' && currentActiveViewName() === 'login');
+  return currentActiveViewName() === 'resultado-final';
 }
 
 function showStartupRoute() {
@@ -16992,7 +16835,7 @@ function showStartupRoute() {
     showView('imersao');
     return;
   }
-  if (__startupParams.get('etapa') === 'resultado-final') {
+  if (new URLSearchParams(location.search).get('etapa') === 'resultado-final') {
     showView('resultado-final');
     return;
   }

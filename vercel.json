@@ -4,6 +4,10 @@
   "buildCommand": null,
   "outputDirectory": ".",
   "cleanUrls": false,
+  "headers": [
+    { "source": "/", "headers": [{ "key": "Cache-Control", "value": "no-store" }] },
+    { "source": "/(.*\\.html|checkin|fase1|fase2)", "headers": [{ "key": "Cache-Control", "value": "no-store" }] }
+  ],
   "rewrites": [
     { "source": "/checkin", "destination": "/workshop.html?atividade=checkin" },
     { "source": "/fase1", "destination": "/workshop.html?atividade=fase1" },
