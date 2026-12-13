@@ -5089,10 +5089,10 @@ body:has(#view-avaliacao.reviewer-direct-mode.active) #btnProximaPendente{displa
     </header>
     <form class="admin-access-fields" onsubmit="event.preventDefault();submitViewerLogin()">
       <label class="admin-access-field-label" for="loginPassword">Senha de visualização
-        <input type="password" id="loginPassword" class="admin-access-field" required autocomplete="current-password" aria-describedby="loginError">
+        <input type="password" id="loginPassword" class="admin-access-field" required disabled autocomplete="current-password" aria-describedby="loginError">
       </label>
       <div class="auth-error" id="loginError" role="status" aria-live="polite"></div>
-      <div class="admin-access-actions"><button class="btn admin-access-submit" type="submit">Entrar</button></div>
+      <div class="admin-access-actions"><button class="btn admin-access-submit" type="submit" disabled>Entrar</button></div>
     </form>
     <p class="login-foot">Desenvolvido por <strong>Mastertech</strong></p>
   </section>
@@ -6754,7 +6754,11 @@ function showLoginView(options = {}) {
   activateView('login');
   const input = document.getElementById('loginPassword');
   const error = document.getElementById('loginError');
-  if (input) input.value = '';
+  if (input) {
+    input.value = '';
+    input.disabled = false;
+    input.form.querySelector('button[type="submit"]').disabled = false;
+  }
   if (error) error.textContent = '';
   setTimeout(() => input?.focus(), 20);
 }
