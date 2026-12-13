@@ -9,9 +9,9 @@ window.ImersaoEntregas = (() => {
 
   function deliveriesButton(id, index = 0, iconOnly = false) {
     const label = id === 'mastertech' ? 'Ver entregas do Trio de teste · Mastertech' : `Ver entregas do Trio ${id}`;
-    return `<button class="imersao-deliveries-trigger${iconOnly ? ' is-icon' : ''}" type="button" data-deliveries="${e(id)}"
+    return `<button class="${iconOnly ? 'icon-btn' : 'imersao-deliveries-trigger'}" type="button" data-deliveries="${e(id)}"
       data-delivery-index="${index}" title="${e(label)}" aria-label="${e(label)}" aria-haspopup="dialog"
-      >${iconOnly ? '<i class="ti ti-files" aria-hidden="true"></i>' : 'Ver entregas'}</button>`;
+      >${iconOnly ? '<i class="ti ti-eye" aria-hidden="true"></i>' : 'Ver entregas'}</button>`;
   }
 
   function deliveryCard(team, title, delivery, index, isVideo) {

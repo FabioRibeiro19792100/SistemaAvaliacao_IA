@@ -11,20 +11,6 @@
   white-space:nowrap;
   cursor:pointer;
 }
-.imersao-deliveries-trigger.is-icon {
-  display:inline-grid;
-  place-items:center;
-  width:28px;
-  height:28px;
-  padding:0;
-  border:1px solid #d8e2f1;
-  border-radius:5px;
-  background:#fff;
-  color:#1558b0;
-  font-size:16px;
-  text-decoration:none;
-}
-.imersao-deliveries-trigger.is-icon:hover {background:#e8f0fe}
 .imersao-deliveries-trigger:disabled,.imersao-drawer-btn:disabled {opacity:.65;cursor:wait}
 .imersao-deliveries-trigger:focus-visible,.imersao-drawer-btn:focus-visible {outline:2px solid #6545e8;outline-offset:2px}
 .imersao-deliveries-drawer {

@@ -58,8 +58,7 @@
 #view-resultado-final .results-table{border-bottom:1px solid #C7CDD6}
 #view-resultado-final .results-criteria-floating-label{min-width:1200px}
 #view-resultado-final .res-leader-name{font-weight:600}
-#view-resultado-final .imersao-final-team-head{display:flex;align-items:center;gap:8px}
-#view-resultado-final .imersao-final-team-head button{flex:none}
+#view-resultado-final .res-name-actions{grid-template-columns:auto;width:auto}
 #view-resultado-final .imersao-final-members{margin:4px 0 0;padding:0;list-style:none}
 #view-resultado-final .team-member-line{color:#4B5563;white-space:normal;overflow-wrap:anywhere}
 #view-resultado-final .imersao-final-reviewer{color:#455366;font-size:12px;font-weight:600}

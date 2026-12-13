@@ -37,11 +37,10 @@
       const people = team.members.map(person => `<li class="team-member-line">${esc(contactReportTitleCase(person.name).replace(/\s+/g,' '))}</li>`).join('');
       return `<tr${testRow ? ' data-final-test-team' : ''}>
         <td class="sticky s0"><div class="res-rank-line"><span class="res-primary-rank">${team.rank ?? '—'}</span></div></td>
-        <td class="sticky s5"><div class="imersao-final-team-head"><div class="res-leader-name">
-          ${esc(team.label || `Trio ${team.id}`)}${team.proposed ? ' <span class="badge b-pend">Em revisão</span>' : ''}</div>
-          ${deliveriesButton(team.id,0,true)}</div>
+        <td class="sticky s5"><div class="res-leader-head"><div class="res-leader-identity">
+          <div class="res-leader-name">${esc(team.label || `Trio ${team.id}`)}${team.proposed ? ' <span class="badge b-pend">Em revisão</span>' : ''}</div>
           ${people ? `<ul class="team-members imersao-final-members">${people}</ul>` : '<div class="team-members team-member-line">Aguardando composição</div>'}
-        </td>
+        </div><div class="res-name-actions">${deliveriesButton(team.id,0,true)}</div></div></td>
         <td>${testRow ? `<button class="imersao-final-fichas" type="button" data-test-reviewers="${count}" aria-expanded="${reviewerDetailsOpen}"
           aria-controls="imersaoFinalReviewerRows" aria-label="${count} fichas de teste · ${reviewerDetailsOpen ? 'Ocultar pareceristas' : 'Ver pareceristas'}"><span>${count} <i class="ti ti-chevron-down" aria-hidden="true"></i></span>
           <span class="imersao-final-fichas-label">${reviewerDetailsOpen ? 'Ocultar pareceristas' : 'Ver pareceristas'}</span></button>` : count}</td>
