@@ -34,8 +34,11 @@ variáveis do projeto.
 - Aplicar a migração `20261210121932_add_imersao_2026.sql`, que adiciona uma
   tabela exclusiva e o bucket privado `imersao-2026`.
 - Configurar `SUPABASE_URL`, `SUPABASE_SECRET_KEY` (ou
-  `SUPABASE_SERVICE_ROLE_KEY`), `IMERSAO_ADMIN_KEY`
+  `SUPABASE_SERVICE_ROLE_KEY`), `SYSTEM_ADMIN_PASSWORD`
   e `IMERSAO_SESSION_SECRET` (pelo menos 32 caracteres aleatórios).
+- Configurar `IMERSAO_RESULTS_PASSWORD` com uma senha própria para
+  `avaliacao.html?etapa=resultado-final&consulta=1`. Esse acesso exibe
+  somente os resultados oficiais da Imersão em modo de consulta.
   Manter as credenciais somente no servidor.
 - Usar `IMERSAO_ENVIRONMENT=homolog` no ensaio e `producao` na publicação.
   Quando a seleção oficial estiver em outro ambiente da mesma base, configurar

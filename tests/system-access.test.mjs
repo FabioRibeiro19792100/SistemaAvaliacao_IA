@@ -45,3 +45,36 @@ test('Protege a visualização com sessão assinada e encerra sessões após tro
   assert.equal(request('GET',{headers:{cookie}}).code,401);
   assert.equal(request('POST',{supplied:password}).code,401);
 });
+
+test('Workshop usa a senha geral e rejeita sessões administrativas anteriores à troca', async t => {
+  const values = {
+    SUPABASE_URL:'https://workshop.example.test', SUPABASE_SECRET_KEY:'sb_secret_test',
+    WORKSHOP_SESSION_SECRET:key, WORKSHOP_ADMIN_KEY:'senha-administrativa-anterior',
+    SYSTEM_ADMIN_PASSWORD:'senha-geral-de-teste',
+  };
+  const previous = Object.fromEntries(Object.keys(values).map(name => [name,process.env[name]]));
+  t.after(() => Object.entries(previous).forEach(([name,value]) => {
+    if (value === undefined) delete process.env[name];
+    else process.env[name] = value;
+  }));
+  Object.assign(process.env,values);
+  const { default:workshop } = await import('../api/workshop.js');
+  async function workshopRequest(body) {
+    const result = {};
+    await workshop({method:'POST',body}, {
+      setHeader() {},
+      status(code) { result.code = code; return this; },
+      json(payload) { result.payload = payload; },
+    });
+    return result;
+  }
+  const login = adminKey => workshopRequest({action:'admin-login',adminKey});
+  assert.equal((await login(values.WORKSHOP_ADMIN_KEY)).code,401);
+  assert.equal((await login('senha-de-consulta')).code,401);
+  const { code,payload:{ adminToken } } = await login(values.SYSTEM_ADMIN_PASSWORD);
+  assert.equal(code,200);
+  const resume = () => workshopRequest({action:'admin-session',adminToken});
+  assert.equal((await resume()).code,200);
+  process.env.SYSTEM_ADMIN_PASSWORD = 'senha-geral-alterada-para-teste';
+  assert.equal((await resume()).code,401);
+});

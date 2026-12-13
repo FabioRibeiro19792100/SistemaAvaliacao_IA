@@ -5,7 +5,7 @@ const app = fs.readFileSync(new URL('../avaliacao.html', import.meta.url), 'utf8
 
 assert.match(
   app,
-  /data-view="finalistas"[\s\S]*?Próxima fase/,
+  /data-view="finalistas"[^\n]*?Os 15 mais/,
   'A navegação deve ter uma aba para os 15 selecionados.',
 );
 assert.match(

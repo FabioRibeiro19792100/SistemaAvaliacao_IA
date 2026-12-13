@@ -247,7 +247,7 @@
       `<div><span class="v">${countLabel(count(index),current.teams.length)}</span><span class="c">${e(mission.title)}</span></div>`).join('')}
       <div><span class="v">${countLabel(current.teams.filter(t => t.presentation?.submittedAt).length,current.teams.length)}</span><span class="c">Apresentação final</span></div></div></section>
       <section><h2>Banca final</h2><div class="row"><p class="cap">${countLabel(done,totalSheets)} fichas registradas</p>
-      <a class="btn ghost" href="./avaliacao.html?etapa=resultado-final">Ver resultado final</a></div>
+      <a class="btn ghost" href="./avaliacao.html?etapa=resultado-final">Ver Resultado Imersão</a></div>
       ${current.status === 'preparacao' ? `<form class="imersao-fields" data-form="open">
         <label class="imersao-open-confirm"><input type="checkbox" required><span>Confirmo a média das seis fichas por trio e o desempate pelo primeiro critério.</span></label>
         <div><button class="btn" type="submit" ${current.reviewers.every(r => r.link) && current.teams.every(team => team.videos.every(v => v.submittedAt)) ? '' : 'disabled'}>Abrir banca</button></div></form>`

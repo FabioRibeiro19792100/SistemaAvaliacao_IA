@@ -169,23 +169,33 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
   const url = (env.SUPABASE_URL || env.VITE_SUPABASE_URL || '').replace(/\/$/, '');
   const key = env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_ROLE_KEY || '';
   const secret = env.IMERSAO_SESSION_SECRET || '';
-  const adminKey = env.IMERSAO_ADMIN_KEY || '';
+  const adminKey = env.SYSTEM_ADMIN_PASSWORD || env.IMERSAO_ADMIN_KEY || '';
+  const resultsPassword = env.IMERSAO_RESULTS_PASSWORD || '';
+  const canShareResults = Boolean(resultsPassword && resultsPassword !== adminKey && resultsPassword !== env.SYSTEM_VIEWER_PASSWORD);
   const headers = { apikey:key, 'Content-Type':'application/json' };
   if (key && !key.startsWith('sb_secret_')) headers.Authorization = `Bearer ${key}`;
   const event = `/rest/v1/imersao_2026?environment=eq.${environment}`;
   const rehearsalEvent = '/rest/v1/imersao_2026?environment=eq.homolog';
   const storage = `${url}/storage/v1`;
   const sign = payload => createHmac('sha256', secret).update(payload).digest('base64url');
+  function signAccess(payload, role) {
+    const password = role === 'admin' ? adminKey : role === 'results-viewer' ? resultsPassword : null;
+    return password ? createHmac('sha256',secret).update(role).update('\0').update(password).update('\0').update(payload).digest('base64url')
+      : sign(payload);
+  }
   const ticket = data => {
     const payload = Buffer.from(JSON.stringify({ ...data, environment })).toString('base64url');
-    return `${payload}.${sign(payload)}`;
+    return `${payload}.${signAccess(payload,data.role)}`;
   };
   function readTicket(value, role) {
     const parts = typeof value === 'string' ? value.split('.') : [];
-    check(parts.length === 2 && equalSecret(parts[1], sign(parts[0])), 401, 'Acesso à Imersão inválido.');
-    const data = JSON.parse(Buffer.from(parts[0], 'base64url'));
+    check(parts.length === 2 && parts[0].length <= 4096, 401, 'Acesso à Imersão inválido.');
+    let data;
+    try { data = JSON.parse(Buffer.from(parts[0], 'base64url')); }
+    catch { throw new RequestError(401, 'Acesso à Imersão inválido.'); }
     const allowedRoles = Array.isArray(role) ? role : [role];
-    check(data.environment === environment && allowedRoles.includes(data.role) && data.expires > clock(), 401, 'Acesso à Imersão expirado ou inválido.');
+    check(data?.environment === environment && allowedRoles.includes(data.role) && data.expires > clock() &&
+      equalSecret(parts[1],signAccess(parts[0],data.role)), 401, 'Acesso à Imersão expirado ou inválido.');
     return data;
   }
 
@@ -259,7 +269,7 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
   async function finalists() {
     const config = await upstream(`/rest/v1/configuracoes_sistema?id=eq.${rosterEnvironment}&select=finalistas_selecionados`);
     const ids = [...new Set((config[0]?.finalistas_selecionados || []).map(value => String(value).split('-').pop()))];
-    check(ids.length === 15 && ids.every(id => /^[a-z0-9_]+$/i.test(id)), 409, 'Grave os 15 finalistas na tela Próxima fase antes de montar os trios.');
+    check(ids.length === 15 && ids.every(id => /^[a-z0-9_]+$/i.test(id)), 409, 'Grave os 15 finalistas na tela Os 15 mais antes de montar os trios.');
     const rows = await upstream(`/rest/v1/inscricoes?environment=eq.${rosterEnvironment}&ativo=eq.true&id_curto=in.(${ids.join(',')})&select=id_curto,lider`);
     check(rows.length === 15 && new Set(rows.map(row => row.id_curto)).size === 15, 409, 'Os 15 finalistas precisam corresponder a inscrições ativas.');
     return rows.map(row => ({ id:row.id_curto, name:row.lider })).sort((a,b) => a.name.localeCompare(b.name,'pt-BR'));
@@ -368,6 +378,26 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
       })),
       reviewers:reviewerIds.map(id => addLink('reviewer', id, state.reviewers[id] || {})),
       results:tally(state),
+    };
+  }
+
+  async function finalResults(state, includeDraft) {
+    const draft = includeDraft ? await proposedMembers(state) : {};
+    let rank = null;
+    const result = tally(state);
+    const teams = await expandResultNames(result.map((entry,i) => {
+      if (state.status === 'encerrada' && entry.total != null) {
+        const previous = result[i - 1];
+        if (!previous || previous.total !== entry.total || previous.scores?.[0] !== entry.scores?.[0]) rank = i + 1;
+      }
+      const members = state.teams[entry.id]?.members;
+      const proposed = !members?.length && Boolean(draft[entry.id]);
+      return { ...entry, rank, proposed, members:proposed ? draft[entry.id] : members || [] };
+    }));
+    return { status:state.status, criteria, reviewerCount:reviewerIds.length,
+      teams:includeDraft ? teams : teams.map(team => ({
+        ...team, members:team.members.map(({ name }) => ({ name })),
+      })),
     };
   }
 
@@ -686,6 +716,20 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
         check(equalSecret(body.password, adminKey), 401, 'Senha administrativa inválida.');
         return send(200, { token:ticket({ role:'admin', expires:clock() + 8 * 3600_000 }) });
       }
+      if (action === 'final-results-login') {
+        const expires = clock() + 8 * 3600_000;
+        if (!body.shared && equalSecret(body.password,adminKey)) {
+          return send(200, { token:ticket({ role:'admin',expires }), scope:'admin' });
+        }
+        check(canShareResults, 503, 'A senha de consulta do resultado ainda precisa ser configurada.');
+        check(equalSecret(body.password,resultsPassword), 401, 'Senha de acesso ao resultado inválida.');
+        return send(200, { token:ticket({ role:'results-viewer',expires }), scope:'results' });
+      }
+      if (action === 'final-results') {
+        check(canShareResults, 503, 'A consulta do resultado está indisponível.');
+        readTicket(token,'results-viewer');
+        return send(200, await finalResults((await load()).state,false));
+      }
       if (typeof action === 'string' && action.startsWith('admin-')) {
         readTicket(token, 'admin');
         if (action === 'admin-status') {
@@ -733,19 +777,7 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
           const testEnabled = rehearsalEnabled(test);
           const testReviewers = testEnabled ? rehearsalReviewers(test) : [];
           const testSheets = testEnabled ? reviewerIds.map(id => rehearsalSheet(test,id)).filter(Boolean) : [];
-          const draft = await proposedMembers(state);
-          let rank = null;
-          const result = tally(state);
-          const teams = await expandResultNames(result.map((entry,i) => {
-            if (state.status === 'encerrada' && entry.total != null) {
-              const previous = result[i - 1];
-              if (!previous || previous.total !== entry.total || previous.scores?.[0] !== entry.scores?.[0]) rank = i + 1;
-            }
-            const members = state.teams[entry.id]?.members;
-            const proposed = !members?.length && Boolean(draft[entry.id]);
-            return { ...entry, rank, proposed, members:proposed ? draft[entry.id] : members || [] };
-          }));
-          return send(200, { status:state.status, criteria, reviewerCount:reviewerIds.length, teams,
+          return send(200, { ...await finalResults(state,true),
             rehearsal:testSheets.length ? averageScores(testSheets) : null,
             rehearsalTeam:testEnabled ? { ...rehearsalTeam, done:testSheets.length, reviewerCount:reviewerIds.length } : null,
             rehearsalReviewers:testReviewers,

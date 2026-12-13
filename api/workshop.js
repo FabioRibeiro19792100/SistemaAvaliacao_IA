@@ -58,11 +58,21 @@ function json(res, status, body) { res.status(status).json(body); }
 function normalizeEmail(value) { return String(value || '').trim().toLowerCase(); }
 function queryValue(value) { return encodeURIComponent(String(value || '')); }
 function isTestParticipant(value) { return String(value?.inscricao_id_externo || '').toUpperCase().startsWith('TESTE-'); }
+function adminPassword() { return process.env.SYSTEM_ADMIN_PASSWORD || process.env.WORKSHOP_ADMIN_KEY || ''; }
+function validAdminPassword(value) {
+  const expected = adminPassword();
+  const digest = text => crypto.createHash('sha256').update(text).digest();
+  return Boolean(expected && typeof value === 'string' && value.length <= 512 &&
+    crypto.timingSafeEqual(digest(value),digest(expected)));
+}
 function sign(payload) { return crypto.createHmac('sha256', process.env.WORKSHOP_SESSION_SECRET || '').update(payload).digest('base64url'); }
+function signAdmin(payload) {
+  return crypto.createHmac('sha256',process.env.WORKSHOP_SESSION_SECRET || '').update('admin\0').update(adminPassword()).update('\0').update(payload).digest('base64url');
+}
 function createToken(participantId, activity) { const payload = Buffer.from(JSON.stringify({ p:participantId, f:activity, e:Date.now() + 1000 * 60 * 60 * 8 })).toString('base64url'); return `${payload}.${sign(payload)}`; }
-function createAdminToken() { const payload = Buffer.from(JSON.stringify({ a:1, e:Date.now() + 1000 * 60 * 60 * 8 })).toString('base64url'); return `${payload}.${sign(payload)}`; }
+function createAdminToken() { const payload = Buffer.from(JSON.stringify({ a:1, e:Date.now() + 1000 * 60 * 60 * 8 })).toString('base64url'); return `${payload}.${signAdmin(payload)}`; }
 function readToken(value) { try { const [payload, signature] = String(value || '').split('.'); if (!payload || !signature || !crypto.timingSafeEqual(Buffer.from(sign(payload)), Buffer.from(signature))) return null; const data = JSON.parse(Buffer.from(payload, 'base64url').toString()); return data?.p && data.e > Date.now() ? data : null; } catch { return null; } }
-function readAdminToken(value) { try { const [payload, signature] = String(value || '').split('.'); if (!payload || !signature || !crypto.timingSafeEqual(Buffer.from(sign(payload)), Buffer.from(signature))) return null; const data = JSON.parse(Buffer.from(payload, 'base64url').toString()); return data?.a === 1 && data.e > Date.now() ? data : null; } catch { return null; } }
+function readAdminToken(value) { try { const [payload, signature] = String(value || '').split('.'); if (!adminPassword() || !payload || !signature || !crypto.timingSafeEqual(Buffer.from(signAdmin(payload)), Buffer.from(signature))) return null; const data = JSON.parse(Buffer.from(payload, 'base64url').toString()); return data?.a === 1 && data.e > Date.now() ? data : null; } catch { return null; } }
 function serviceHeaders() {
   const headers = { apikey:SUPABASE_SERVER_KEY, 'Content-Type':'application/json' };
   if (SUPABASE_SERVER_KEY && !SUPABASE_SERVER_KEY.startsWith('sb_secret_')) headers.Authorization = `Bearer ${SUPABASE_SERVER_KEY}`;
@@ -153,7 +163,7 @@ module.exports = async function workshop(req, res) {
     }
     if (action === 'banca-participant') {
       const externalId = String(participantExternalId || '').trim().split('-').pop();
-      const adminAuthenticated = !!readAdminToken(adminToken) || (!!process.env.WORKSHOP_ADMIN_KEY && adminKey === process.env.WORKSHOP_ADMIN_KEY);
+      const adminAuthenticated = !!readAdminToken(adminToken) || validAdminPassword(adminKey);
       let reviewerAuthenticated = false;
       if (reviewerId) {
         const reviewers = await db(`banca_pareceristas?id_externo=eq.${queryValue(reviewerId)}&ativo=eq.true&select=id`);
@@ -167,7 +177,7 @@ module.exports = async function workshop(req, res) {
       return json(res, 200, workshopEvaluationView(participant, rows));
     }
     if (action === 'admin-login') {
-      if (!process.env.WORKSHOP_ADMIN_KEY || adminKey !== process.env.WORKSHOP_ADMIN_KEY) return json(res, 401, { error:'Senha administrativa inválida.' });
+      if (!validAdminPassword(adminKey)) return json(res, 401, { error:'Senha administrativa inválida.' });
       return json(res, 200, { adminToken:createAdminToken() });
     }
     if (action === 'admin-session') {
@@ -175,7 +185,7 @@ module.exports = async function workshop(req, res) {
       return json(res, 200, { ok:true });
     }
     if (['admin-status', 'set-activity', 'provision'].includes(action)) {
-      const authenticated = !!readAdminToken(adminToken) || (!!process.env.WORKSHOP_ADMIN_KEY && adminKey === process.env.WORKSHOP_ADMIN_KEY);
+      const authenticated = !!readAdminToken(adminToken) || validAdminPassword(adminKey);
       if (!authenticated) return json(res, 401, { error:'Acesso administrativo inválido.' });
       if (action === 'admin-status') {
         const [cfg, people, answersRows] = await Promise.all([db(`workshop_configuracoes?environment=eq.${ENVIRONMENT}&select=*`), db(`workshop_participantes?environment=eq.${ENVIRONMENT}&ativo=eq.true&select=id,nome,email,inscricao_id_externo&order=nome.asc`), db(`workshop_respostas?environment=eq.${ENVIRONMENT}&select=atividade,enviado_at,respostas,workshop_participantes(id,nome,email,inscricao_id_externo)&order=enviado_at.desc`)]);

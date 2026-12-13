@@ -33,7 +33,7 @@
 <script defer src="./imersao-youtube.js"></script>
 <script defer src="./imersao.js?v=20261213.5"></script>
 <script defer src="./imersao-entregas.js?v=20261213.2"></script>
-<script defer src="./imersao-resultado-final.js?v=20261213.4"></script>
+<script defer src="./imersao-resultado-final.js?v=20261213.5"></script>
 <style>
 /* ══════════════════════════════════════════════
    TEMAS — CSS CUSTOM PROPERTIES
@@ -5059,10 +5059,10 @@ body:has(#view-avaliacao.reviewer-direct-mode.active) #btnProximaPendente{displa
 
 <div class="subnav" id="mainSubnav" style="display:none">
   <div class="snav" data-view="dashboard"><span class="icon icon-sm"><i class="ti ti-chart-bar"></i></span>Dashboard</div>
-  <div class="snav" data-view="resultados"><span class="icon icon-sm"><i class="ti ti-chart-histogram"></i></span>Resultados</div>
+  <div class="snav" data-view="resultados"><span class="icon icon-sm"><i class="ti ti-chart-histogram"></i></span>Fase 1</div>
   <div class="snav" data-view="banca"><span class="icon icon-sm"><i class="ti ti-users-group"></i></span>Banca dos 80</div>
-  <div class="snav" data-view="finalistas"><span class="icon icon-sm"><i class="ti ti-rosette-discount-check"></i></span>Próxima fase</div>
-  <div class="snav" data-view="resultado-final"><span class="icon icon-sm" aria-hidden="true"><i class="ti ti-trophy"></i></span>Resultado final</div>
+  <div class="snav" data-view="finalistas"><span class="icon icon-sm"><i class="ti ti-rosette-discount-check"></i></span>Os 15 mais</div>
+  <div class="snav" data-view="resultado-final"><span class="icon icon-sm" aria-hidden="true"><i class="ti ti-trophy"></i></span>Resultado Imersão</div>
   <div class="snav" data-view="pareceristas" style="display:none"><span class="icon icon-sm"><i class="ti ti-arrows-left-right"></i></span>Pareceristas e atribuições</div>
   <div class="snav" data-view="auditoria" style="display:none"><span class="icon icon-sm"><i class="ti ti-shield-check"></i></span>Auditoria</div>
   <div class="snav" data-view="config" style="display:none"><span class="icon icon-sm"><i class="ti ti-adjustments-horizontal"></i></span>Configurações</div>
@@ -5414,7 +5414,7 @@ body:has(#view-avaliacao.reviewer-direct-mode.active) #btnProximaPendente{displa
 <div class="view" id="view-resultados">
 <div style="max-width:none;margin:0;padding-left:8px;padding-right:0">
   <div class="admin-grid-head">
-    <div class="page-title">Resultados</div>
+    <div class="page-title">Fase 1</div>
     <div class="admin-grid-head-actions">
       <button class="btn btn-secondary btn-sm results-evaluation-progress-btn" id="resultsEvaluationProgress" type="button" onclick="openEvaluationProgressDrawer()" title="Ver evolução por parecerista"><i class="ti ti-chart-bar"></i><span>Progresso das avaliações</span></button>
       <button class="btn btn-secondary btn-sm results-top-stats-btn" id="resultsStatsBtn" type="button" onclick="openResultsStatsDrawer()" style="display:none"><i class="ti ti-chart-dots"></i>Estatísticas do Top</button>
@@ -5555,7 +5555,7 @@ body:has(#view-avaliacao.reviewer-direct-mode.active) #btnProximaPendente{displa
 <div class="view" id="view-resultado-final">
   <div>
     <header class="admin-grid-head">
-      <h2 class="page-title">Resultado final da Imersão</h2>
+      <h2 class="page-title">Resultado Imersão</h2>
       <div class="admin-grid-head-actions">
         <div class="banca-evaluation-progress" id="imersaoFinalStatus" role="status"></div>
         <button class="btn btn-secondary btn-sm" id="imersaoFinalRefresh" type="button" data-refresh hidden>
@@ -6508,6 +6508,8 @@ const PARECERISTAS_DEFAULT = [
   { id:'p3', nome:'Fernanda Souza Dias', email:'fernanda@parecerista.com', inst:'FMU', cota:null, cotaManual:false, isTest:false },
 ];
 const WORKSHOP_ADMIN_SESSION = 'maratona-ia-workshop-admin-session-v1';
+const imersaoResultsShare = new URLSearchParams(location.search).get('etapa') === 'resultado-final' &&
+  new URLSearchParams(location.search).get('consulta') === '1';
 const AVALIACAO_SCALE_KEY = 'maratonaia_avaliacao_scale_v1';
 const BANCA_SELECTION_KEY = 'maratonaia_banca_selection_v1';
 const FINAL_SELECTION_KEY = 'maratonaia_final_selection_15_v1';
@@ -6622,7 +6624,9 @@ async function requestViewerSession(password) {
   });
   if (!response.ok) {
     const data = await response.json().catch(() => ({}));
-    throw new Error(data.error || 'O acesso de visualização está indisponível.');
+    const error = new Error(data.error || 'O acesso de visualização está indisponível.');
+    error.status = response.status;
+    throw error;
   }
 }
 
@@ -6670,11 +6674,11 @@ function setAvaliacaoScale(scale = 1) {
 }
 
 function hasViewerAccess() {
-  return isLocalRuntime() || accessRole === 'viewer' || accessRole === 'admin';
+  return !imersaoResultsShare && (isLocalRuntime() || accessRole === 'viewer' || accessRole === 'admin');
 }
 
 function hasAdminAccess() {
-  return isLocalRuntime() || accessRole === 'admin';
+  return !imersaoResultsShare && (isLocalRuntime() || accessRole === 'admin');
 }
 
 function isLocalRuntime() {
@@ -6771,9 +6775,13 @@ async function systemWorkshopApi(payload) {
 }
 
 async function authenticateSystemAdmin(password) {
-  const { adminToken } = await systemWorkshopApi({ action:'admin-login', adminKey:password });
-  if (!adminToken) throw new Error('Não foi possível iniciar a sessão administrativa.');
+  const [{ adminToken }, { token }] = await Promise.all([
+    systemWorkshopApi({ action:'admin-login', adminKey:password }),
+    Imersao.request('admin-login', null, { password }),
+  ]);
+  if (!adminToken || !token) throw new Error('Não foi possível iniciar a sessão administrativa.');
   sessionStorage.setItem(WORKSHOP_ADMIN_SESSION, adminToken);
+  sessionStorage.setItem(Imersao.adminKey, token);
 }
 
 function openAuthPrompt(mode = 'viewer', options = {}) {
@@ -6929,9 +6937,16 @@ async function submitViewerLogin() {
   error.textContent = '';
   input.removeAttribute('aria-invalid');
   try {
-    await requestViewerSession(input.value);
+    try {
+      await requestViewerSession(input.value);
+      if (accessRole !== 'admin') accessRole = 'viewer';
+    } catch (error) {
+      if (error.status !== 401) throw error;
+      try { await authenticateSystemAdmin(input.value); }
+      catch (failure) { throw failure.status === 401 ? error : failure; }
+      accessRole = 'admin';
+    }
     input.value = '';
-    if (accessRole !== 'admin') accessRole = 'viewer';
     applyAccessUi();
     const afterSuccess = viewerLoginAfterSuccess;
     viewerLoginAfterSuccess = null;
@@ -6950,6 +6965,7 @@ async function submitViewerLogin() {
 
 // ═══ NAV ══════════════════════════════════════════════════
 function showView(v, opts = {}) {
+  if (imersaoResultsShare && v !== 'resultado-final') return;
   if (v === 'imersao') {
     location.assign('./imersao-admin.html');
     return;
@@ -10392,7 +10408,7 @@ function renderBanca() {
   const statsButton = document.getElementById('bancaStatsButton');
   const finalistsDownload = document.getElementById('bancaFinalistsDownload');
   const initialScoreSwitch = document.getElementById('bancaIncludeInitialScore');
-  if (pageTitle) pageTitle.textContent = finalistView ? 'Selecionados para a próxima fase' : 'Banca dos 80';
+  if (pageTitle) pageTitle.textContent = finalistView ? 'Os 15 mais' : 'Banca dos 80';
   if (initialScoreSwitch) {
     initialScoreSwitch.checked = bancaIncludeInitialScore;
     const switchLabel = initialScoreSwitch.closest('.banca-ranking-switch');
@@ -16831,6 +16847,10 @@ function preserveFinalResultsView() {
 }
 
 function showStartupRoute() {
+  if (imersaoResultsShare) {
+    showView('resultado-final');
+    return;
+  }
   if (imersaoReviewerRequested) {
     reviewerBootMode = true;
     applyReviewerShellMode(true);
@@ -16852,7 +16872,7 @@ function showStartupRoute() {
 
 const __startupParams = new URLSearchParams(window.location.search);
 const imersaoReviewerRequested = __startupParams.get('etapa') === 'imersao-parecerista';
-if (!imersaoReviewerRequested) {
+if (!imersaoReviewerRequested && !imersaoResultsShare) {
   hydrateSupabaseSettings();
   hydrateBancaInitialScorePreference();
   applyStartupBaseOverride();
@@ -16876,12 +16896,12 @@ portalStateLoading = !!(requestedParId || requestedBancaParId);
 if ((requestedParId || requestedBancaParId) && !window.location.protocol.startsWith('http')) {
   notify('Abra o sistema via localhost para usar o portal do parecerista com estado persistido.');
 }
-const startupAccessReady = imersaoReviewerRequested || requestedParId || requestedBancaParId
+const startupAccessReady = imersaoReviewerRequested || imersaoResultsShare || requestedParId || requestedBancaParId
   ? Promise.resolve() : hydrateAccessRole();
 const startupViewReady = startupAccessReady.then(showStartupRoute);
 
 window.addEventListener('load', () => {
-  if (imersaoReviewerRequested) return;
+  if (imersaoReviewerRequested || imersaoResultsShare) return;
   setTimeout(async () => {
     await startupViewReady;
     if (!hasViewerAccess() && !reviewerBootMode) await new Promise(resolve => { resumeViewerBoot = resolve; });

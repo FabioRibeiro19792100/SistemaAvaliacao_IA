@@ -110,9 +110,11 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   };
   const password = 'qaSenha';
   const secret = 'segredo-de-teste-exclusivo-de-integracao';
+  const resultsPassword = 'qa-consulta-imersao';
   const handler = imersao.makeHandler({
     SUPABASE_URL:'https://example.test', SUPABASE_SECRET_KEY:'sb_secret_example',
-    IMERSAO_ADMIN_KEY:password, IMERSAO_SESSION_SECRET:secret,
+    SYSTEM_ADMIN_PASSWORD:password, IMERSAO_ADMIN_KEY:'qa-senha-anterior', IMERSAO_SESSION_SECRET:secret,
+    IMERSAO_RESULTS_PASSWORD:resultsPassword, SYSTEM_VIEWER_PASSWORD:'qa-visualizacao-geral',
     IMERSAO_ENVIRONMENT:'producao', IMERSAO_ROSTER_ENVIRONMENT:'homolog',
     IMERSAO_PROPOSTA_TRIOS:'1,2,3;4,5,6;7,8,9;10,11,12;13,14,15',
     IMERSAO_DRIVE_FOLDERS:'PastaTrioTeste1,PastaTrioTeste2,,,,PastaMastertechTeste',
@@ -134,6 +136,21 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
 
   await call('admin-status', {}, 401);
   await call('admin-login', { password:'errada' }, 401);
+  await call('admin-login', { password:'qa-senha-anterior' }, 401);
+  await call('admin-login', { password:resultsPassword }, 401);
+  await call('final-results-login', { password, shared:true }, 401);
+  await call('final-results-login', { password:'qa-visualizacao-geral', shared:true }, 401);
+  const viewer = await call('final-results-login', { password:resultsPassword, shared:true });
+  assert.equal(viewer.scope,'results');
+  assert.equal((await call('final-results-login', { password })).scope,'admin');
+  await call('admin-status', viewer, 401);
+  await call('admin-final-results', viewer, 401);
+  await call('admin-team-deliveries', { ...viewer, team:'1' },401);
+  await call('play-video', { ...viewer, team:'1', missionId:'campanha', role:'admin' },401);
+  const resultsForViewer = await call('final-results', viewer);
+  assert.equal(resultsForViewer.teams.length,5);
+  assert.ok(resultsForViewer.teams.every(team => !team.members.length && !team.proposed));
+  assert.ok(!('rehearsalTeam' in resultsForViewer) && !('rehearsalReviewers' in resultsForViewer));
   let { token } = await call('admin-login', { password });
   const admin = fields => ({ ...fields, token });
   const ids = roster.map(r => r.id_curto);
@@ -316,6 +333,8 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   assert.equal(officialDeliveries.videos.length,3);
   assert.equal(officialDeliveries.members.length,3);
   assert.equal(officialDeliveries.presentation,null);
+  const officialForViewer = await call('final-results',viewer);
+  assert.deepEqual(officialForViewer.teams[0].members.map(person => Object.keys(person)), [['name'],['name'],['name']]);
   assert.equal(sharedMembers.every(member => !ids.includes(member.id)), true);
   const publicChoice = id => sharedMembers.find(member => member.name === roster[Number(id)-1].lider).id;
   await call('team-login', { memberId:'4', birthYear:2001 }, 400);

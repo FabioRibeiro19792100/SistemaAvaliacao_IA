@@ -5,6 +5,7 @@
   const refreshButton = document.getElementById('imersaoFinalRefresh');
   const { adminKey, escape:esc, request } = Imersao;
   const { button:deliveriesButton, open:showDeliveries } = ImersaoEntregas;
+  const resultsKey = 'imersao_2026_results_viewer';
   const score = new Intl.NumberFormat('pt-BR', { minimumFractionDigits:2, maximumFractionDigits:2 });
   const stageLabels = {
     preparacao:'Banca em preparação',
@@ -24,7 +25,7 @@
     }).join('');
   }
 
-  function results(data) {
+  function results(data, canViewDeliveries) {
     const { status:stage, criteria, teams, reviewerCount, rehearsal, rehearsalTeam, rehearsalReviewers } = data;
     const completed = teams.reduce((sum, team) => sum + team.done, 0);
     status.textContent = `${stageLabels[stage]} · ${completed} de ${teams.length * reviewerCount} fichas concluídas`;
@@ -40,7 +41,7 @@
         <td class="sticky s5"><div class="res-leader-head"><div class="res-leader-identity">
           <div class="res-leader-name">${esc(team.label || `Trio ${team.id}`)}${team.proposed ? ' <span class="badge b-pend">Em revisão</span>' : ''}</div>
           ${people ? `<ul class="team-members imersao-final-members">${people}</ul>` : '<div class="team-members team-member-line">Aguardando composição</div>'}
-        </div><div class="res-name-actions">${deliveriesButton(team.id,0,true)}</div></div></td>
+        </div>${canViewDeliveries ? `<div class="res-name-actions">${deliveriesButton(team.id,0,true)}</div>` : ''}</div></td>
         <td>${testRow ? `<button class="imersao-final-fichas" type="button" data-test-reviewers="${count}" aria-expanded="${reviewerDetailsOpen}"
           aria-controls="imersaoFinalReviewerRows" aria-label="${count} fichas de teste · ${reviewerDetailsOpen ? 'Ocultar pareceristas' : 'Ver pareceristas'}"><span>${count} <i class="ti ti-chevron-down" aria-hidden="true"></i></span>
           <span class="imersao-final-fichas-label">${reviewerDetailsOpen ? 'Ocultar pareceristas' : 'Ver pareceristas'}</span></button>` : count}</td>
@@ -87,8 +88,8 @@
     content.classList.remove('tbl-card');
     content.innerHTML = `<form class="imersao-final-access admin-access-card">
       <header class="admin-access-head"><span class="admin-access-mark" aria-hidden="true"></span>
-        <span class="admin-access-label">Área administrativa</span><h3 class="admin-access-title">Acesse o resultado final</h3></header>
-      <label class="admin-access-field-label" for="imersaoFinalPassword">Senha administrativa
+        <h3 class="admin-access-title">Acesse o Resultado Imersão</h3></header>
+      <label class="admin-access-field-label" for="imersaoFinalPassword">Senha de acesso ao resultado
         <input type="password" id="imersaoFinalPassword" name="password" class="admin-access-field" required autocomplete="current-password">
       </label>
       <p class="auth-error" role="alert">${esc(message)}</p>
@@ -98,7 +99,8 @@
 
   async function load() {
     if (pending) return;
-    const token = sessionStorage.getItem(adminKey);
+    const adminToken = !imersaoResultsShare && sessionStorage.getItem(adminKey);
+    const token = adminToken || sessionStorage.getItem(resultsKey);
     if (!token) {
       login();
       return;
@@ -107,10 +109,10 @@
     if (refreshButton.hidden) status.textContent = 'Carregando a apuração…';
     refreshButton.disabled = true;
     try {
-      results(await request('admin-final-results', token));
+      results(await request(adminToken ? 'admin-final-results' : 'final-results', token), Boolean(adminToken));
     } catch (error) {
       if (error.status === 401) {
-        sessionStorage.removeItem(adminKey);
+        sessionStorage.removeItem(adminToken ? adminKey : resultsKey);
         login(error.message);
       } else {
         status.textContent = error.message;
@@ -132,8 +134,8 @@
     button.disabled = true;
     try {
       const password = new FormData(form).get('password');
-      const { token } = await request('admin-login', null, { password });
-      sessionStorage.setItem(adminKey, token);
+      const { token,scope } = await request('final-results-login', null, { password, shared:imersaoResultsShare });
+      sessionStorage.setItem(scope === 'admin' ? adminKey : resultsKey, token);
       form.reset();
       await load();
     } catch (error) {
@@ -171,7 +173,8 @@
     }
   });
   window.addEventListener('focus', () => {
-    if (view.classList.contains('active') && sessionStorage.getItem(adminKey)) load();
+    const hasSession = sessionStorage.getItem(resultsKey) || (!imersaoResultsShare && sessionStorage.getItem(adminKey));
+    if (view.classList.contains('active') && hasSession) load();
   });
   window.loadImersaoFinalResults = load;
   if (view.classList.contains('active')) load();
