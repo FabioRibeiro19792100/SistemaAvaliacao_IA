@@ -280,9 +280,16 @@
     if (!current) {
       title.textContent = 'Imersão';
       names.hidden = side.hidden = mobile.hidden = true;
-      formRoot.innerHTML = preview && !(simulateAccess && simulatedGroups)
-        ? '<section class="intro"><h2>Prévia da Imersão</h2><p>Entre no painel para abrir a simulação de acesso.</p><a href="./imersao-admin.html#simular">Abrir painel</a></section>'
-        : '<section class="intro"><h2>Acesso à Imersão</h2><p>Identifique-se para acessar as entregas do seu trio.</p><button type="button" class="btn" data-action="identify">Identificar-se</button></section>';
+      const canSimulate = simulateAccess && simulatedGroups;
+      const needsPanel = preview && !canSimulate;
+      formRoot.innerHTML = `<section class="intro team-entry">
+        <h2>${canSimulate ? 'Simulação de acesso' : 'Acesso à Imersão'}</h2>
+        <p>${needsPanel ? 'Entre no painel para abrir a prévia.' : canSimulate
+          ? `Escolha uma pessoa na lista e use o ano de teste ${simulatedYear}.`
+          : 'Escolha seu nome e confirme seu ano de nascimento para entrar no trio.'}</p>
+        ${needsPanel ? '<a class="btn" href="./imersao-admin.html#simular">Entrar no painel</a>'
+          : `<button type="button" class="btn" data-action="identify" aria-haspopup="dialog">${canSimulate ? 'Simular acesso' : 'Entrar'}</button>`}
+      </section>`;
       return;
     }
     title.textContent = current.label || (current.id ? `Trio ${current.id}` : 'Formulário do trio');
@@ -351,27 +358,32 @@
   }
 
   async function openAccess() {
-    if (!current) render();
     if (rehearsal && !invitation) throw new Error('Abra o acesso do trio de teste pelo painel da Imersão.');
     const { members } = await request(rehearsal ? 'rehearsal-access' : 'team-access', invitation);
     renderAccess(members);
   }
 
   function simulateLogin() {
-    const members = simulatedGroups.flatMap(team => team.members);
-    renderAccess(members.sort((a,b) => a.name.localeCompare(b.name,'pt-BR')));
+    renderAccess([],simulatedGroups);
   }
 
-  function renderAccess(members) {
+  function renderAccess(members, groups) {
     const changing = Boolean(current?.signedInMemberId);
+    const simulation = Boolean(groups);
+    const example = groups?.[0]?.members[0] || members[0];
+    const memberOptions = people => people.map(member => `<option value="${e(member.id)}">${e(member.name)}</option>`).join('');
+    const options = simulation ? groups.map(group => `<optgroup label="Trio ${e(group.id)}">${memberOptions(group.members)}</optgroup>`).join('')
+      : memberOptions(members);
     accessDialog.innerHTML = `<header class="admin-access-head team-access-head"><span class="admin-access-mark" aria-hidden="true"></span>
       <button class="team-dialog-close" type="button" data-close-access aria-label="Fechar">×</button>
-      <h2 class="admin-access-title" id="teamAccessTitle">${changing ? 'Trocar integrante' : 'Acesso do trio'}</h2></header>
-      <p>${changing ? 'Escolha quem vai assumir o acesso. A troca acontece após a confirmação do ano de nascimento.' : 'Escolha seu nome e confirme seu ano de nascimento.'}</p>
-      ${simulateAccess || rehearsal ? `<p class="legend">Para o teste, use o ano ${simulatedYear}.</p>` : ''}
+      <h2 class="admin-access-title" id="teamAccessTitle">${changing ? 'Trocar integrante' : simulation ? 'Simular acesso do trio' : 'Acesso do trio'}</h2></header>
+      <p>${simulation ? 'Escolha o integrante do trio que você quer simular.' : changing
+        ? 'Escolha quem vai assumir o acesso. A troca acontece após a confirmação do ano de nascimento.'
+        : 'Escolha seu nome e confirme seu ano de nascimento.'}</p>
+      ${(simulation || rehearsal) && example ? `<p class="team-access-example">Para testar, escolha <strong>${e(example.name)}</strong> e informe <strong>${simulatedYear}</strong> no campo Ano de nascimento.</p>` : ''}
       <form id="teamAccessForm" class="admin-access-fields">
         <label class="admin-access-field-label">Seu nome<select class="admin-access-field" name="memberId" autofocus required><option value="">Selecione seu nome</option>
-          ${members.map(member => `<option value="${e(member.id)}">${e(member.name)}</option>`).join('')}</select></label>
+          ${options}</select></label>
         <label class="admin-access-field-label" id="teamBirth" hidden>Ano de nascimento<input class="admin-access-field" name="birthYear" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="AAAA"></label>
         <p class="confirm-error" id="teamAccessError" role="status" hidden></p>
         <div class="admin-access-actions"><button class="btn admin-access-submit" type="submit" disabled>${changing ? 'Confirmar troca' : 'Entrar'}</button></div>
@@ -396,7 +408,11 @@
 
   async function refresh() {
     clearTimeout(releaseTimer);
-    if (!token) return preview ? render() : openAccess();
+    if (!token) {
+      render();
+      if (!preview) await openAccess();
+      return;
+    }
     let data;
     try { data = await request(preview ? 'admin-status' : rehearsal ? 'rehearsal-status' : 'team-status', token); }
     catch (error) {
@@ -405,6 +421,7 @@
       releaseEdit();
       token = null;
       current = null;
+      render();
       return openAccess();
     }
     const requested = Number(params.get('missao')) - 1;

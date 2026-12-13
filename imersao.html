@@ -25,6 +25,8 @@
     .team-back{position:absolute;top:24px;right:24px;z-index:2;border:1px solid var(--lav2);padding:7px 10px;color:var(--lav);background:var(--band);font-size:13px;font-weight:600;text-decoration:none}
     .team-back:hover{color:#fff;border-color:#fff}
     .team-submit{margin-left:40px}
+    .team-entry{justify-items:start}
+    .team-entry .btn{display:inline-flex;min-height:42px;align-items:center;text-decoration:none}
     .team-page{row-gap:26px}
     .team-page:has(#deliveryForm[data-readonly])> .form{grid-column:1/-1}
     .team-band .band-in{padding-bottom:24px}
@@ -76,6 +78,7 @@
     .team-review::backdrop{background:rgba(18,8,46,.6)}
     .team-review.admin-access-card{width:min(440px,calc(100% - 32px));margin:auto;border:1px solid var(--rule);border-top:4px solid var(--key)}
     .team-access-head{position:relative;padding-right:36px}
+    .team-access-example{padding:10px 12px;background:var(--soft)}
     .team-dialog-close{position:absolute;right:0;top:0;width:34px;height:34px;border:1px solid var(--rule);background:#fff;color:#170944;font-size:21px;cursor:pointer}
     .admin-access-card .confirm-error{color:#A71B39}
     .admin-access-card .admin-access-submit:disabled{background:#F0EDF3;border-color:#D5CFDE;color:#6C6379;cursor:default}
@@ -130,6 +133,6 @@
   <script defer src="./imersao-drive.js"></script>
   <script defer src="./imersao-client.js?v=20261213.2"></script>
   <script defer src="./workshop-ai-tools.js"></script>
-  <script defer src="./imersao-trio.js?v=20261213.2"></script>
+  <script defer src="./imersao-trio.js?v=20261213.3"></script>
 </body>
 </html>

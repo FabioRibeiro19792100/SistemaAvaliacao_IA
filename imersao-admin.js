@@ -103,7 +103,7 @@
         'O mesmo endereço será usado pelos 15 finalistas. O acesso oficial abre quando você confirmar a composição.'}</p></div>
         ${confirmed ? `<div class="link"><input type="url" readonly value="${e(participantLink)}" aria-label="Endereço dos participantes">
         <button class="btn" type="button" data-copy-team>Copiar endereço</button></div>` : ''}
-        ${hasTeams ? `<a class="btn ghost" href="${simulateAccess()}">Simular identificação</a>` : ''}</div>
+        ${hasTeams ? `<a class="btn ghost" href="${simulateAccess()}">Simular acesso</a>` : ''}</div>
       </section>`;
   }
 
