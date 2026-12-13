@@ -88,7 +88,7 @@
     content.innerHTML = `<form class="imersao-final-access admin-access-card">
       <header class="admin-access-head"><span class="admin-access-mark" aria-hidden="true"></span>
         <span class="admin-access-label">Área administrativa</span><h3 class="admin-access-title">Acesse o resultado final</h3></header>
-      <label class="admin-access-field-label" for="imersaoFinalPassword">Senha administrativa da Imersão
+      <label class="admin-access-field-label" for="imersaoFinalPassword">Senha administrativa
         <input type="password" id="imersaoFinalPassword" name="password" class="admin-access-field" required autocomplete="current-password">
       </label>
       <p class="auth-error" role="alert">${esc(message)}</p>

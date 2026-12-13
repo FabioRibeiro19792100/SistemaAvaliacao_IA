@@ -25,13 +25,13 @@
 <script src="./vendor/xlsx.full.min.js"></script>
 <script src="./vendor/jszip.min.js"></script>
 <script src="./vendor/supabase.js"></script>
-<link rel="stylesheet" href="./imersao-integracao.css?v=20261213.4">
+<link rel="stylesheet" href="./imersao-integracao.css?v=20261213.5">
 <link rel="stylesheet" href="./admin-access.css?v=20261213.2">
 <script defer src="./imersao-drive.js"></script>
 <script defer src="./imersao-client.js?v=20261213.2"></script>
 <script defer src="./imersao-youtube.js"></script>
-<script defer src="./imersao.js?v=20261213.4"></script>
-<script defer src="./imersao-resultado-final.js?v=20261213.1"></script>
+<script defer src="./imersao.js?v=20261213.5"></script>
+<script defer src="./imersao-resultado-final.js?v=20261213.2"></script>
 <style>
 /* ══════════════════════════════════════════════
    TEMAS — CSS CUSTOM PROPERTIES
@@ -508,7 +508,7 @@ body {
   text-transform:none;
 }
 #btnReportarVideo::after{
-  content:'Problema com o Video';
+  content:attr(aria-label);
   position:absolute;
   left:calc(100% + 12px);
   top:50%;
@@ -5086,7 +5086,7 @@ body:has(#view-avaliacao.reviewer-direct-mode.active) #btnProximaPendente{displa
       <p class="admin-access-copy">Maratona de IA · Academia LED Globo</p>
     </header>
     <form class="admin-access-fields" onsubmit="event.preventDefault();submitViewerLogin()">
-      <label class="admin-access-field-label" for="loginPassword">Senha do sistema
+      <label class="admin-access-field-label" for="loginPassword">Senha de visualização
         <input type="password" id="loginPassword" class="admin-access-field" required autocomplete="current-password" aria-describedby="loginError">
       </label>
       <div class="auth-error" id="loginError" role="status" aria-live="polite"></div>
@@ -5568,7 +5568,7 @@ body:has(#view-avaliacao.reviewer-direct-mode.active) #btnProximaPendente{displa
 <div class="results-drawer-backdrop" id="resultsDrawerBackdrop" onclick="closeResultsStatsDrawer()"></div>
 <aside class="results-stats-drawer" id="resultsStatsDrawer" aria-hidden="true">
   <div class="results-drawer-head">
-    <div class="section-label" id="resultsStatsDrawerTitle">Estatísticas rápidas</div>
+    <div class="section-label" id="resultsStatsDrawerTitle"></div>
     <button class="icon-btn" type="button" onclick="closeResultsStatsDrawer()" title="Fechar"><i class="ti ti-x"></i></button>
   </div>
   <div class="results-drawer-body" id="resultsStatsDrawerBody"></div>
@@ -6505,9 +6505,7 @@ const PARECERISTAS_DEFAULT = [
   { id:'p2', nome:'Carlos Eduardo Lima', email:'carlos@parecerista.com', inst:'Uninove', cota:null, cotaManual:false, isTest:false },
   { id:'p3', nome:'Fernanda Souza Dias', email:'fernanda@parecerista.com', inst:'FMU', cota:null, cotaManual:false, isTest:false },
 ];
-const VIEWER_PASSWORD = '2026mia';
 const WORKSHOP_ADMIN_SESSION = 'maratona-ia-workshop-admin-session-v1';
-const ACCESS_ROLE_KEY = 'maratonaia_access_role_v1';
 const AVALIACAO_SCALE_KEY = 'maratonaia_avaliacao_scale_v1';
 const BANCA_SELECTION_KEY = 'maratonaia_banca_selection_v1';
 const FINAL_SELECTION_KEY = 'maratonaia_final_selection_15_v1';
@@ -6560,6 +6558,7 @@ let authPromptAuthenticate = null;
 let authPromptReturnFocus = null;
 let authPromptPreviousOverflow = '';
 let viewerLoginAfterSuccess = null;
+let resumeViewerBoot;
 
 function syncPainelAtivo(panel) {
   const sideCard = document.querySelector('.aval-side-card');
@@ -6578,14 +6577,6 @@ function bindPainelAvaliacao() {
     el.addEventListener('focusin', () => syncPainelAtivo(panel));
     el.addEventListener('scroll', () => syncPainelAtivo(panel), { passive: true });
   });
-}
-
-function normalizeSecret(value) {
-  return String(value || '')
-    .trim()
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '');
 }
 
 function parseBrDateTime(value) {
@@ -6620,28 +6611,34 @@ function parseBrDateTime(value) {
   return isNaN(iso) ? null : iso;
 }
 
-function hydrateAccessRole() {
+async function requestViewerSession(password) {
+  const request = password === undefined ? { method:'GET' } : {
+    method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ password }),
+  };
+  const response = await fetch('/api/system-access', {
+    ...request, cache:'no-store', signal:AbortSignal.timeout(8000),
+  });
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}));
+    throw new Error(data.error || 'O acesso de visualização está indisponível.');
+  }
+}
+
+async function hydrateAccessRole() {
   if (isLocalRuntime()) {
     accessRole = 'admin';
     return;
   }
-  try {
-    const savedRole = sessionStorage.getItem(ACCESS_ROLE_KEY);
-    if (savedRole !== 'viewer' && savedRole !== 'admin') return;
-    accessRole = 'viewer';
-    const adminToken = savedRole === 'admin' && sessionStorage.getItem(WORKSHOP_ADMIN_SESSION);
-    if (!adminToken) return;
-    void systemWorkshopApi({ action:'admin-session', adminToken }).then(() => {
-      if (sessionStorage.getItem(WORKSHOP_ADMIN_SESSION) !== adminToken) return;
-      accessRole = 'admin';
-      applyAccessUi();
-    }).catch(error => {
-      if (error.status === 401 && sessionStorage.getItem(WORKSHOP_ADMIN_SESSION) === adminToken) {
-        sessionStorage.removeItem(WORKSHOP_ADMIN_SESSION);
-        persistAccessRole();
-      }
-    });
-  } catch {}
+  const token = sessionStorage.getItem(WORKSHOP_ADMIN_SESSION);
+  const admin = token ? systemWorkshopApi({ action:'admin-session', adminToken:token }).then(() => true).catch(error => {
+    if (error.status === 401 && sessionStorage.getItem(WORKSHOP_ADMIN_SESSION) === token) {
+      sessionStorage.removeItem(WORKSHOP_ADMIN_SESSION);
+    }
+    return false;
+  }) : Promise.resolve(false);
+  const viewer = requestViewerSession().then(() => true).catch(() => false);
+  const [adminGranted, viewerGranted] = await Promise.all([admin,viewer]);
+  accessRole = adminGranted ? 'admin' : viewerGranted ? 'viewer' : 'guest';
 }
 
 function applyAvaliacaoScale(scale = 1) {
@@ -6667,12 +6664,6 @@ function setAvaliacaoScale(scale = 1) {
   applyAvaliacaoScale(normalized);
   try {
     sessionStorage.setItem(AVALIACAO_SCALE_KEY, String(normalized));
-  } catch(e) {}
-}
-
-function persistAccessRole() {
-  try {
-    sessionStorage.setItem(ACCESS_ROLE_KEY, accessRole);
   } catch(e) {}
 }
 
@@ -6710,15 +6701,11 @@ function updateAvaliacaoTopnavControls(viewName = currentActiveViewName()) {
 }
 
 function applyAccessUi() {
-  const viewerReady = hasViewerAccess();
   const adminReady = hasAdminAccess();
-  const topnav = document.getElementById('mainTopnav');
-  const subnav = document.getElementById('mainSubnav');
   const footer = document.getElementById('footerBar');
 
-  if (topnav) topnav.style.display = viewerReady && !reviewerBootMode ? '' : 'none';
-  if (subnav) subnav.style.display = viewerReady && !reviewerBootMode ? 'flex' : 'none';
-  if (footer && !viewerReady) footer.style.display = 'none';
+  updateAccessHeader();
+  if (footer && !hasViewerAccess() && !reviewerBootMode) footer.style.display = 'none';
 
   ADMIN_VIEWS.forEach(view => {
     const el = document.querySelector(`.snav[data-view="${view}"]`);
@@ -6732,14 +6719,23 @@ function applyAccessUi() {
   updateAvaliacaoTopnavControls();
 }
 
+function updateAccessHeader(viewName = currentActiveViewName()) {
+  const showNavigation = hasViewerAccess() && !reviewerBootMode;
+  const showBrand = showNavigation || viewName === 'resultado-final';
+  document.getElementById('mainTopnav').style.display = showBrand ? '' : 'none';
+  document.querySelector('#mainTopnav .topnav-right').style.display = showNavigation ? '' : 'none';
+  document.getElementById('mainSubnav').style.display = showNavigation ? 'flex' : 'none';
+}
+
 function activateView(v) {
   document.querySelectorAll('.view').forEach(el => el.classList.remove('active'));
   document.querySelectorAll('.snav[data-view]').forEach(el => el.classList.remove('active'));
   const target = document.getElementById(v === 'finalistas' ? 'view-banca' : 'view-'+v);
   if (target) target.classList.add('active');
+  updateAccessHeader(v);
   const tab = document.querySelector(`.snav[data-view="${v}"]`);
   if (tab) tab.classList.add('active');
-  document.getElementById('footerBar').style.display = v === 'avaliacao' && hasViewerAccess() ? 'flex' : 'none';
+  document.getElementById('footerBar').style.display = v === 'avaliacao' && (hasViewerAccess() || reviewerBootMode) ? 'flex' : 'none';
   document.getElementById('appScroll')?.classList.toggle('portal-mode', v === 'portal');
   document.getElementById('appScroll')?.classList.toggle('avaliacao-mode', v === 'avaliacao');
   updateAdminFabVisibility(v);
@@ -6810,7 +6806,7 @@ function openAuthPrompt(mode = 'viewer', options = {}) {
     sub.textContent = 'Informe a senha da Imersão para acessar o painel.';
     helper.textContent = '';
     submit.textContent = 'Entrar';
-    input.setAttribute('aria-label', 'Senha da Imersão');
+    input.setAttribute('aria-label', 'Senha administrativa');
   } else {
     title.textContent = 'Acesso liberado';
     sub.textContent = 'O acesso de visualização não exige mais senha.';
@@ -6883,7 +6879,7 @@ async function submitAuthPrompt() {
   const error = document.getElementById('authError');
   const submit = document.getElementById('authSubmitBtn');
   const cancel = document.getElementById('authCancelBtn');
-  if (submit.disabled) return;
+  if (submit.disabled || !authPromptAuthenticate) return;
   const showError = message => {
     error.textContent = message;
     input.setAttribute('aria-invalid', 'true');
@@ -6908,11 +6904,10 @@ async function submitAuthPrompt() {
     }
   }
 
-  if (authPromptMode !== 'imersao') {
-    if (authPromptMode === 'admin') accessRole = 'admin';
-    else if (accessRole !== 'admin') accessRole = 'viewer';
-    persistAccessRole();
+  if (authPromptMode === 'admin') {
+    accessRole = 'admin';
     applyAccessUi();
+    resumeViewerBoot?.();
   }
 
   const afterSuccess = authPromptAfterSuccess;
@@ -6921,24 +6916,34 @@ async function submitAuthPrompt() {
   if (typeof afterSuccess === 'function') afterSuccess();
 }
 
-function submitViewerLogin() {
+async function submitViewerLogin() {
   const input = document.getElementById('loginPassword');
   const error = document.getElementById('loginError');
-  if (!input || !error) return;
-  const secret = normalizeSecret(input.value);
-  if (secret !== normalizeSecret(VIEWER_PASSWORD)) {
-    error.textContent = 'Senha inválida.';
+  const submit = input?.form?.querySelector('button[type="submit"]');
+  if (!input || !error || !submit || submit.disabled) return;
+  await startupAccessReady;
+  if (submit.disabled) return;
+  submit.disabled = true;
+  error.textContent = '';
+  input.removeAttribute('aria-invalid');
+  try {
+    await requestViewerSession(input.value);
+    input.value = '';
+    if (accessRole !== 'admin') accessRole = 'viewer';
+    applyAccessUi();
+    const afterSuccess = viewerLoginAfterSuccess;
+    viewerLoginAfterSuccess = null;
+    if (typeof afterSuccess === 'function') afterSuccess();
+    else showView((requestedParId || requestedBancaParId) ? 'avaliacao' : 'resultados');
+    resumeViewerBoot?.();
+  } catch (failure) {
+    error.textContent = failure.message;
+    input.setAttribute('aria-invalid','true');
     input.focus();
     input.select();
-    return;
+  } finally {
+    submit.disabled = false;
   }
-  accessRole = 'viewer';
-  persistAccessRole();
-  applyAccessUi();
-  const afterSuccess = viewerLoginAfterSuccess;
-  viewerLoginAfterSuccess = null;
-  if (typeof afterSuccess === 'function') afterSuccess();
-  else showView((requestedParId || requestedBancaParId) ? 'avaliacao' : 'resultados');
 }
 
 // ═══ NAV ══════════════════════════════════════════════════
@@ -6953,7 +6958,7 @@ function showView(v, opts = {}) {
     showLoginView();
     return;
   }
-  if (VIEWER_VIEWS.includes(v) && !hasViewerAccess()) {
+  if (VIEWER_VIEWS.includes(v) && !hasViewerAccess() && !(reviewerBootMode && ['portal','avaliacao'].includes(v))) {
     ensureViewerAccess({ afterSuccess: () => showView(v) });
     return;
   }
@@ -16801,7 +16806,6 @@ function applyReviewerShellMode(enabled) {
 function applyStartupRouteState() {
   const portalParId = requestedBancaParId || requestedParId;
   if (portalParId) {
-    if (!hasViewerAccess()) accessRole = 'viewer';
     reviewerBootMode = true;
     bancaReviewerBootMode = !!requestedBancaParId;
     if (bancaReviewerBootMode) currentAvaliacaoView = 'seq';
@@ -16855,7 +16859,6 @@ if (!imersaoReviewerRequested) {
   } else if (activeBaseFile()) {
     hydrateAppState();
   }
-  hydrateAccessRole();
   hydrateAvaliacaoScale();
   applyThemeForEnvironment(activeEnvironment, { persistLocal:false, persistRemote:false });
   refreshRuntimeControls();
@@ -16870,11 +16873,16 @@ portalStateLoading = !!(requestedParId || requestedBancaParId);
 if ((requestedParId || requestedBancaParId) && !window.location.protocol.startsWith('http')) {
   notify('Abra o sistema via localhost para usar o portal do parecerista com estado persistido.');
 }
-showStartupRoute();
+const startupAccessReady = imersaoReviewerRequested || requestedParId || requestedBancaParId
+  ? Promise.resolve() : hydrateAccessRole();
+const startupViewReady = startupAccessReady.then(showStartupRoute);
 
 window.addEventListener('load', () => {
   if (imersaoReviewerRequested) return;
   setTimeout(async () => {
+    await startupViewReady;
+    if (!hasViewerAccess() && !reviewerBootMode) await new Promise(resolve => { resumeViewerBoot = resolve; });
+    resumeViewerBoot = undefined;
     await loadProjectSummaries();
     await loadSharedSupabaseSettings();
     applyStartupBaseOverride();

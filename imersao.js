@@ -24,7 +24,9 @@
   app.querySelector('#layoutSplit .parecer-box').hidden = true;
   app.querySelector('#layoutSplit .aval-progress-meta').hidden = true;
   for (const section of app.querySelectorAll('.aval-header-shell, #layoutSeq, #splitAttachmentWorkspace')) section.inert = true;
-  for (const id of ['resultsStatsDrawer','resultsDrawerBackdrop','loadingNudge']) document.getElementById(id)?.remove();
+  for (const id of ['resultsStatsDrawer','resultsDrawerBackdrop','loadingNudge','btnReportarVideo','overlayVideoIssue','overlayVideoIssueConfirm']) {
+    document.getElementById(id)?.remove();
+  }
   const saveButton = document.getElementById('btnSalvarAvaliacao');
   saveButton.removeAttribute('onclick');
   saveButton.type = 'submit';

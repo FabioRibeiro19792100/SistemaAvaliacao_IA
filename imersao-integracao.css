@@ -53,6 +53,7 @@
 .imersao-delivery p.imersao-pending{color:#675D75;font-size:13px}
 .imersao-pending{color:#675D75;font-size:12px;line-height:1.35}
 #view-resultado-final{--results-criteria-width:50%;min-height:100%;box-sizing:border-box}
+#imersaoFinalContent:has(.imersao-final-access){display:grid;place-items:center;min-height:clamp(330px,58dvh,640px);padding:18px 0}
 #view-resultado-final .tbl-scroll{overflow:visible}
 #view-resultado-final .results-table{border-bottom:1px solid #C7CDD6}
 #view-resultado-final .results-criteria-floating-label{min-width:1200px}
