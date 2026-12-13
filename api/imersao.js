@@ -538,7 +538,7 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
       const sheet = rehearsalSheet(state,id);
       return {
         id, name:rehearsalReviewerName(id), savedAt:sheet?.savedAt || null,
-        link:ticket({ role:'rehearsal-reviewer', id, expires }),
+        ...(expires ? { link:ticket({ role:'rehearsal-reviewer', id, expires }) } : {}),
         scores:sheet?.scores ?? null,
       };
     });
@@ -667,6 +667,17 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
           const [{ state }, { state:test }] = await Promise.all([load(),load(rehearsalEvent)]);
           return send(200, { ...adminView(state), ...rehearsalAdminView(test) });
         }
+        if (action === 'admin-team-deliveries') {
+          const isTestTeam = team === rehearsalTeam.id;
+          check(isTestTeam || teamIds.includes(team), 400, 'Trio inválido.');
+          const { state } = await load(isTestTeam ? rehearsalEvent : event);
+          if (isTestTeam) assertRehearsalEnabled(state);
+          const details = isTestTeam ? rehearsalView(state) : {
+            id:team, members:state.teams[team]?.members || [],
+            videos:videoViews(state,team), presentation:presentationView(state,team),
+          };
+          return send(200, { ...details, driveFolder:teamDriveFolder(team), missions });
+        }
         if (action === 'admin-rehearsal-pair') {
           const student = stringField(body.student,80,'nome de quem envia');
           const reviewerName = stringField(body.reviewerName,80,'nome de quem avalia');
@@ -694,7 +705,7 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
         if (action === 'admin-final-results') {
           const [{ state }, { state:test }] = await Promise.all([load(),load(rehearsalEvent)]);
           const testEnabled = rehearsalEnabled(test);
-          const testReviewers = testEnabled ? rehearsalReviewers(test,clock() + 24 * 3600_000) : [];
+          const testReviewers = testEnabled ? rehearsalReviewers(test) : [];
           const testSheets = testEnabled ? reviewerIds.map(id => rehearsalSheet(test,id)).filter(Boolean) : [];
           const draft = await proposedMembers(state);
           let rank = null;
@@ -712,7 +723,6 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
             rehearsal:testSheets.length ? averageScores(testSheets) : null,
             rehearsalTeam:testEnabled ? { ...rehearsalTeam, done:testSheets.length, reviewerCount:reviewerIds.length } : null,
             rehearsalReviewers:testReviewers,
-            rehearsalReviewerAccess:testReviewers[0]?.link ?? null,
           });
         }
         if (action === 'admin-finalists') {
@@ -798,8 +808,8 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
       const { state } = await load();
       if (action === 'team-access') {
         if (token) return send(200, { members:state.teams[access(state, 'team', token)].members });
-        const members = sharedAccessMembers(state).map(({ choice,person }) => ({ id:choice, name:person.name }));
-        return send(200, { members:members.sort((a,b) => a.name.localeCompare(b.name,'pt-BR')) });
+        const members = sharedAccessMembers(state).map(({ choice,person,id }) => ({ id:choice, name:person.name, team:id }));
+        return send(200, { members:members.sort((a,b) => Number(a.team) - Number(b.team) || a.name.localeCompare(b.name,'pt-BR')) });
       }
       if (action === 'team-login') {
         const session = await identifyMember(state, token, body.memberId, Number(body.birthYear));
@@ -920,8 +930,9 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
         }));
       }
       if (action === 'play-video') {
-        check(teamIds.includes(team) && mission, 400, 'Trio ou missão inválida.');
-        if (body.role === 'admin') readTicket(token, 'admin');
+        const isTestTeam = team === rehearsalTeam.id;
+        check((isTestTeam || teamIds.includes(team)) && mission, 400, 'Trio ou missão inválida.');
+        if (isTestTeam || body.role === 'admin') readTicket(token, 'admin');
         else if (body.role === 'team') {
           check(teamSession(state, token).id === team, 403, 'Acesso restrito ao seu trio.');
           check(clock() >= Date.parse(mission.opensAt), 409, 'A missão ainda não foi aberta.');
@@ -930,7 +941,12 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
           access(state, 'reviewer', token);
           check(state.status !== 'preparacao', 403, 'Os vídeos ficarão disponíveis quando a banca abrir.');
         }
-        const video = state.submissions[`${team}:${mission.id}`];
+        let video = state.submissions[`${team}:${mission.id}`];
+        if (isTestTeam) {
+          const { state:test } = await load(rehearsalEvent);
+          assertRehearsalEnabled(test);
+          video = rehearsalScope(test).videos?.[mission.id];
+        }
         check(video, 404, 'O vídeo ainda não foi enviado.');
         if (body.inline && driveFileUrl(video.url)) return send(200, await prepareDrivePlayback(req,video,team));
         if (video.url) return send(200, { url:video.url });

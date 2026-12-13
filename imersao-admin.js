@@ -4,7 +4,7 @@
   const view = document.getElementById('view');
   const feedback = document.getElementById('feedback');
   const dialog = document.getElementById('deliveryDetail');
-  const deliveriesDrawer = document.getElementById('teamDeliveries');
+  const { button:deliveriesButton, open:showDeliveries } = ImersaoEntregas;
   const sections = { controle:'Controle', pessoas:'Pessoas', respostas:'Respostas', estatisticas:'Estatísticas' };
   let token = sessionStorage.getItem(adminKey);
   let current;
@@ -17,7 +17,6 @@
   const draftFromLink = new URLSearchParams(location.hash.slice(1)).get('trios')?.split(';').map(group => group.split(','));
   let draftGroups;
   let editingAssignments;
-  let drawerTrigger;
   const participantLink = new URL('./imersao.html?area=trio', location.href).href;
   async function api(action, fields) {
     const data = await request(action, token, fields);
@@ -328,80 +327,6 @@
     dialog.showModal();
   }
 
-  function deliveriesButton(id, index = 0) {
-    return `<button class="alink" type="button" data-deliveries="${e(id)}" data-delivery-index="${index}"
-      aria-label="Ver entregas do Trio ${e(id)}" aria-haspopup="dialog">Ver entregas</button>`;
-  }
-
-  function deliveryCard(team, title, delivery, index, isVideo) {
-    let details = '';
-    if (isVideo && delivery?.submittedAt) {
-      details = `<button class="btn ghost sm" type="button" data-play-delivery="${e(delivery.id)}" data-team="${e(team.id)}">Ver vídeo</button>
-        <div class="imersao-drawer-player" hidden><p role="status"></p></div>
-        ${delivery.toolUses?.length ? `<div class="qa"><span class="q">Ferramentas de IA</span><dl class="imersao-drawer-tools">
-          ${delivery.toolUses.map(tool => `<div><dt>${e(tool.name)}</dt><dd>${e(tool.use)}</dd></div>`).join('')}</dl></div>`
-          : delivery.tools ? `<div class="qa"><span class="q">Ferramentas de IA</span><span class="a">${e(delivery.tools)}</span></div>` : ''}
-        ${delivery.choices ? `<div class="qa"><span class="q">Escolhas criativas</span><span class="a">${e(delivery.choices)}</span></div>` : ''}
-        ${delivery.checklist ? '<p class="cap">Acessibilidade confirmada pelo trio</p>' : ''}`;
-    } else if (!isVideo && delivery?.url) {
-      details = `<a class="alink" href="${e(delivery.url)}" target="_blank" rel="noopener noreferrer">Abrir apresentação</a>`;
-    }
-    return `<article class="imersao-drawer-delivery" data-delivery-card="${index}">
-      <h3>${e(title)}</h3><div>${status(delivery)}</div>${details}</article>`;
-  }
-
-  async function showDeliveries(button) {
-    const { deliveries:id, deliveryIndex:index } = button.dataset;
-    const data = await api('admin-status');
-    const team = data.teams.find(item => item.id === id);
-    if (!team || deliveriesDrawer.open) return;
-    const people = members(team);
-    deliveriesDrawer.innerHTML = `<header><div><h2 id="teamDeliveriesTitle">Entregas do Trio ${e(id)}</h2>
-      ${people ? `<p class="cap">${people}</p>` : ''}</div>
-      <form method="dialog"><button class="btn ghost sm" autofocus>Fechar</button></form></header>
-      <div class="imersao-drawer-body">
-        ${team.driveFolder ? `<a class="alink" href="${e(team.driveFolder)}" target="_blank" rel="noopener noreferrer">Abrir pasta do trio</a>` : ''}
-        ${data.missions.map((mission,i) => deliveryCard(team,mission.title,team.videos[i],i,true)).join('')}
-        ${deliveryCard(team,'Apresentação final',team.presentation,data.missions.length,false)}
-      </div>`;
-    drawerTrigger = button;
-    deliveriesDrawer.showModal();
-    deliveriesDrawer.scrollTop = 0;
-    if (Number(index)) deliveriesDrawer.querySelector(`[data-delivery-card="${index}"]`)?.scrollIntoView({ block:'start' });
-  }
-
-  deliveriesDrawer.addEventListener('click', async event => {
-    const button = event.target.closest('[data-play-delivery]');
-    if (!button) return;
-    const slot = button.nextElementSibling;
-    const notice = slot.querySelector('[role=status]');
-    button.disabled = true;
-    slot.hidden = false;
-    notice.textContent = 'Carregando vídeo…';
-    try {
-      const { url } = await api('play-video', {
-        team:button.dataset.team, role:'admin', missionId:button.dataset.playDelivery, inline:true,
-      });
-      if (!deliveriesDrawer.open || !slot.isConnected) return;
-      const youtube = imersaoYoutubeVideoId(url);
-      const player = document.createElement(youtube ? 'iframe' : 'video');
-      if (youtube) Object.assign(player,{ src:`https://www.youtube-nocookie.com/embed/${youtube}`, title:'Vídeo da entrega', allowFullscreen:true });
-      else {
-        Object.assign(player,{ src:url, controls:true, playsInline:true, preload:'metadata' });
-        player.addEventListener('error', () => {
-          player.remove();
-          notice.textContent = 'Não foi possível reproduzir o vídeo.';
-          button.disabled = false;
-        }, { once:true });
-      }
-      slot.prepend(player);
-      notice.textContent = '';
-    } catch (error) {
-      notice.textContent = error.message;
-      button.disabled = false;
-    }
-  });
-
   document.addEventListener('click', event => {
     const button = event.target.closest('button');
     if (!button || !current) return;
@@ -410,7 +335,7 @@
     if (closeDialog !== undefined) return dialog.close();
     if (instructions) return editMission(instructions);
     if (reviewer) return editReviewer(reviewer);
-    if (deliveries) return run(button, () => showDeliveries(button));
+    if (deliveries) return run(button, () => showDeliveries(button, token));
     if (newScreen) { screen = newScreen; notify(''); return render(); }
     if (missing !== undefined) { screen = 'pessoas'; filter = missing; search = ''; return render(); }
     if (newFilter) { filter = newFilter; return render(); }
@@ -500,11 +425,6 @@
   });
 
   dialog.addEventListener('close', () => { dialog.replaceChildren(); });
-  deliveriesDrawer.addEventListener('close', () => {
-    if (deliveriesDrawer.open) return;
-    deliveriesDrawer.replaceChildren();
-    drawerTrigger?.focus({ preventScroll:true });
-  });
   function scrollToSection() {
     if (location.hash === '#teste-mastertech') document.getElementById('teste-mastertech')?.scrollIntoView();
     if (location.hash === '#pareceristas-teste') document.getElementById('pareceristas-teste')?.scrollIntoView();

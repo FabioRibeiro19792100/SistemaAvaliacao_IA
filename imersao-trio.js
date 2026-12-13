@@ -363,7 +363,13 @@
   async function openAccess() {
     if (rehearsal && !invitation) throw new Error('Abra o acesso do trio de teste pelo painel da Imersão.');
     const { members } = await request(rehearsal ? 'rehearsal-access' : 'team-access', invitation);
-    renderAccess(members);
+    if (!members.some(person => person.team)) return renderAccess(members);
+    const groups = new Map();
+    for (const person of members) {
+      if (!groups.has(person.team)) groups.set(person.team, { id:person.team, members:[] });
+      groups.get(person.team).members.push(person);
+    }
+    renderAccess(members,[...groups.values()]);
   }
 
   function simulateLogin() {
@@ -372,10 +378,10 @@
 
   function renderAccess(members, groups) {
     const changing = Boolean(current?.signedInMemberId);
-    const simulation = Boolean(groups);
+    const simulation = simulateAccess;
     const example = groups?.[0]?.members[0] || members[0];
     const memberOptions = people => people.map(member => `<option value="${e(member.id)}">${e(member.name)}</option>`).join('');
-    const options = simulation ? groups.map(group => `<optgroup label="Trio ${e(group.id)}">${memberOptions(group.members)}</optgroup>`).join('')
+    const options = groups ? groups.map(group => `<optgroup label="Trio ${e(group.id)}">${memberOptions(group.members)}</optgroup>`).join('')
       : memberOptions(members);
     const markup = `<header class="admin-access-head${changing ? ' team-access-head' : ''}"><span class="admin-access-mark" aria-hidden="true"></span>
       ${changing ? '<button class="team-dialog-close" type="button" data-close-access aria-label="Fechar">×</button>' : ''}

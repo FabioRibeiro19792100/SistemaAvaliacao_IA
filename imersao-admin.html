@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="./workshop-panel.css">
   <link rel="stylesheet" href="./admin-access.css?v=20261213.2">
+  <link rel="stylesheet" href="./imersao-entregas.css?v=20261213.1">
   <style>
     body{margin:0}
     [hidden]{display:none!important}
@@ -63,21 +64,6 @@
     .imersao-dialog{border:0;border-top:4px solid var(--key);width:min(640px,calc(100% - 32px));max-height:calc(100% - 48px)}
     .imersao-dialog:not([open]){display:none}
     .imersao-dialog::backdrop{background:rgba(18,8,46,.6)}
-    .imersao-deliveries-drawer{position:fixed;inset:0 0 0 auto;box-sizing:border-box;width:min(100%,600px);height:100dvh;max-width:none;max-height:none;margin:0;padding:0;overflow:auto;border:0;border-top:4px solid var(--key);background:var(--card);color:var(--ink);box-shadow:0 16px 48px rgba(21,12,39,.2)}
-    .imersao-deliveries-drawer::backdrop{background:rgba(18,8,46,.46)}
-    .imersao-deliveries-drawer>header{position:sticky;top:0;z-index:1;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:16px clamp(14px,4vw,24px);border-bottom:1px solid var(--rule);background:var(--card)}
-    .imersao-deliveries-drawer h2{margin:0;font-size:22px}
-    .imersao-deliveries-drawer header .cap{margin:4px 0 0;overflow-wrap:anywhere}
-    .imersao-drawer-body{display:grid;justify-items:start;gap:14px;padding:18px clamp(14px,4vw,24px) 28px}
-    .imersao-drawer-delivery{display:grid;justify-items:start;gap:10px;width:100%;padding:14px;border:1px solid var(--rule);scroll-margin-top:110px}
-    .imersao-drawer-delivery h3,.imersao-drawer-delivery .cap{margin:0}
-    .imersao-drawer-delivery .qa{width:100%}
-    .imersao-drawer-tools{display:grid;gap:8px;margin:0}
-    .imersao-drawer-tools dt{font-weight:600}
-    .imersao-drawer-tools dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
-    .imersao-drawer-player{width:100%}
-    .imersao-drawer-player :is(video,iframe){display:block;width:min(100%,300px,32dvh);aspect-ratio:9/16;border:0;background:#160c31}
-    .imersao-drawer-player p:empty{display:none}
   </style>
 </head>
 <body>
@@ -95,9 +81,9 @@
     <div id="view"></div>
   </main>
   <dialog class="modal imersao-dialog" id="deliveryDetail" aria-labelledby="detailsTitle"></dialog>
-  <dialog class="imersao-deliveries-drawer" id="teamDeliveries" aria-labelledby="teamDeliveriesTitle"></dialog>
   <script defer src="./imersao-youtube.js"></script>
   <script defer src="./imersao-client.js?v=20261213.2"></script>
-  <script defer src="./imersao-admin.js?v=20261213.4"></script>
+  <script defer src="./imersao-entregas.js?v=20261213.1"></script>
+  <script defer src="./imersao-admin.js?v=20261213.5"></script>
 </body>
 </html>

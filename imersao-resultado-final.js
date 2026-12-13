@@ -3,7 +3,8 @@
   const content = document.getElementById('imersaoFinalContent');
   const status = document.getElementById('imersaoFinalStatus');
   const refreshButton = document.getElementById('imersaoFinalRefresh');
-  const { adminKey, escape:esc, link, request } = Imersao;
+  const { adminKey, escape:esc, request } = Imersao;
+  const { button:deliveriesButton, open:showDeliveries } = ImersaoEntregas;
   const score = new Intl.NumberFormat('pt-BR', { minimumFractionDigits:2, maximumFractionDigits:2 });
   const stageLabels = {
     preparacao:'Banca em preparação',
@@ -36,8 +37,9 @@
       const people = team.members.map(person => `<li class="team-member-line">${esc(contactReportTitleCase(person.name).replace(/\s+/g,' '))}</li>`).join('');
       return `<tr${testRow ? ' data-final-test-team' : ''}>
         <td class="sticky s0"><div class="res-rank-line"><span class="res-primary-rank">${team.rank ?? '—'}</span></div></td>
-        <td class="sticky s5"><div class="res-leader-name">
+        <td class="sticky s5"><div class="imersao-final-team-head"><div class="res-leader-name">
           ${esc(team.label || `Trio ${team.id}`)}${team.proposed ? ' <span class="badge b-pend">Em revisão</span>' : ''}</div>
+          ${deliveriesButton(team.id,0,true)}</div>
           ${people ? `<ul class="team-members imersao-final-members">${people}</ul>` : '<div class="team-members team-member-line">Aguardando composição</div>'}
         </td>
         <td>${testRow ? `<button class="imersao-final-fichas" type="button" data-test-reviewers="${count}" aria-expanded="${reviewerDetailsOpen}"
@@ -50,8 +52,7 @@
     }).join('');
     const reviewerRows = rehearsalTeam ? rehearsalReviewers.map(reviewer => `<tr class="sub-row open">
       <td class="sticky s0"></td>
-      <td class="sticky s5"><a class="imersao-final-reviewer" href="${esc(link('rehearsal-reviewer',reviewer.link,reviewer.id))}"
-        target="_blank" rel="noopener noreferrer">${esc(reviewer.name)}</a></td>
+      <td class="sticky s5"><span class="imersao-final-reviewer">${esc(reviewer.name)}</span></td>
       <td>${reviewer.savedAt ? 'Avaliada' : 'Pendente'}</td>
       <td class="s7"></td>
       ${gradeCells(reviewer, criteria, false)}
@@ -143,7 +144,22 @@
       button.disabled = false;
     }
   });
-  view.addEventListener('click', event => {
+  view.addEventListener('click', async event => {
+    const deliveries = event.target.closest('button[data-deliveries]');
+    if (deliveries) {
+      const token = sessionStorage.getItem(adminKey);
+      if (!token) return login();
+      deliveries.disabled = true;
+      try { await showDeliveries(deliveries, token); }
+      catch (error) {
+        if (error.status === 401) {
+          sessionStorage.removeItem(adminKey);
+          login(error.message);
+        } else if (error.status === 403) await load();
+        else status.textContent = error.message;
+      } finally { deliveries.disabled = false; }
+      return;
+    }
     if (event.target.closest('[data-refresh]')) load();
     const toggle = event.target.closest('[data-final-test-team]')?.querySelector('[data-test-reviewers]');
     if (toggle) {
