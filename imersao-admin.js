@@ -4,6 +4,7 @@
   const view = document.getElementById('view');
   const feedback = document.getElementById('feedback');
   const dialog = document.getElementById('deliveryDetail');
+  const deliveriesDrawer = document.getElementById('teamDeliveries');
   const sections = { controle:'Controle', pessoas:'Pessoas', respostas:'Respostas', estatisticas:'Estatísticas' };
   let token = sessionStorage.getItem(adminKey);
   let current;
@@ -16,6 +17,7 @@
   const draftFromLink = new URLSearchParams(location.hash.slice(1)).get('trios')?.split(';').map(group => group.split(','));
   let draftGroups;
   let editingAssignments;
+  let drawerTrigger;
   const participantLink = new URL('./imersao.html?area=trio', location.href).href;
   async function api(action, fields) {
     const data = await request(action, token, fields);
@@ -70,7 +72,7 @@
 
   function teamCards(groups, editing) {
     const cards = groups.map(({id,people}) => `<article><header><h3>${id ? `Trio ${id}` : 'Sem trio'}</h3>
-      ${editing ? `<span>${id ? `${people.length}/3` : people.length}</span>` : ''}</header>
+      ${editing ? `<span>${id ? `${people.length}/3` : people.length}</span>` : deliveriesButton(id)}</header>
       <ul>${people.map(person => `<li><span>${e(titleCase(person.name))}</span>${editing ?
         `<select name="${e(person.id)}" aria-label="Trio de ${e(titleCase(person.name))}"><option value="" ${id ? 'disabled' : 'selected'}>Selecione</option>${current.teams.map(team =>
           `<option value="${team.id}" ${team.id === id ? 'selected' : ''}>Trio ${team.id}</option>`).join('')}</select>` : ''}</li>`).join('')}</ul></article>`);
@@ -198,7 +200,7 @@
       if (filter === 'completo') return team.videos.every(video => video.submittedAt);
       if (filter === 'apresentacao') return !team.presentation?.submittedAt;
       return filter === 'todos' || !team.videos[Number(filter)].submittedAt;
-    }).map(team => `<tr><td><b>Trio ${team.id}</b><span class="em">${members(team)}</span></td>
+    }).map(team => `<tr><td><b>Trio ${team.id}</b><span class="em">${members(team)}</span>${deliveriesButton(team.id)}</td>
       ${team.videos.map(video => `<td>${status(video)}</td>`).join('')}<td>${status(team.presentation)}</td></tr>`).join('') ||
       '<tr><td colspan="5" class="empty">Nenhum trio neste filtro.</td></tr>';
   }
@@ -217,16 +219,14 @@
     const presentation = stage === current.missions.length;
     const rows = current.teams.filter(team => team.link).map(team => {
       const item = presentation ? team.presentation : team.videos[stage];
-      const play = item?.url ? `<a class="alink" href="${e(item.url)}" target="_blank" rel="noopener noreferrer">Abrir link</a>` :
-        item?.submittedAt ? `<button class="btn sm" data-play="${team.id}" type="button">Abrir vídeo</button>` : '—';
       const controls = !presentation && item?.released && current.status === 'preparacao'
         ? `<br><button class="alink" data-reopen="${team.id}" type="button">Liberar por 30 min</button>` : '';
-      return `<tr><td class="fix"><b>Trio ${team.id}</b><span class="em">${members(team)}</span></td><td>${status(item)}${controls}</td><td>${play}</td>
-        ${presentation ? '' : `<td><span class="clamp">${e(item?.tools || '—')}</span></td><td><span class="clamp">${e(item?.choices || '—')}</span>
-          ${item?.submittedAt ? `<button class="alink" data-detail="${team.id}" type="button">Ver resposta completa</button>` : ''}</td>`}</tr>`;
+      return `<tr><td class="fix"><b>Trio ${team.id}</b><span class="em">${members(team)}</span></td><td>${status(item)}${controls}</td>
+        <td>${deliveriesButton(team.id, stage)}</td>${presentation ? '' :
+          `<td><span class="clamp">${e(item?.tools || '—')}</span></td><td><span class="clamp">${e(item?.choices || '—')}</span></td>`}</tr>`;
     }).join('');
     return `<section><h2>Respostas recebidas</h2><div class="sub">${names.map((name,index) => `<button type="button" data-stage="${index}" class="${stage === index ? 'on' : ''}">${e(name)}</button>`).join('')}</div>
-      <div class="tbl resp${presentation ? '' : ' imersao-responses'}"><table><thead><tr><th class="fix">Trio</th><th>Situação</th><th>Link</th>${presentation ? '' : '<th>Ferramentas de IA</th><th>Escolhas criativas</th>'}</tr></thead>
+      <div class="tbl resp${presentation ? '' : ' imersao-responses'}"><table><thead><tr><th class="fix">Trio</th><th>Situação</th><th>Entregas</th>${presentation ? '' : '<th>Ferramentas de IA</th><th>Escolhas criativas</th>'}</tr></thead>
       <tbody>${rows || `<tr><td colspan="${presentation ? 3 : 5}" class="empty">Aguardando a composição dos trios.</td></tr>`}</tbody></table></div></section>`;
   }
 
@@ -328,14 +328,89 @@
     dialog.showModal();
   }
 
+  function deliveriesButton(id, index = 0) {
+    return `<button class="alink" type="button" data-deliveries="${e(id)}" data-delivery-index="${index}"
+      aria-label="Ver entregas do Trio ${e(id)}" aria-haspopup="dialog">Ver entregas</button>`;
+  }
+
+  function deliveryCard(team, title, delivery, index, isVideo) {
+    let details = '';
+    if (isVideo && delivery?.submittedAt) {
+      details = `<button class="btn ghost sm" type="button" data-play-delivery="${e(delivery.id)}" data-team="${e(team.id)}">Ver vídeo</button>
+        <div class="imersao-drawer-player" hidden><p role="status"></p></div>
+        ${delivery.toolUses?.length ? `<div class="qa"><span class="q">Ferramentas de IA</span><dl class="imersao-drawer-tools">
+          ${delivery.toolUses.map(tool => `<div><dt>${e(tool.name)}</dt><dd>${e(tool.use)}</dd></div>`).join('')}</dl></div>`
+          : delivery.tools ? `<div class="qa"><span class="q">Ferramentas de IA</span><span class="a">${e(delivery.tools)}</span></div>` : ''}
+        ${delivery.choices ? `<div class="qa"><span class="q">Escolhas criativas</span><span class="a">${e(delivery.choices)}</span></div>` : ''}
+        ${delivery.checklist ? '<p class="cap">Acessibilidade confirmada pelo trio</p>' : ''}`;
+    } else if (!isVideo && delivery?.url) {
+      details = `<a class="alink" href="${e(delivery.url)}" target="_blank" rel="noopener noreferrer">Abrir apresentação</a>`;
+    }
+    return `<article class="imersao-drawer-delivery" data-delivery-card="${index}">
+      <h3>${e(title)}</h3><div>${status(delivery)}</div>${details}</article>`;
+  }
+
+  async function showDeliveries(button) {
+    const { deliveries:id, deliveryIndex:index } = button.dataset;
+    const data = await api('admin-status');
+    const team = data.teams.find(item => item.id === id);
+    if (!team || deliveriesDrawer.open) return;
+    const people = members(team);
+    deliveriesDrawer.innerHTML = `<header><div><h2 id="teamDeliveriesTitle">Entregas do Trio ${e(id)}</h2>
+      ${people ? `<p class="cap">${people}</p>` : ''}</div>
+      <form method="dialog"><button class="btn ghost sm" autofocus>Fechar</button></form></header>
+      <div class="imersao-drawer-body">
+        ${team.driveFolder ? `<a class="alink" href="${e(team.driveFolder)}" target="_blank" rel="noopener noreferrer">Abrir pasta do trio</a>` : ''}
+        ${data.missions.map((mission,i) => deliveryCard(team,mission.title,team.videos[i],i,true)).join('')}
+        ${deliveryCard(team,'Apresentação final',team.presentation,data.missions.length,false)}
+      </div>`;
+    drawerTrigger = button;
+    deliveriesDrawer.showModal();
+    deliveriesDrawer.scrollTop = 0;
+    if (Number(index)) deliveriesDrawer.querySelector(`[data-delivery-card="${index}"]`)?.scrollIntoView({ block:'start' });
+  }
+
+  deliveriesDrawer.addEventListener('click', async event => {
+    const button = event.target.closest('[data-play-delivery]');
+    if (!button) return;
+    const slot = button.nextElementSibling;
+    const notice = slot.querySelector('[role=status]');
+    button.disabled = true;
+    slot.hidden = false;
+    notice.textContent = 'Carregando vídeo…';
+    try {
+      const { url } = await api('play-video', {
+        team:button.dataset.team, role:'admin', missionId:button.dataset.playDelivery, inline:true,
+      });
+      if (!deliveriesDrawer.open || !slot.isConnected) return;
+      const youtube = imersaoYoutubeVideoId(url);
+      const player = document.createElement(youtube ? 'iframe' : 'video');
+      if (youtube) Object.assign(player,{ src:`https://www.youtube-nocookie.com/embed/${youtube}`, title:'Vídeo da entrega', allowFullscreen:true });
+      else {
+        Object.assign(player,{ src:url, controls:true, playsInline:true, preload:'metadata' });
+        player.addEventListener('error', () => {
+          player.remove();
+          notice.textContent = 'Não foi possível reproduzir o vídeo.';
+          button.disabled = false;
+        }, { once:true });
+      }
+      slot.prepend(player);
+      notice.textContent = '';
+    } catch (error) {
+      notice.textContent = error.message;
+      button.disabled = false;
+    }
+  });
+
   document.addEventListener('click', event => {
     const button = event.target.closest('button');
     if (!button || !current) return;
     const { screen:newScreen, action, copyTeam, copyReviewer, copyTestReviewer, missing, filter:newFilter, stage:newStage,
-      reopen, detail, play, instructions, editReviewer:reviewer, closeDialog } = button.dataset;
+      reopen, deliveries, instructions, editReviewer:reviewer, closeDialog } = button.dataset;
     if (closeDialog !== undefined) return dialog.close();
     if (instructions) return editMission(instructions);
     if (reviewer) return editReviewer(reviewer);
+    if (deliveries) return run(button, () => showDeliveries(button));
     if (newScreen) { screen = newScreen; notify(''); return render(); }
     if (missing !== undefined) { screen = 'pessoas'; filter = missing; search = ''; return render(); }
     if (newFilter) { filter = newFilter; return render(); }
@@ -343,7 +418,7 @@
     if (action === 'cancel-teams') { editingAssignments = undefined; return render(); }
     if (action === 'close' && !confirm('Encerrar a apuração e bloquear novas alterações nas fichas?')) return;
     if (reopen && !confirm(`Liberar ${current.missions[stage].title} para o Trio ${reopen} por 30 minutos?`)) return;
-    if (!action && copyTeam === undefined && !copyReviewer && !copyTestReviewer && !reopen && !detail && !play) return;
+    if (!action && copyTeam === undefined && !copyReviewer && !copyTestReviewer && !reopen) return;
     run(button, async () => {
       if (action === 'toggle-rehearsal') {
         const { rehearsalEnabled } = await api('admin-rehearsal', { enabled:button.getAttribute('aria-checked') !== 'true' });
@@ -369,19 +444,10 @@
         }
         return;
       }
-      const mission = current.missions[stage];
-      if (reopen) { current = await api('admin-reopen-delivery', { team:reopen, missionId:mission.id }); return render(); }
-      const delivery = current.teams.find(team => team.id === (detail || play)).videos[stage];
-      if (play) {
-        const { url } = await api('play-video', { team:play, role:'admin', missionId:mission.id });
-        dialog.innerHTML = `<h2 id="detailsTitle">${e(mission.title)} · Trio ${play}</h2><video src="${e(url)}" controls playsinline style="width:100%"></video><form method="dialog"><button class="btn" type="submit">Fechar</button></form>`;
-      } else {
-        dialog.innerHTML = `<h2 id="detailsTitle">${e(mission.title)} · Trio ${detail}</h2>
-          <div class="qa"><span class="q">Ferramentas de IA</span><span class="a">${e(delivery.tools)}</span></div>
-          <div class="qa"><span class="q">Escolhas criativas</span><span class="a">${e(delivery.choices)}</span></div>
-          <form method="dialog"><button class="btn" type="submit">Fechar</button></form>`;
+      if (reopen) {
+        current = await api('admin-reopen-delivery', { team:reopen, missionId:current.missions[stage].id });
+        render();
       }
-      dialog.showModal();
     });
   });
 
@@ -434,6 +500,11 @@
   });
 
   dialog.addEventListener('close', () => { dialog.replaceChildren(); });
+  deliveriesDrawer.addEventListener('close', () => {
+    if (deliveriesDrawer.open) return;
+    deliveriesDrawer.replaceChildren();
+    drawerTrigger?.focus({ preventScroll:true });
+  });
   function scrollToSection() {
     if (location.hash === '#teste-mastertech') document.getElementById('teste-mastertech')?.scrollIntoView();
     if (location.hash === '#pareceristas-teste') document.getElementById('pareceristas-teste')?.scrollIntoView();

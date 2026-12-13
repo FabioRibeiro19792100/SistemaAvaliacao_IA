@@ -276,23 +276,23 @@
     mobile.innerHTML = `<span class="mp"><b>${total}</b> de ${length}</span>${button}`;
   }
 
-  function render() {
+  function render({ retryAccess = false } = {}) {
     teamNavigation.hidden = !current;
     switchMember.hidden = !current?.signedInMemberId;
     document.getElementById('back').hidden = !preview;
     if (!current) {
       title.textContent = 'Imersão';
       names.hidden = side.hidden = mobile.hidden = true;
-      const canSimulate = simulateAccess && simulatedGroups;
-      const needsPanel = preview && !canSimulate;
-      formRoot.innerHTML = `<section class="intro team-entry">
-        <h2>${canSimulate ? 'Simulação de acesso' : 'Acesso à Imersão'}</h2>
-        <p>${needsPanel ? 'Entre no painel para abrir a prévia.' : canSimulate
-          ? `Escolha uma pessoa na lista e use o ano de teste ${simulatedYear}.`
-          : 'Escolha seu nome e confirme seu ano de nascimento para entrar no trio.'}</p>
-        ${needsPanel ? '<a class="btn" href="./imersao-admin.html#simular">Entrar no painel</a>'
-          : `<button type="button" class="btn" data-action="identify" aria-haspopup="dialog">${canSimulate ? 'Simular acesso' : 'Entrar'}</button>`}
-      </section>`;
+      if (preview && !token) {
+        formRoot.innerHTML = `<section class="intro team-entry">
+          <h2>Prévia da Imersão</h2>
+          <a class="btn" href="./imersao-admin.html#simular">Entrar no painel</a>
+        </section>`;
+      } else if (retryAccess) {
+        formRoot.innerHTML = '<button type="button" class="btn" data-action="retry-access">Tentar novamente</button>';
+      } else {
+        formRoot.innerHTML = '<p role="status">Carregando acesso…</p>';
+      }
       return;
     }
     title.textContent = current.label || (current.id ? `Trio ${current.id}` : 'Formulário do trio');
@@ -377,21 +377,27 @@
     const memberOptions = people => people.map(member => `<option value="${e(member.id)}">${e(member.name)}</option>`).join('');
     const options = simulation ? groups.map(group => `<optgroup label="Trio ${e(group.id)}">${memberOptions(group.members)}</optgroup>`).join('')
       : memberOptions(members);
-    accessDialog.innerHTML = `<header class="admin-access-head team-access-head"><span class="admin-access-mark" aria-hidden="true"></span>
-      <button class="team-dialog-close" type="button" data-close-access aria-label="Fechar">×</button>
+    const markup = `<header class="admin-access-head${changing ? ' team-access-head' : ''}"><span class="admin-access-mark" aria-hidden="true"></span>
+      ${changing ? '<button class="team-dialog-close" type="button" data-close-access aria-label="Fechar">×</button>' : ''}
       <h2 class="admin-access-title" id="teamAccessTitle">${changing ? 'Trocar integrante' : simulation ? 'Simular acesso do trio' : 'Acesso do trio'}</h2></header>
       <p>${simulation ? 'Escolha o integrante do trio que você quer simular.' : changing
         ? 'Escolha quem vai assumir o acesso. A troca acontece após a confirmação do ano de nascimento.'
         : 'Escolha seu nome e confirme seu ano de nascimento.'}</p>
       ${(simulation || rehearsal) && example ? `<p class="team-access-example">Para testar, escolha <strong>${e(example.name)}</strong> e informe <strong>${simulatedYear}</strong> no campo Ano de nascimento.</p>` : ''}
       <form id="teamAccessForm" class="admin-access-fields">
-        <label class="admin-access-field-label">Seu nome<select class="admin-access-field" name="memberId" autofocus required><option value="">Selecione seu nome</option>
+        <label class="admin-access-field-label">Seu nome<select class="admin-access-field" name="memberId" ${changing ? 'autofocus' : ''} required><option value="">Selecione seu nome</option>
           ${options}</select></label>
         <label class="admin-access-field-label" id="teamBirth" hidden>Ano de nascimento<input class="admin-access-field" name="birthYear" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="AAAA"></label>
         <p class="confirm-error" id="teamAccessError" role="status" hidden></p>
         <div class="admin-access-actions"><button class="btn admin-access-submit" type="submit" disabled>${changing ? 'Confirmar troca' : 'Entrar'}</button></div>
       </form>`;
-    if (!accessDialog.open) accessDialog.showModal();
+    if (changing) {
+      accessDialog.innerHTML = markup;
+      if (!accessDialog.open) accessDialog.showModal();
+      return;
+    }
+    accessDialog.replaceChildren();
+    formRoot.innerHTML = `<section class="admin-access-card team-entry-card" aria-labelledby="teamAccessTitle">${markup}</section>`;
   }
 
   async function previewGroups(data) {
@@ -405,7 +411,7 @@
       if (team.members?.length) return team;
       const ids = team.id === params.get('trio') && selected ? selected : (draft || proposal)?.[i];
       const members = ids?.map(id => roster.get(id));
-      return { id:team.id, members:members?.length === 3 && new Set(ids).size === 3 && members.every(Boolean) ? members : [] };
+      return { ...team, members:members?.length === 3 && new Set(ids).size === 3 && members.every(Boolean) ? members : [] };
     });
   }
 
@@ -448,7 +454,7 @@
           serverTime:Date.parse(firstMission.opensAt),
         };
         if (!current) {
-          render();
+          document.getElementById('back').hidden = false;
           return simulateLogin();
         }
       } else {
@@ -480,9 +486,9 @@
   accessDialog.addEventListener('click', event => {
     if (event.target.closest('[data-close-access]') && !accessPending) accessDialog.close();
   });
-  accessDialog.addEventListener('change', event => {
-    if (event.target.name !== 'memberId') return;
+  document.addEventListener('change', event => {
     const form = event.target.form;
+    if (form?.id !== 'teamAccessForm' || event.target.name !== 'memberId') return;
     const chosen = Boolean(event.target.value);
     form.querySelector('#teamBirth').hidden = !chosen;
     form.elements.birthYear.required = chosen;
@@ -490,11 +496,12 @@
     form.querySelector('button').disabled = !chosen;
   });
 
-  accessDialog.addEventListener('submit', async event => {
+  document.addEventListener('submit', async event => {
+    const form = event.target;
+    if (form.id !== 'teamAccessForm') return;
     event.preventDefault();
     if (accessPending) return;
     accessPending = true;
-    const form = event.target;
     const button = form.querySelector('button');
     const error = form.querySelector('#teamAccessError');
     button.disabled = true;
@@ -509,7 +516,7 @@
         message();
         current = { ...team, ...simulatedDeliveries, videos:[...simulatedDeliveries.videos], signedInMemberId:member.id };
         selected = 0;
-        accessDialog.close();
+        if (accessDialog.open) accessDialog.close();
         render();
         return;
       }
@@ -522,16 +529,19 @@
       message();
       token = result.token;
       sessionStorage.setItem(sessionKey, token);
-      accessDialog.close();
+      if (accessDialog.open) accessDialog.close();
       render();
       await refresh();
     } catch (failure) {
       if (hideDisabledRehearsal(failure)) return;
-      if (accessDialog.open) {
+      if (formRoot.contains(form) || accessDialog.open) {
         error.textContent = failure.message;
         error.hidden = false;
         form.elements.birthYear.select();
-      } else message(failure.message,true);
+      } else {
+        if (!current) render({ retryAccess:true });
+        message(failure.message,true);
+      }
     } finally { accessPending = false; button.disabled = false; }
   });
 
@@ -565,11 +575,10 @@
     if (!button) return;
     button.disabled = true;
     try {
-      if (button.dataset.action === 'identify') {
-        if (simulateAccess) simulateLogin();
-        else await openAccess();
-      }
-      else if (button.dataset.action === 'refresh') await refresh();
+      if (button.dataset.action === 'retry-access') {
+        message();
+        await refresh();
+      } else if (button.dataset.action === 'refresh') await refresh();
       else if (button.dataset.action === 'retry-edit') {
         await refresh();
         if (deliveryEdit?.error) await openDelivery(true);
@@ -585,7 +594,10 @@
         button.replaceWith(player);
       }
     } catch (error) {
-      if (!hideDisabledRehearsal(error)) message(error.message,true);
+      if (!hideDisabledRehearsal(error)) {
+        if (button.dataset.action === 'retry-access') render({ retryAccess:true });
+        message(error.message,true);
+      }
     }
     finally { button.disabled = false; }
   });
@@ -668,11 +680,11 @@
 
   refresh().catch(error => {
     if (hideDisabledRehearsal(error)) return;
-    render();
+    render({ retryAccess:true });
     message(error.message,true);
   });
   if (rehearsal) window.addEventListener('focus', () => {
-    if (!current && !accessDialog.open) return;
+    if (!current && !formRoot.querySelector('#teamAccessForm')) return;
     void request(token ? 'rehearsal-status' : 'rehearsal-access', token || invitation).catch(hideDisabledRehearsal);
   });
 })();
