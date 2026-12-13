@@ -19,10 +19,11 @@
     history.replaceState(null, '', `?${search}`);
   }
   app.classList.add('imersao-reviewer');
-  app.querySelector('.reviewer-eval-topbar strong').textContent = 'MARATONA IA 2026 · Banca final da Imersão';
+  app.querySelector('.reviewer-eval-topbar strong').textContent = 'Maratona de IA 2026 · Banca final da Imersão';
   app.querySelector('.intro-avaliacao p').textContent = 'Selecione uma nota de 1 a 4 para cada critério.';
   app.querySelector('#layoutSplit .parecer-box').hidden = true;
   app.querySelector('#layoutSplit .aval-progress-meta').hidden = true;
+  for (const section of app.querySelectorAll('.aval-header-shell, #layoutSeq, #splitAttachmentWorkspace')) section.inert = true;
   const saveButton = document.getElementById('btnSalvarAvaliacao');
   saveButton.removeAttribute('onclick');
   saveButton.type = 'submit';
@@ -95,8 +96,7 @@
       ${video.toolUses?.length ? `<dl class="imersao-tool-uses">${video.toolUses.map(entry =>
         `<div><dt>${esc(entry.name)}</dt><dd>${esc(entry.use)}</dd></div>`).join('')}</dl>` :
         video.tools ? `<p>${esc(video.tools)}</p>` : pending}</section>
-      <section><h4>Escolhas criativas</h4>${video.choices ? `<p>${esc(video.choices)}</p>` : pending}</section>
-      ${video.checklist === true ? `<section><h4>Confirmação de acessibilidade</h4><p>${esc(Imersao.videoChecklist(video))}</p></section>` : ''}`;
+      <section><h4>Escolhas criativas</h4>${video.choices ? `<p>${esc(video.choices)}</p>` : pending}</section>`;
   }
 
   function loadYouTubeApi() {
@@ -154,10 +154,10 @@
 
   async function openDelivery(teamId, missionId) {
     const team = current?.teams.find(item => item.id === teamId);
-    const isPresentation = missionId === 'apresentacao';
-    const delivery = isPresentation ? team?.presentation : team?.videos.find(video => video.id === missionId);
-    if (!delivery?.submittedAt) return;
-    const title = isPresentation ? 'Apresentação final' : current.missions.find(item => item.id === missionId).title;
+    const delivery = team?.videos.find(video => video.id === missionId);
+    if (!delivery?.submittedAt || deliveryDialog.open) return;
+    clearDeliveryPlayer();
+    const title = current.missions.find(item => item.id === missionId).title;
     deliveryDialog.innerHTML = `<header class="imersao-delivery-head">
       <h2 id="imersaoDeliveryTitle">${esc(title)}</h2>
       <form method="dialog"><button type="submit" class="imersao-media-action" aria-label="Fechar" autofocus>×</button></form>
@@ -165,15 +165,16 @@
     <div class="imersao-delivery-layout">
       <div class="imersao-delivery-media"><div role="status">Carregando a entrega…</div></div>
       <div class="imersao-delivery imersao-delivery-answers">
-        <section><h4>Envio</h4><p>${esc([delivery.submittedBy,date(delivery.submittedAt)].filter(Boolean).join(' · '))}</p></section>
-        ${isPresentation ? '' : deliveryAnswers(delivery)}
+        <section><h4>Envio</h4><p>${esc([delivery.submittedBy,date(delivery.submittedAt)].filter(Boolean).join(' · '))}</p>
+          ${delivery.checklist === true ? '<span class="imersao-accessibility-confirmed"><i class="ti ti-check" aria-hidden="true"></i>Acessibilidade confirmada pelo trio</span>' : ''}</section>
+        ${deliveryAnswers(delivery)}
       </div>
     </div>`;
     deliveryDialog.showModal();
     const slot = deliveryDialog.querySelector('.imersao-delivery-media');
     const notice = slot.querySelector('[role=status]');
     try {
-      const driveVideo = !isPresentation && imersaoDriveFileUrl(delivery.url);
+      const driveVideo = imersaoDriveFileUrl(delivery.url);
       const action = rehearsal ? 'rehearsal-play-video' : 'play-video';
       const url = driveVideo || !delivery.url ? (await api(action, {
         team:teamId, role:preview ? 'admin' : 'reviewer', missionId, inline:Boolean(driveVideo),
@@ -184,9 +185,6 @@
         notice.textContent = 'Carregando o vídeo…';
         slot.insertAdjacentHTML('beforeend',mediaLink(`https://www.youtube.com/watch?v=${id}`,'Abrir no YouTube'));
         await embedYouTube(slot,notice,id,title);
-      } else if (isPresentation) {
-        notice.textContent = '';
-        slot.insertAdjacentHTML('beforeend',mediaLink(url,'Abrir arquivo ou slides'));
       } else {
         notice.textContent = '';
         const video = videoPlayer(url);
@@ -202,9 +200,14 @@
     if (backdropPress && event.target === deliveryDialog) deliveryDialog.close();
     backdropPress = false;
   });
-  deliveryDialog.addEventListener('close',() => {
+  function clearDeliveryPlayer() {
     closePlayer?.();
     closePlayer = undefined;
+  }
+  deliveryDialog.addEventListener('close',() => {
+    // A new delivery may already be open when the queued close event arrives.
+    if (deliveryDialog.open) return;
+    clearDeliveryPlayer();
     deliveryDialog.replaceChildren();
   });
 
@@ -288,7 +291,7 @@
   function reviewerPage() {
     const teams = current?.teams || [];
     const team = teams.find(item => item.id === currentTeam) || teams[0];
-    const locked = current?.status !== 'aberta' || current.readOnly;
+    const locked = current?.status !== 'aberta' || Boolean(current?.readOnly);
     const evidence = document.getElementById('avalGridSplit');
     const grade = document.getElementById('critGridSplit');
     const openForm = grade.querySelector('#imersaoGradeForm');
@@ -309,20 +312,18 @@
     if (!team) {
       const text = rehearsal ? disabledMessage || 'Abra o link da ficha de teste pelo painel da Imersão.' : preview ? 'Entre no painel para abrir a prévia da ficha.' :
         current ? 'A banca ainda está em preparação.' : 'Abra o link individual enviado pela organização.';
-      evidence.innerHTML = `<p class="goup-loading-state">${text}</p>${current ? '<button type="button" class="btn btn-secondary" data-action="refresh">Atualizar</button>' : ''}`;
+      evidence.innerHTML = `<p class="goup-loading-state">${text}</p>`;
       grade.innerHTML = '';
       return;
     }
     evidence.innerHTML = `<div class="imersao-review-content">
       <section class="imersao-team-evidence" aria-labelledby="imersao-deliveries">
-        <div class="imersao-evidence-heading"><h2 id="imersao-deliveries">Entregas do trio</h2>
-          ${rehearsal ? '<button type="button" class="imersao-media-action" data-action="refresh">Atualizar envios</button>' : ''}</div>
+        <h2 id="imersao-deliveries">Entregas do trio</h2>
         ${team.videos.map(video => videoCard(video,team.id)).join('')}
         <div class="imersao-presentation"><div><h3>Apresentação final</h3>
           ${team.presentation?.submittedBy ? `<p>${esc(team.presentation.submittedBy)} · ${esc(date(team.presentation.submittedAt))}</p>` : ''}</div>
-          ${team.presentation?.submittedAt ? `<button type="button" class="imersao-media-action" data-action="play" data-team="${team.id}"
-            data-mission="apresentacao" aria-haspopup="dialog"><i class="ti ti-presentation" aria-hidden="true"></i>Abrir apresentação</button>`
-            : '<button type="button" class="imersao-media-action" disabled><i class="ti ti-presentation" aria-hidden="true"></i>Apresentação pendente</button>'}</div>
+          ${mediaLink(team.presentation?.url,'Abrir apresentação','ti-presentation') ||
+            '<button type="button" class="imersao-media-action" disabled><i class="ti ti-presentation" aria-hidden="true"></i>Apresentação pendente</button>'}</div>
       </section>
     </div>`;
     const draft = locked ? null : drafts[team.id];
@@ -338,10 +339,11 @@
             <p class="crit-desc">${esc(criterion.hint)}</p>
           </div>
           ${evaluationScaleHTML({ name:`score${i}`,idPrefix:`imersao-nota-${i}-`,
-            selected:draft ? draft[`score${i}`] : REVIEWER_SCORE_LABELS[(team.sheet?.scores?.[i] ?? 0) - 1],disabled:locked,required:!locked })}
+            selected:draft ? draft[`score${i}`] : REVIEWER_SCORE_LABELS[(team.sheet?.scores?.[i] ?? 0) - 1],disabled:locked,required:!locked,showNames:true })}
         </section>`).join('')}
         ${team.sheet?.points && !locked ? '<p class="workshop-evidence-sub">Ficha da escala anterior. Para editar, escolha as novas notas.</p>' : ''}
-        <div class="parecer-box"><textarea aria-label="Observação opcional" placeholder="Registre uma observação complementar sobre esta avaliação." name="comment" maxlength="1600" ${locked ? 'disabled' : ''}>${esc(draft ? draft.comment : team.sheet?.comment)}</textarea></div>
+        <div class="parecer-box"><label for="imersaoGradeComment">Observação opcional</label>
+          <textarea id="imersaoGradeComment" name="comment" maxlength="1600" ${locked ? 'disabled' : ''}>${esc(draft ? draft.comment : team.sheet?.comment)}</textarea></div>
         ${current.readOnly ? '<p>Ficha de teste disponível para consulta.</p>' : locked ? '<p>A banca foi encerrada.</p>' : ''}
       </form>`;
     updateGradeStatus(team);
@@ -371,6 +373,7 @@
   }
 
   async function loadReviewer() {
+    const previous = current;
     if (token) {
       try {
         const data = await api(rehearsal ? 'rehearsal-reviewer' : preview ? 'admin-status' : 'reviewer-status');
@@ -406,7 +409,7 @@
         notify(error.message);
       }
     }
-    reviewerPage();
+    if (!previous || !current || JSON.stringify(previous) !== JSON.stringify(current)) reviewerPage();
   }
 
   app.addEventListener('input', event => {
@@ -417,18 +420,13 @@
     updateGradeStatus(current.teams.find(team => team.id === form.dataset.team));
   });
 
-  app.addEventListener('click', async event => {
+  app.addEventListener('click', event => {
     const button = event.target.closest('button[data-action]');
     if (!button) return;
     const { action, team, mission, member } = button.dataset;
     if (action === 'select-team') return selectTeam(team);
     if (action === 'profile') return showProfile(team,member);
     if (action === 'play') return openDelivery(team,mission);
-    if (action !== 'refresh' || saving) return;
-    button.disabled = true;
-    try { await refresh(); }
-    catch (error) { notify(error.message); }
-    finally { button.disabled = false; }
   });
 
   app.addEventListener('submit', async event => {
@@ -442,7 +440,7 @@
     const team = form.dataset.team;
     let reload = false;
     try {
-      await refreshTask;
+      await refreshTask?.catch(() => {});
       if (current?.readOnly || current?.status !== 'aberta' || !current.teams.some(item => item.id === team)) return;
       const scores = current.criteria.map((_, i) => REVIEWER_SCORE_LABELS.indexOf(fields.get(`score${i}`)) + 1);
       const comment = fields.get('comment');
@@ -477,7 +475,11 @@
     document.getElementById('avalGridSplit').textContent = error.message;
     notify(error.message);
   });
-  if (preview) window.addEventListener('focus', () => {
-    if (!saving && !deliveryDialog.open && !drawer.open) void refresh().catch(error => notify(error.message));
-  });
+  function refreshVisibleSheet() {
+    if (!token || saving || document.hidden || deliveryDialog.open || drawer.open) return;
+    void refresh().catch(() => {});
+  }
+  window.addEventListener('focus', refreshVisibleSheet);
+  document.addEventListener('visibilitychange', refreshVisibleSheet);
+  if (!preview || rehearsal) setInterval(refreshVisibleSheet, 15_000);
 })();

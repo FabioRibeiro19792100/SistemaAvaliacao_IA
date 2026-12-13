@@ -9,6 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="./workshop-panel.css">
+  <link rel="stylesheet" href="./admin-access.css?v=20261213.1">
   <style>
     body{margin:0}
     [hidden]{display:none!important}
@@ -35,7 +36,22 @@
     .imersao-team-grid header span{color:var(--muted);font-size:12px}
     .imersao-team-grid ul{list-style:none;margin:0;padding:0}
     .imersao-team-grid li{display:grid;align-items:center;min-width:0;padding:6px 0;font-size:15px;line-height:1.35}
-    .imersao-team-grid li span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .imersao-team-grid li span{min-width:0;overflow-wrap:anywhere}
+    .imersao-responses table{width:100%;min-width:780px;table-layout:fixed}
+    .imersao-responses :is(th,td):first-child{width:210px;overflow-wrap:anywhere}
+    .imersao-responses :is(th,td):nth-child(2){width:145px}
+    .imersao-responses :is(th,td):nth-child(3){width:100px}
+    .imersao-fields .imersao-open-confirm{display:flex;align-items:start;gap:8px;margin-top:10px}
+    .imersao-fields .imersao-open-confirm input{width:auto;flex:none;margin:4px 0 0}
+    .imersao-admin-band .back-system{justify-self:end;position:static;background:var(--band)}
+    .imersao-admin-band .brand{grid-column:1;grid-row:1}
+    .imersao-admin-band .back-system{grid-column:2;grid-row:1;align-self:start}
+    .imersao-admin-band :is(h1,.tabs){grid-column:1/-1}
+    @media(max-width:600px){
+      .imersao-admin-band .back-system{grid-column:1;grid-row:1}
+      .imersao-admin-band .brand{grid-row:2}
+      .imersao-admin-band .burst{opacity:.23}
+    }
     .imersao-team-grid li+li{border-top:1px solid var(--rule)}
     .imersao-team-grid.is-editing{grid-template-columns:repeat(auto-fit,minmax(min(315px,100%),1fr));margin-bottom:0}
     .imersao-team-grid.is-editing li{grid-template-columns:minmax(0,1fr) 90px;gap:10px}
@@ -49,10 +65,10 @@
   </style>
 </head>
 <body>
-  <header class="band">
-    <a class="back-system" href="./avaliacao.html">← Voltar ao sistema</a>
+  <header class="band imersao-admin-band">
     <svg class="burst" viewBox="0 0 200 200" aria-hidden="true"><g transform="translate(100 100)"></g></svg>
     <div class="band-in">
+      <a class="back-system" href="./avaliacao.html">← Voltar ao sistema</a>
       <div class="brand"><b>Maratona de IA</b><span>Academia LED Globo</span><span>Imersão · 14 a 18 de dezembro de 2026</span></div>
       <h1>Painel da Imersão</h1>
       <nav class="tabs" id="tabs" aria-label="Painel da Imersão" hidden></nav>
@@ -63,7 +79,7 @@
     <div id="view"></div>
   </main>
   <dialog class="modal imersao-dialog" id="deliveryDetail" aria-labelledby="detailsTitle"></dialog>
-  <script defer src="./imersao-client.js"></script>
-  <script defer src="./imersao-admin.js"></script>
+  <script defer src="./imersao-client.js?v=20261213.2"></script>
+  <script defer src="./imersao-admin.js?v=20261213.2"></script>
 </body>
 </html>

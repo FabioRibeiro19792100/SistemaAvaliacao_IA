@@ -329,7 +329,9 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
   function adminView(state) {
     const now = clock();
     return {
-      role:'admin', environment, hasDraft:Boolean(proposal), presentationOpensAt, missions:missions.map(mission => ({
+      role:'admin', environment, hasDraft:Boolean(proposal), presentationOpensAt,
+      presentationOpen:presentationIsOpen(state,now), presentationScheduled:now < Date.parse(presentationOpensAt),
+      missions:missions.map(mission => ({
         ...mission,
         scheduled:now < Date.parse(mission.opensAt),
         accepting:state.status === 'preparacao' && now >= Date.parse(mission.opensAt) && now < Date.parse(mission.closesAt),

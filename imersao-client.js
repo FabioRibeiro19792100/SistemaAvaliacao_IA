@@ -10,6 +10,17 @@ window.Imersao = {
       '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;',
     }[char]));
   },
+  titleCase(value) {
+    const smallWords = new Set(['a','as','da','das','de','do','dos','e','em','na','nas','no','nos']);
+    const source = String(value || '').trim();
+    if (/^[A-Za-z]{2}$/.test(source)) return source.toUpperCase();
+    return source.toLocaleLowerCase('pt-BR').split(/(\s+)/).map((part, index) => {
+      return part.replace(/^([^\p{L}\p{N}]*)([\p{L}\p{N}])([\s\S]*)$/u, (_, prefix, initial, rest) => {
+        const word = initial + rest;
+        return prefix + (smallWords.has(word) && index > 0 ? word : initial.toLocaleUpperCase('pt-BR') + rest);
+      });
+    }).join('');
+  },
   date(value) {
     return new Date(value).toLocaleString('pt-BR', {
       timeZone:'America/Sao_Paulo', day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit',

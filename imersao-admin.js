@@ -1,5 +1,5 @@
 (() => {
-  const { adminKey, escape:e, date, request, link } = Imersao;
+  const { adminKey, escape:e, date, request, link, titleCase } = Imersao;
   const tabs = document.getElementById('tabs');
   const view = document.getElementById('view');
   const feedback = document.getElementById('feedback');
@@ -30,18 +30,22 @@
   }
 
   function members(team) {
-    return (team.members || []).map(person => e(person.name)).join(' · ');
+    return (team.members || []).map(person => e(titleCase(person.name))).join(' · ');
   }
 
   function status(item) {
     return item?.submittedAt
       ? `<span class="st y"><i></i>Enviado em ${e(date(item.submittedAt))}</span>
-        ${item.submittedBy ? `<span class="em">${e(item.submittedBy)}</span>` : ''}`
+        ${item.submittedBy ? `<span class="em">${e(titleCase(item.submittedBy))}</span>` : ''}`
       : '<span class="st n"><i></i>Pendente</span>';
   }
 
   function count(index) {
     return current.teams.filter(team => team.videos[index]?.submittedAt).length;
+  }
+
+  function countLabel(done, total) {
+    return `${done} de ${total} (${total ? Math.round(100 * done / total) : 0}%)`;
   }
 
   function preview(index = 0) {
@@ -67,8 +71,8 @@
   function teamCards(groups, editing) {
     const cards = groups.map(({id,people}) => `<article><header><h3>${id ? `Trio ${id}` : 'Sem trio'}</h3>
       ${editing ? `<span>${id ? `${people.length}/3` : people.length}</span>` : ''}</header>
-      <ul>${people.map(person => `<li><span title="${e(person.name)}">${e(person.name)}</span>${editing ?
-        `<select name="${e(person.id)}" aria-label="Trio de ${e(person.name)}"><option value="" ${id ? 'disabled' : 'selected'}>Selecione</option>${current.teams.map(team =>
+      <ul>${people.map(person => `<li><span>${e(titleCase(person.name))}</span>${editing ?
+        `<select name="${e(person.id)}" aria-label="Trio de ${e(titleCase(person.name))}"><option value="" ${id ? 'disabled' : 'selected'}>Selecione</option>${current.teams.map(team =>
           `<option value="${team.id}" ${team.id === id ? 'selected' : ''}>Trio ${team.id}</option>`).join('')}</select>` : ''}</li>`).join('')}</ul></article>`);
     return `<div class="imersao-team-grid ${editing ? 'is-editing' : ''}">${cards.join('')}</div>`;
   }
@@ -136,6 +140,7 @@
   }
 
   function control() {
+    const total = current.teams.length;
     const rows = current.missions.map((mission, index) => {
       const got = count(index);
       const latest = current.teams.map(team => team.videos[index].submittedAt).filter(Boolean).sort().at(-1);
@@ -143,17 +148,27 @@
       return `<tr>
         <td data-l="Etapa" class="et"><div><b>${e(mission.title)}</b><span>${mission.day}/12 · 10h30–18h30</span></div></td>
         <td data-l="Situação"><span class="pill ${available ? 'on' : 'off'}">${available ? 'Aberta' : mission.scheduled ? 'Programada' : 'Fechada'}</span></td>
-        <td data-l="Envios"><div class="env"><span class="v">${got} de 5 <small>(${got * 20}%)</small></span><div class="bar"><i style="width:${got * 20}%"></i></div></div></td>
+        <td data-l="Envios"><div class="env"><span class="v">${countLabel(got,total)}</span><div class="bar"><i style="width:${total ? got / total * 100 : 0}%"></i></div></div></td>
         <td data-l="Último envio" class="num">${latest ? e(date(latest)) : '—'}</td>
         <td data-l="Ações"><div class="acts"><a class="alink" href="${preview(index)}">Prévia da etapa</a>
           <button class="alink" type="button" data-missing="${index}">Ver quem falta (${5 - got})</button>
           <button class="alink" type="button" data-instructions="${mission.id}">Editar missão</button></div></td>
       </tr>`;
     }).join('');
+    const pitchDates = current.teams.map(team => team.presentation?.submittedAt).filter(Boolean).sort();
+    const pitchLatest = pitchDates.at(-1);
+    const pitchRow = `<tr>
+      <td data-l="Etapa" class="et"><div><b>Apresentação final</b><span>A partir de ${e(date(current.presentationOpensAt))}</span></div></td>
+      <td data-l="Situação"><span class="pill ${current.presentationOpen ? 'on' : 'off'}">${current.presentationOpen ? 'Aberta' : current.presentationScheduled ? 'Programada' : 'Fechada'}</span></td>
+      <td data-l="Envios"><div class="env"><span class="v">${countLabel(pitchDates.length,total)}</span><div class="bar"><i style="width:${total ? pitchDates.length / total * 100 : 0}%"></i></div></div></td>
+      <td data-l="Último envio" class="num">${pitchLatest ? e(date(pitchLatest)) : '—'}</td>
+      <td data-l="Ações"><div class="acts"><a class="alink" href="${preview(current.missions.length)}">Prévia da etapa</a>
+        <button class="alink" type="button" data-missing="apresentacao">Ver quem falta (${total - pitchDates.length})</button></div></td>
+    </tr>`;
     return `<section><div class="row"><a class="btn ghost" href="#links">Trios</a><a class="btn ghost" href="#pareceristas">Pareceristas</a><a class="btn ghost" href="#teste-mastertech">Trio de teste</a></div>
       <h2>Liberação das etapas</h2><div class="tbl"><table class="ctl">
       <colgroup><col class="c-et"><col class="c-ch"><col class="c-en"><col class="c-ul"><col class="c-ac"></colgroup>
-      <thead><tr><th>Etapa</th><th>Situação</th><th>Envios</th><th>Último envio</th><th>Ações</th></tr></thead><tbody>${rows}</tbody>
+      <thead><tr><th>Etapa</th><th>Situação</th><th>Envios</th><th>Último envio</th><th>Ações</th></tr></thead><tbody>${rows}${pitchRow}</tbody>
       </table></div></section>
       ${teamsSection()}
       ${reviewers()}
@@ -172,7 +187,7 @@
           <td>${reviewer.link ? `<div class="link"><input type="url" readonly value="${e(link('reviewer',reviewer.link))}" aria-label="Link de ${e(reviewer.name)}">
           <button class="btn sm" type="button" data-copy-reviewer="${reviewer.id}">Copiar</button></div>` : '—'}</td>
           <td><div class="imersao-reviewer-actions">${canEdit ? `<button class="alink" type="button" data-edit-reviewer="${reviewer.id}">${reviewer.link ? 'Editar' : 'Cadastrar'}</button>` : ''}
-          ${reviewer.link ? `<a class="alink" href="${reviewerPreview(reviewer.id)}">Ver ficha</a>` : ''}</div></td></tr>`;
+          ${reviewer.link ? `<a class="alink" href="${reviewerPreview(reviewer.id)}">Abrir ficha</a>` : ''}</div></td></tr>`;
       }).join('')}</tbody></table></div></section>`;
   }
 
@@ -181,6 +196,7 @@
     return current.teams.filter(team => {
       if (!team.link || (q && !`trio ${team.id} ${team.members.map(person => person.name).join(' ')}`.toLocaleLowerCase('pt-BR').includes(q))) return false;
       if (filter === 'completo') return team.videos.every(video => video.submittedAt);
+      if (filter === 'apresentacao') return !team.presentation?.submittedAt;
       return filter === 'todos' || !team.videos[Number(filter)].submittedAt;
     }).map(team => `<tr><td><b>Trio ${team.id}</b><span class="em">${members(team)}</span></td>
       ${team.videos.map(video => `<td>${status(video)}</td>`).join('')}<td>${status(team.presentation)}</td></tr>`).join('') ||
@@ -188,7 +204,7 @@
   }
 
   function people() {
-    const filters = [['todos','Todos'],['completo','Completaram as três'],...current.missions.map((mission,i) => [String(i),`Falta ${mission.title}`])];
+    const filters = [['todos','Todos'],['completo','Completaram as três'],...current.missions.map((mission,i) => [String(i),`Falta ${mission.title}`]),['apresentacao','Falta apresentação final']];
     return `<section><h2>Quem respondeu cada etapa</h2>
       <div class="row"><div class="filters">${filters.map(([id,label]) => `<button type="button" class="btn ${filter === id ? '' : 'ghost'} sm" data-filter="${id}">${e(label)}</button>`).join(' ')}</div>
       <input type="search" class="search" id="teamSearch" placeholder="Buscar por nome ou trio" aria-label="Buscar por nome ou trio" value="${e(search)}"></div>
@@ -210,7 +226,7 @@
           ${item?.submittedAt ? `<button class="alink" data-detail="${team.id}" type="button">Ver resposta completa</button>` : ''}</td>`}</tr>`;
     }).join('');
     return `<section><h2>Respostas recebidas</h2><div class="sub">${names.map((name,index) => `<button type="button" data-stage="${index}" class="${stage === index ? 'on' : ''}">${e(name)}</button>`).join('')}</div>
-      <div class="tbl resp"><table><thead><tr><th class="fix">Trio</th><th>Situação</th><th>Link</th>${presentation ? '' : '<th>Ferramentas de IA</th><th>Escolhas criativas</th>'}</tr></thead>
+      <div class="tbl resp${presentation ? '' : ' imersao-responses'}"><table><thead><tr><th class="fix">Trio</th><th>Situação</th><th>Link</th>${presentation ? '' : '<th>Ferramentas de IA</th><th>Escolhas criativas</th>'}</tr></thead>
       <tbody>${rows || `<tr><td colspan="${presentation ? 3 : 5}" class="empty">Aguardando a composição dos trios.</td></tr>`}</tbody></table></div></section>`;
   }
 
@@ -218,17 +234,13 @@
     const done = current.results.reduce((sum,row) => sum + row.done, 0);
     const reviewers = current.reviewers.length;
     const totalSheets = reviewers * current.teams.length;
-    const formatScore = value => value.toLocaleString('pt-BR',{ minimumFractionDigits:2, maximumFractionDigits:2 });
     return `<section><h2>Estatísticas da Imersão</h2><div class="hl">${current.missions.map((mission,index) =>
-      `<div><span class="v">${count(index)}<small> de 5</small></span><span class="c">${e(mission.title)}</span></div>`).join('')}
-      <div><span class="v">${current.teams.filter(t => t.presentation).length}<small> de 5</small></span><span class="c">Apresentação final</span></div></div></section>
-      <section><h2>Banca final</h2><p class="cap">${done} de ${totalSheets} fichas registradas</p>
-      <div class="tbl"><table><thead><tr><th>Trio</th><th>Fichas</th><th>Nota geral / 4</th></tr></thead><tbody>${current.results.map(row =>
-        `<tr><td>Trio ${row.id}</td><td>${row.done} de ${reviewers}</td><td>${row.total == null ? '—' : `<strong>${formatScore(row.total)}</strong>
-          <details><summary>Composição da nota</summary><ul>${current.criteria.map(({label,weight},i) =>
-            `<li>${e(label)} · ${formatScore(row.scores[i])} × ${weight}% = ${formatScore(row.scores[i] * weight / 100)}</li>`).join('')}</ul></details>`}</td></tr>`).join('')}</tbody></table></div>
+      `<div><span class="v">${countLabel(count(index),current.teams.length)}</span><span class="c">${e(mission.title)}</span></div>`).join('')}
+      <div><span class="v">${countLabel(current.teams.filter(t => t.presentation?.submittedAt).length,current.teams.length)}</span><span class="c">Apresentação final</span></div></div></section>
+      <section><h2>Banca final</h2><div class="row"><p class="cap">${countLabel(done,totalSheets)} fichas registradas</p>
+      <a class="btn ghost" href="./avaliacao.html?etapa=resultado-final">Ver resultado final</a></div>
       ${current.status === 'preparacao' ? `<form class="imersao-fields" data-form="open">
-        <label><input type="checkbox" required> Confirmo a média das seis fichas por trio e o desempate pelo primeiro critério.</label>
+        <label class="imersao-open-confirm"><input type="checkbox" required><span>Confirmo a média das seis fichas por trio e o desempate pelo primeiro critério.</span></label>
         <div><button class="btn" type="submit" ${current.reviewers.every(r => r.link) && current.teams.every(team => team.videos.every(v => v.submittedAt)) ? '' : 'disabled'}>Abrir banca</button></div></form>`
       : current.status === 'aberta' ? `<div><button class="btn" data-action="close" type="button" ${done === totalSheets ? '' : 'disabled'}>Encerrar apuração</button></div>`
       : '<p class="cap">Apuração encerrada.</p>'}</section>`;
@@ -237,13 +249,13 @@
   function render() {
     tabs.hidden = !current;
     if (!current) {
-      view.innerHTML = `<div class="scrim"><section class="modal narrow" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
-        <div class="mh"><div><span class="note">ÁREA ADMINISTRATIVA</span><h2 id="loginTitle">Acessar o painel</h2></div></div>
-        <p class="cap">Digite a senha administrativa para acessar a Imersão.</p>
-        <form class="imersao-fields" data-form="login">
-          <label class="confirm-field">Senha administrativa<input type="password" name="password" autocomplete="current-password" required></label>
+      view.innerHTML = `<div class="scrim"><section class="modal narrow admin-access-card" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
+        <header class="admin-access-head"><span class="admin-access-mark" aria-hidden="true"></span>
+          <span class="admin-access-label">Área administrativa</span><h2 class="admin-access-title" id="loginTitle">Painel da Imersão</h2></header>
+        <form class="admin-access-fields" data-form="login">
+          <label class="confirm-field">Senha administrativa<input class="admin-access-field" type="password" name="password" autocomplete="current-password" required></label>
           <p class="confirm-error" id="loginError" role="status"></p>
-          <div class="row"><button class="btn" type="submit">Entrar</button><a class="btn ghost" href="./avaliacao.html">Voltar ao sistema</a></div>
+          <div class="admin-access-actions"><button class="btn admin-access-submit" type="submit">Entrar</button><a class="btn ghost" href="./avaliacao.html">Voltar ao sistema</a></div>
         </form></section></div>`;
       view.querySelector('input').focus();
       return;

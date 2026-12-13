@@ -1,0 +1,64 @@
+.admin-access-card {
+  box-sizing:border-box;
+  display:grid;
+  gap:16px;
+  width:min(100%,440px);
+  padding:clamp(20px,4vw,32px);
+  border:1px solid #E6E2F2;
+  border-top:4px solid #6A48F0;
+  border-radius:0;
+  background:#fff;
+  color:#170944;
+}
+.modal.admin-access-card,.modal.narrow.admin-access-card { width:min(100%,440px); }
+.admin-access-card .admin-access-mark {
+  display:inline-grid;
+  place-items:center;
+  width:38px;
+  height:38px;
+  background:#BCFF4D;
+  color:#170944;
+}
+.admin-access-card .admin-access-mark::before {
+  content:"";
+  width:20px;
+  height:20px;
+  background:currentColor;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round'%3E%3Crect x='6' y='10' width='12' height='10' rx='2'/%3E%3Cpath d='M9 10V7a3 3 0 0 1 6 0v3m-3 4v2'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.admin-access-card .admin-access-head { display:grid; gap:6px; text-align:left; }
+.admin-access-card .admin-access-label { color:#5435C0; font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; }
+.admin-access-card .admin-access-title { margin:0; color:#170944; font-size:22px; line-height:1.25; font-weight:700; }
+.admin-access-card .admin-access-copy { margin:0; color:#4A4466; font-size:14px; line-height:1.45; }
+.admin-access-card .admin-access-fields { display:grid; gap:12px; margin:0; padding:0; }
+.admin-access-card .admin-access-field-label { display:grid; gap:6px; font-size:14px; font-weight:600; }
+.admin-access-card .admin-access-field {
+  box-sizing:border-box;
+  width:100%;
+  min-height:44px;
+  padding:9px 12px;
+  border:1px solid #8C81A4;
+  border-radius:0;
+  background:#fff;
+  color:#170944;
+  font:inherit;
+  text-align:left;
+}
+.admin-access-card .admin-access-field:focus { outline:2px solid #6A48F0; outline-offset:1px; box-shadow:none; }
+.admin-access-card .admin-access-actions { display:flex; align-items:center; flex-wrap:wrap; gap:10px; margin:0; }
+.admin-access-card .admin-access-submit {
+  display:inline-flex;
+  justify-content:center;
+  align-items:center;
+  min-height:42px;
+  height:auto;
+  padding:8px 16px;
+  border:1px solid #BCFF4D;
+  border-radius:0;
+  background:#BCFF4D;
+  color:#170944;
+  font-size:14px;
+  font-weight:650;
+}
+.admin-access-card .admin-access-submit:hover { background:#A8EE31; border-color:#A8EE31; color:#170944; }
+.admin-access-card :is(.auth-error,.auth-helper,.confirm-error):empty { display:none; }

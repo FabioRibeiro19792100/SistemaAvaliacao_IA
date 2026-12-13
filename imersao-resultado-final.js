@@ -85,13 +85,14 @@
     status.textContent = '';
     refreshButton.hidden = true;
     content.classList.remove('tbl-card');
-    content.innerHTML = `<form class="imersao-final-access">
-      <label for="imersaoFinalPassword">Senha administrativa da Imersão</label>
-      <div class="imersao-final-actions">
-        <input type="password" id="imersaoFinalPassword" name="password" class="finput" required autocomplete="current-password">
-        <button class="btn btn-primary" type="submit">Acessar resultado</button>
-      </div>
+    content.innerHTML = `<form class="imersao-final-access admin-access-card">
+      <header class="admin-access-head"><span class="admin-access-mark" aria-hidden="true"></span>
+        <span class="admin-access-label">Área administrativa</span><h3 class="admin-access-title">Acesse o resultado final</h3></header>
+      <label class="admin-access-field-label" for="imersaoFinalPassword">Senha administrativa da Imersão
+        <input type="password" id="imersaoFinalPassword" name="password" class="admin-access-field" required autocomplete="current-password">
+      </label>
       <p class="auth-error" role="alert">${esc(message)}</p>
+      <div class="admin-access-actions"><button class="btn admin-access-submit" type="submit">Entrar</button></div>
     </form>`;
   }
 

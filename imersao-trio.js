@@ -37,6 +37,7 @@
   let releaseTimer;
   let deliveryEdit;
   let editingPresentation = false;
+  let accessPending = false;
   let activity = 0;
   const otherTool = 'Outra ferramenta';
   const toolOptions = [...WORKSHOP_AI_TOOLS, otherTool];
@@ -51,6 +52,7 @@
     duracao:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/>',
     legendas:'<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M6 11h4m3 0h5M6 14h6m3 0h3"/>',
     pastaUpload:'<path d="M4 19h16V7h-8L9 4H4zM12 16v-6m-3 3 3-3 3 3"/>',
+    copiar:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 4H6a2 2 0 0 0-2 2v10"/>',
     pessoa:'<circle cx="12" cy="8" r="3.25"/><path d="M5 20v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2"/>',
     trocar:'<path d="M5 7h14m-4-4 4 4-4 4M19 17H5m4-4-4 4 4 4"/>',
   };
@@ -59,13 +61,13 @@
   });
   const dayFormatter = new Intl.DateTimeFormat('pt-BR', { timeZone:'America/Sao_Paulo', day:'2-digit', month:'2-digit' });
   const questions = [
-    { key:'videoUrl', label:'Link do arquivo no Google Drive', short:'Link do vídeo', type:'url',
+    { key:'videoUrl', label:'Link do arquivo no Google Drive', short:'Link do arquivo', type:'url',
       requirements:[
-        { icon:'videoVertical', text:'Vídeo vertical em MP4' },
-        { icon:'duracao', text:'Duração de até 1 minuto' },
+        { icon:'videoVertical', text:'MP4 em formato vertical' },
+        { icon:'duracao', text:'Até 1 minuto' },
         { icon:'legendas', text:'Revise o contraste e confira a qualidade e a fluidez das legendas.' },
       ],
-      uploadHelp:'Faça o upload do seu vídeo na pasta do trio no Google Drive da Mastertech.',
+      uploadHelp:'Faça o upload na pasta do trio, no Google Drive da Mastertech.',
       help:'Copie o link do arquivo e cole abaixo.' },
     { key:'tools', label:'Quais ferramentas de IA vocês usaram?', short:'Ferramentas de IA', type:'tools' },
     { key:'choices', label:'Quais foram as escolhas criativas do trio?', short:'Escolhas criativas', type:'textarea', max:1600 },
@@ -214,10 +216,17 @@
       <span>${e(field.label)} <span class="req" aria-label="obrigatória">*</span></span></label></div></div>`;
     if (field.type === 'tools') return `<div class="field" id="field-tools"><div class="fh">
       <span class="fn">${i + 1}</span><span class="q" id="tools-label">${e(field.label)}${readonly ? '' : ' <span class="req" aria-label="obrigatória">*</span>'}</span></div>
-      <div class="body">${readonly ? `<p class="team-copy">${e(toolSummary(draft.toolUses,value))}</p>` : `
+      <div class="body">${readonly ? (draft.toolUses?.length
+        ? `<dl class="team-tool-uses">${draft.toolUses.map(entry => `<div><dt>${e(entry.name)}</dt><dd class="team-copy">${e(entry.use)}</dd></div>`).join('')}</dl>`
+        : `<p class="team-copy">${e(value)}</p>`) : `
         <div class="opts cols" role="group" aria-labelledby="tools-label">${toolOptions.map((tool,index) => `<label class="o"><input type="checkbox"
           name="tool-${index}" data-tool="${index}" ${draft[`tool-${index}`] ? 'checked' : ''}><span>${e(tool)}</span></label>`).join('')}</div>
         <div class="tool-uses" id="tool-uses">${usageFields(draft)}</div>`}</div></div>`;
+    if (readonly) return `<div class="field" id="field-${field.key}">
+      <div class="fh"><span class="fn">${i + 1}</span><span class="q">${e(field.label)}</span></div>
+      <div class="body">${field.type === 'textarea' ? `<p class="team-copy">${e(value)}</p>`
+        : value ? `<a class="linkbtn" href="${e(value)}" target="_blank" rel="noopener noreferrer">Abrir link enviado</a>`
+        : '<button type="button" class="linkbtn" data-action="play">Reproduzir vídeo enviado</button>'}</div></div>`;
     const help = !readonly && field.help;
     const requirements = !readonly && field.requirements;
     const uploadHelp = !readonly && field.uploadHelp;
@@ -225,15 +234,18 @@
     const folderLink = folder ? `<a class="linkbtn" href="${e(folder)}" target="_blank" rel="noopener noreferrer">${uploadHelp ? 'Abrir pasta do trio <span aria-hidden="true">↗</span>' : 'Abrir pasta do trio no Drive'}</a>` : '';
     const descriptions = [requirements && `${id}-requirements`,help && `${id}-help`].filter(Boolean).join(' ');
     const control = field.type === 'textarea'
-      ? `<textarea id="${id}" name="${field.key}" maxlength="${field.max}" ${readonly ? 'readonly' : 'required'}>${e(value)}</textarea>`
+      ? `<textarea id="${id}" name="${field.key}" maxlength="${field.max}" required>${e(value)}</textarea>`
       : `<input id="${id}" name="${field.key}" type="${field.type}" value="${e(value)}" ${field.max ? `maxlength="${field.max}"` : ''} ${descriptions ? `aria-describedby="${descriptions}"` : ''} ${readonly ? 'readonly' : 'required'}>`;
     return `<div class="field" id="field-${field.key}"><div class="fh"><span class="fn">${i + 1}</span>${label}</div>
       <div class="body">
-      ${requirements ? `<ul class="help team-video-requirements" id="${id}-requirements">${requirements.map(item => `<li>${icon(item.icon)}<span>${e(item.text)}</span></li>`).join('')}</ul>` : ''}
-      ${uploadHelp ? `<div class="team-drive-upload">${icon('pastaUpload')}<div>
-        <p class="help">${e(uploadHelp)}</p><p class="help">Mantenha as permissões da pasta.</p>${folderLink}
-      </div></div>` : ''}
-      ${help ? `<p class="help" id="${id}-help">${e(help)}</p>` : ''}
+      ${requirements ? `<ul class="help team-video-requirements" id="${id}-requirements">
+        ${requirements.map(item => `<li>${icon(item.icon)}<span>${e(item.text)}</span></li>`).join('')}
+        ${uploadHelp ? `<li>${icon('pastaUpload')}<div class="team-drive-upload">
+          <p class="help">${e(uploadHelp)}</p>
+          <div class="team-drive-permissions"><p class="help">Mantenha as permissões da pasta.</p>${folderLink}</div>
+        </div></li>` : ''}
+      </ul>` : ''}
+      ${help ? `<p class="help${uploadHelp ? ' team-drive-copy' : ''}" id="${id}-help">${uploadHelp ? icon('copiar') : ''}<span>${e(help)}</span></p>` : ''}
       ${!uploadHelp && folderLink ? `<div>${folderLink}</div>` : ''}${control}
       ${field.max ? `<div class="count"><span>Até ${field.max} caracteres</span><span class="n" data-count="${field.key}"></span></div>` : ''}</div></div>`;
   }
@@ -241,13 +253,12 @@
   function renderProgress() {
     const form = document.getElementById('deliveryForm');
     side.hidden = mobile.hidden = !form || Boolean(form?.dataset.readonly);
-    if (!form) return;
+    if (!form || form.dataset.readonly) return;
     const values = Object.fromEntries(new FormData(form));
     for (const sink of form.querySelectorAll('[data-count]')) {
       const field = fields().find(item => item.key === sink.dataset.count);
       sink.textContent = `${String(values[field.key] || '').length} de ${field.max}`;
     }
-    if (form.dataset.readonly) return;
     const tools = selectedTools(values);
     const firstTool = form.querySelector('[data-tool="0"]');
     firstTool?.setCustomValidity(tools.length ? '' : 'Selecione pelo menos uma ferramenta.');
@@ -269,9 +280,9 @@
     if (!current) {
       title.textContent = 'Imersão';
       names.hidden = side.hidden = mobile.hidden = true;
-      formRoot.innerHTML = preview
+      formRoot.innerHTML = preview && !(simulateAccess && simulatedGroups)
         ? '<section class="intro"><h2>Prévia da Imersão</h2><p>Entre no painel para abrir a simulação de acesso.</p><a href="./imersao-admin.html#simular">Abrir painel</a></section>'
-        : '<section class="intro"><h2>Acesso à Imersão</h2><p>Identifique-se para acessar as entregas do seu trio.</p></section>';
+        : '<section class="intro"><h2>Acesso à Imersão</h2><p>Identifique-se para acessar as entregas do seu trio.</p><button type="button" class="btn" data-action="identify">Identificar-se</button></section>';
       return;
     }
     title.textContent = current.label || (current.id ? `Trio ${current.id}` : 'Formulário do trio');
@@ -313,8 +324,7 @@
     }
     if (delivery?.submittedAt) {
       html += `<div class="sentbar"><b>${preview ? 'Envio simulado' : rehearsal ? 'Entrega de teste registrada' : 'Entrega registrada'}</b><span>${e(date(delivery.submittedAt))} · horário de Brasília</span>
-        ${delivery.submittedBy ? `<span>Enviada por ${e(delivery.submittedBy)}</span>` : ''}
-        ${delivery.url ? `<a class="linkbtn" href="${e(delivery.url)}" target="_blank" rel="noopener noreferrer">Abrir link enviado</a>` : '<button type="button" class="linkbtn" data-action="play">Reproduzir vídeo enviado</button>'}</div>`;
+        ${delivery.submittedBy ? `<span>Enviada por ${e(delivery.submittedBy)}</span>` : ''}</div>`;
     }
     if (isPitch() && delivery?.submittedAt && current.presentationOpen && !editable) {
       html += '<button class="btn ghost" type="button" data-action="edit-presentation">Editar link da apresentação</button>';
@@ -341,7 +351,7 @@
   }
 
   async function openAccess() {
-    render();
+    if (!current) render();
     if (rehearsal && !invitation) throw new Error('Abra o acesso do trio de teste pelo painel da Imersão.');
     const { members } = await request(rehearsal ? 'rehearsal-access' : 'team-access', invitation);
     renderAccess(members);
@@ -353,16 +363,18 @@
   }
 
   function renderAccess(members) {
-    formRoot.innerHTML = '<section class="intro"><h2>Acesso do trio</h2><p>Identifique-se para acessar as entregas.</p></section>';
-    accessDialog.innerHTML = `<span class="eyebrow">ACESSO DO TRIO</span><h2 id="teamAccessTitle">Identifique-se</h2>
-      <p>Escolha seu nome e confirme seu ano de nascimento.</p>
+    const changing = Boolean(current?.signedInMemberId);
+    accessDialog.innerHTML = `<header class="admin-access-head team-access-head"><span class="admin-access-mark" aria-hidden="true"></span>
+      <button class="team-dialog-close" type="button" data-close-access aria-label="Fechar">×</button>
+      <h2 class="admin-access-title" id="teamAccessTitle">${changing ? 'Trocar integrante' : 'Acesso do trio'}</h2></header>
+      <p>${changing ? 'Escolha quem vai assumir o acesso. A troca acontece após a confirmação do ano de nascimento.' : 'Escolha seu nome e confirme seu ano de nascimento.'}</p>
       ${simulateAccess || rehearsal ? `<p class="legend">Para o teste, use o ano ${simulatedYear}.</p>` : ''}
-      <form id="teamAccessForm"><div class="auth">
-        <label>Seu nome<select name="memberId" autofocus required><option value="">Selecione seu nome</option>
+      <form id="teamAccessForm" class="admin-access-fields">
+        <label class="admin-access-field-label">Seu nome<select class="admin-access-field" name="memberId" autofocus required><option value="">Selecione seu nome</option>
           ${members.map(member => `<option value="${e(member.id)}">${e(member.name)}</option>`).join('')}</select></label>
-        <label id="teamBirth" hidden>Ano de nascimento<input name="birthYear" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="AAAA"></label>
-      </div><p class="errshow" id="teamAccessError" role="status" hidden></p>
-        <div class="ma"><button class="btn" type="submit" disabled>Entrar</button></div>
+        <label class="admin-access-field-label" id="teamBirth" hidden>Ano de nascimento<input class="admin-access-field" name="birthYear" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="AAAA"></label>
+        <p class="confirm-error" id="teamAccessError" role="status" hidden></p>
+        <div class="admin-access-actions"><button class="btn admin-access-submit" type="submit" disabled>${changing ? 'Confirmar troca' : 'Entrar'}</button></div>
       </form>`;
     if (!accessDialog.open) accessDialog.showModal();
   }
@@ -441,7 +453,12 @@
     }
   }
 
-  accessDialog.addEventListener('cancel', event => event.preventDefault());
+  accessDialog.addEventListener('cancel', event => {
+    if (accessPending) event.preventDefault();
+  });
+  accessDialog.addEventListener('click', event => {
+    if (event.target.closest('[data-close-access]') && !accessPending) accessDialog.close();
+  });
   accessDialog.addEventListener('change', event => {
     if (event.target.name !== 'memberId') return;
     const form = event.target.form;
@@ -454,6 +471,8 @@
 
   accessDialog.addEventListener('submit', async event => {
     event.preventDefault();
+    if (accessPending) return;
+    accessPending = true;
     const form = event.target;
     const button = form.querySelector('button');
     const error = form.querySelector('#teamAccessError');
@@ -465,6 +484,8 @@
         const team = simulatedGroups.find(group => group.members.some(person => person.id === credentials.memberId));
         const member = team?.members.find(person => person.id === credentials.memberId);
         if (!member || credentials.birthYear !== simulatedYear) throw new Error(`Para simular, confira o nome escolhido e use o ano ${simulatedYear}.`);
+        drafts.clear();
+        message();
         current = { ...team, ...simulatedDeliveries, videos:[...simulatedDeliveries.videos], signedInMemberId:member.id };
         selected = 0;
         accessDialog.close();
@@ -472,9 +493,16 @@
         return;
       }
       const result = await request(rehearsal ? 'rehearsal-login' : 'team-login', invitation, credentials);
+      releaseEdit();
+      current = null;
+      selected = undefined;
+      editingPresentation = false;
+      drafts.clear();
+      message();
       token = result.token;
       sessionStorage.setItem(sessionKey, token);
       accessDialog.close();
+      render();
       await refresh();
     } catch (failure) {
       if (hideDisabledRehearsal(failure)) return;
@@ -483,25 +511,12 @@
         error.hidden = false;
         form.elements.birthYear.select();
       } else message(failure.message,true);
-    } finally { button.disabled = false; }
+    } finally { accessPending = false; button.disabled = false; }
   });
 
   switchMember.addEventListener('click', () => {
-    releaseEdit();
-    if (!simulateAccess) {
-      sessionStorage.removeItem(sessionKey);
-      token = null;
-    }
-    current = null;
-    selected = undefined;
-    editingPresentation = false;
-    drafts.clear();
-    message();
-    if (simulateAccess) {
-      render();
-      return simulateLogin();
-    }
-    refresh().catch(error => message(error.message,true));
+    if (simulateAccess) return simulateLogin();
+    openAccess().catch(error => message(error.message,true));
   });
 
   nav.addEventListener('click', event => {
@@ -529,7 +544,11 @@
     if (!button) return;
     button.disabled = true;
     try {
-      if (button.dataset.action === 'refresh') await refresh();
+      if (button.dataset.action === 'identify') {
+        if (simulateAccess) simulateLogin();
+        else await openAccess();
+      }
+      else if (button.dataset.action === 'refresh') await refresh();
       else if (button.dataset.action === 'retry-edit') {
         await refresh();
         if (deliveryEdit?.error) await openDelivery(true);

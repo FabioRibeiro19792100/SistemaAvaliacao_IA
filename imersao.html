@@ -18,6 +18,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="./workshop-form.css">
+  <link rel="stylesheet" href="./admin-access.css?v=20261213.1">
   <style>
     body{margin:0}
     [hidden]{display:none!important}
@@ -25,6 +26,7 @@
     .team-back:hover{color:#fff;border-color:#fff}
     .team-submit{margin-left:40px}
     .team-page{row-gap:26px}
+    .team-page:has(#deliveryForm[data-readonly])> .form{grid-column:1/-1}
     .team-band .band-in{padding-bottom:24px}
     .team-members{display:flex;flex-wrap:wrap;gap:8px;list-style:none;margin:0;padding:0;max-width:950px}
     .team-member{display:flex;align-items:center;gap:8px;padding:6px 10px;max-width:100%;border:1px solid rgba(222,211,255,.28);background:#2d1a57;color:#eee6ff;font-size:14px;line-height:1.3}
@@ -41,10 +43,6 @@
     .team-tabs .tab.on{border-bottom-color:var(--key)}
     .team-tabs .tab.on .tt{color:var(--key)}
     .team-tab-icon{display:grid;place-items:center;width:37px;height:37px;margin-bottom:4px;background:#402d78;color:#e5d8ff}
-    .team-tab-icon[data-icon="campanha"]{background:#45357f;color:#daccff}
-    .team-tab-icon[data-icon="spin-off"]{background:#612362;color:#fbd0f0}
-    .team-tab-icon[data-icon="novos-formatos"]{background:#174f51;color:#bbf5dc}
-    .team-tab-icon[data-icon="apresentacao"]{background:#4b3d50;color:#ffe9b1}
     .team-tabs .tab:disabled{cursor:not-allowed}
     .team-tabs .tab:disabled :is(.tt,.ts){color:var(--muted)}
     .team-tab-icon[data-icon="fechada"]{background:#e8e7ed;color:#605d69}
@@ -61,17 +59,26 @@
     .tool-use label{font-size:14px;font-weight:600}
     .tool-use textarea{min-height:88px}
     .team-copy{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+    .team-tool-uses{display:grid;gap:8px;margin:0}
+    .team-tool-uses div{padding:9px 12px;background:var(--soft)}
+    .team-tool-uses dt{font-weight:700}
     .team-video-requirements{display:grid;gap:5px;padding:0;list-style:none}
-    .team-video-requirements li,.team-drive-upload{display:grid;grid-template-columns:16px minmax(0,1fr);align-items:start;column-gap:9px}
-    .team-video-requirements .team-icon,.team-drive-upload>.team-icon{width:16px;height:16px;margin-top:2px;color:var(--key)}
-    .team-drive-upload{padding:3px 0 5px}
-    .team-drive-upload>div{display:grid;gap:4px}
+    .team-video-requirements li,.team-drive-copy{display:grid;grid-template-columns:16px minmax(0,1fr);align-items:start;column-gap:9px}
+    :is(.team-video-requirements,.team-drive-copy) .team-icon{width:16px;height:16px;margin-top:2px;color:var(--key)}
+    .team-drive-copy .team-icon{color:var(--ok)}
+    .team-drive-upload{display:grid;gap:3px}
+    .team-drive-permissions{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 14px}
     .team-switch{display:inline-flex;align-items:center;justify-content:center;gap:6px;grid-column:2;grid-row:1;min-height:36px;padding:5px 9px;border:1px solid var(--rule);background:var(--card);color:var(--ink2);font-family:inherit;font-size:13px;font-weight:600;line-height:1.3;cursor:pointer}
     .team-switch:hover{border-color:var(--key);color:var(--key)}
     .team-switch .team-icon{width:16px;height:16px}
     .team-review{border:0;border-top:4px solid var(--key);width:min(640px,calc(100% - 32px));max-height:calc(100% - 48px)}
     .team-review:not([open]){display:none}
     .team-review::backdrop{background:rgba(18,8,46,.6)}
+    .team-review.admin-access-card{width:min(440px,calc(100% - 32px));margin:auto;border:1px solid var(--rule);border-top:4px solid var(--key)}
+    .team-access-head{position:relative;padding-right:36px}
+    .team-dialog-close{position:absolute;right:0;top:0;width:34px;height:34px;border:1px solid var(--rule);background:#fff;color:#170944;font-size:21px;cursor:pointer}
+    .admin-access-card .confirm-error{color:#A71B39}
+    .admin-access-card .admin-access-submit:disabled{background:#F0EDF3;border-color:#D5CFDE;color:#6C6379;cursor:default}
     @media(max-width:690px){
       .band:has(.team-back:not([hidden])) .band-in{padding-top:65px}
       .team-back{top:14px;right:16px}
@@ -82,16 +89,19 @@
     @media(max-width:600px){
       .team-submit{margin-left:0}
       .team-tabs .tab{padding:10px 0 12px;overflow-wrap:anywhere}
-      .team-tabs .tab .tt{font-size:clamp(12px,3.4vw,15px);line-height:1.2}
+      .team-tabs .tab .tt{font-size:clamp(12px,3.4vw,15px);line-height:1.2;min-height:2.4em}
       .team-tabs .tab .ts{font-size:12px;line-height:1.25}
       .team-tab-icon{width:32px;height:32px}
-      .team-members{display:grid;justify-items:start}
+      .team-members{gap:5px}
+      .team-member{padding:4px 7px;font-size:13px}
       .team-deadline{gap:9px;padding:12px}
       .team-deadline-icon{width:34px;height:34px}
       .team-deadline-copy b{font-size:14px}
       .team-deadline-copy span,.team-deadline-time span{font-size:12px}
       .team-deadline-time{padding-left:9px}
       .team-deadline-time b{font-size:26px}
+      .team-band .burst{opacity:.23}
+      .team-band .brand{padding-right:28px}
     }
   </style>
 </head>
@@ -115,11 +125,11 @@
     <footer>Maratona de IA · Academia LED Globo</footer>
   </main>
   <div class="mbar" id="mbar" hidden></div>
-  <dialog class="modal team-review" id="teamAccess" aria-labelledby="teamAccessTitle"></dialog>
+  <dialog class="modal team-review admin-access-card" id="teamAccess" aria-labelledby="teamAccessTitle"></dialog>
   <dialog class="modal team-review" id="review" aria-labelledby="reviewTitle"></dialog>
   <script defer src="./imersao-drive.js"></script>
-  <script defer src="./imersao-client.js?v=20261211.15"></script>
+  <script defer src="./imersao-client.js?v=20261213.2"></script>
   <script defer src="./workshop-ai-tools.js"></script>
-  <script defer src="./imersao-trio.js?v=20261211.17"></script>
+  <script defer src="./imersao-trio.js?v=20261213.2"></script>
 </body>
 </html>

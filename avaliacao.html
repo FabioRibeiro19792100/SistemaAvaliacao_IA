@@ -24,12 +24,13 @@
 <script src="./vendor/xlsx.full.min.js"></script>
 <script src="./vendor/jszip.min.js"></script>
 <script src="./vendor/supabase.js"></script>
-<link rel="stylesheet" href="./imersao-integracao.css?v=20261211.14">
+<link rel="stylesheet" href="./imersao-integracao.css?v=20261213.3">
+<link rel="stylesheet" href="./admin-access.css?v=20261213.1">
 <script defer src="./imersao-drive.js"></script>
-<script defer src="./imersao-client.js?v=20261211.15"></script>
+<script defer src="./imersao-client.js?v=20261213.2"></script>
 <script defer src="./imersao-youtube.js"></script>
-<script defer src="./imersao.js?v=20261211.14"></script>
-<script defer src="./imersao-resultado-final.js?v=20261211.4"></script>
+<script defer src="./imersao.js?v=20261213.3"></script>
+<script defer src="./imersao-resultado-final.js?v=20261213.1"></script>
 <style>
 /* ══════════════════════════════════════════════
    TEMAS — CSS CUSTOM PROPERTIES
@@ -1994,12 +1995,7 @@ tr:hover td.sticky{background:#FAFAFA}
 }
 #overlay .modal{max-width:784px}
 #overlayAuth{z-index:420;background:rgba(15,23,42,.46);backdrop-filter:blur(3px)}
-#overlayAuth .modal{max-width:430px;border-radius:18px;overflow:hidden;border:1px solid #E6E8EE;box-shadow:0 18px 48px rgba(15,23,42,.18)}
-.auth-modal-head{padding:30px 28px 24px;text-align:center}
-.auth-modal-head .login-mark{margin-bottom:14px}
-.auth-modal-body{padding:0 28px 28px}
-.auth-modal-body :is(.auth-helper,.auth-error){text-align:center}
-.auth-modal-actions{display:grid;gap:10px;margin-top:14px}
+#overlayAuth .admin-access-card{display:grid;border:1px solid #E6E2F2;border-top:4px solid #6A48F0;border-radius:0}
 .auth-error{min-height:18px;font-size:12px;color:#D93025;margin-top:8px}
 .auth-helper{font-size:12px;color:var(--text-secondary);margin-top:4px}
 .login-view{min-height:100%;padding:0 !important;display:none;align-items:center;justify-content:center;background:linear-gradient(180deg,#FBFCFE 0%,#F3F5F8 100%)}
@@ -6518,19 +6514,19 @@ body:has(#view-avaliacao.reviewer-direct-mode.active) #btnProximaPendente{displa
 </div>
 
 <div class="overlay" id="overlayAuth">
-  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="authTitle" aria-describedby="authSub">
-    <div class="auth-modal-head">
-      <div class="login-mark" aria-hidden="true"><i class="ti ti-lock"></i></div>
-      <div class="section-label" id="authLabel">Acesso admin</div>
-      <div class="page-title" id="authTitle">Informe a senha admin</div>
-      <div class="page-sub" id="authSub">Pareceristas, Auditoria e Configurações pedem validação extra.</div>
+  <div class="modal admin-access-card" role="dialog" aria-modal="true" aria-labelledby="authTitle" aria-describedby="authSub">
+    <div class="admin-access-head">
+      <span class="admin-access-mark" aria-hidden="true"></span>
+      <div class="admin-access-label" id="authLabel">Área administrativa</div>
+      <h2 class="admin-access-title" id="authTitle">Informe a senha administrativa</h2>
+      <p class="admin-access-copy" id="authSub">Pareceristas, Auditoria e Configurações pedem validação extra.</p>
     </div>
-    <form class="auth-modal-body" id="authPromptForm" onsubmit="event.preventDefault();submitAuthPrompt()">
-      <input type="password" id="authPassword" name="password" class="login-field" autocomplete="current-password" aria-label="Senha administrativa" aria-describedby="authHelper authError" placeholder="••••••">
+    <form class="admin-access-fields" id="authPromptForm" onsubmit="event.preventDefault();submitAuthPrompt()">
+      <input type="password" id="authPassword" name="password" class="admin-access-field" autocomplete="current-password" aria-label="Senha administrativa" aria-describedby="authHelper authError" placeholder="••••••">
       <div class="auth-helper" id="authHelper">Ao liberar o admin, as abas administrativas aparecem nesta sessão.</div>
       <div class="auth-error" id="authError" role="status" aria-live="polite"></div>
-      <div class="auth-modal-actions">
-        <button class="btn btn-primary login-btn" type="submit" id="authSubmitBtn">Liberar admin</button>
+      <div class="admin-access-actions">
+        <button class="btn admin-access-submit" type="submit" id="authSubmitBtn">Liberar admin</button>
         <button class="btn btn-secondary" type="button" id="authCancelBtn" onclick="cancelAuthPrompt()" style="display:none">Cancelar</button>
       </div>
     </form>
@@ -6961,13 +6957,13 @@ function openAuthPrompt(mode = 'viewer', options = {}) {
   authPromptAuthenticate = mode === 'admin' ? authenticateSystemAdmin : options.authenticate || null;
   authPromptReturnFocus = options.returnFocus || document.activeElement;
   authPromptPreviousOverflow = document.body.style.overflow;
-  label.textContent = 'Acesso admin';
+  label.textContent = 'Área administrativa';
   input.setAttribute('aria-label', 'Senha administrativa');
   if (mode === 'admin') {
-    title.textContent = 'Área administrativa';
-    sub.textContent = 'Pareceristas, Auditoria e Configurações pedem a senha admin.';
-    helper.textContent = 'Ao liberar o admin, as abas administrativas aparecem nesta sessão.';
-    submit.textContent = 'Liberar admin';
+    title.textContent = 'Acesse a administração';
+    sub.textContent = 'Informe a senha para acessar Pareceristas, Auditoria e Configurações.';
+    helper.textContent = '';
+    submit.textContent = 'Entrar';
   } else if (mode === 'imersao') {
     label.textContent = 'Área administrativa';
     title.textContent = 'Controle da Imersão';
@@ -10985,17 +10981,7 @@ function contactsReportDocumentHTML(rows) {
 }
 
 function contactReportTitleCase(value) {
-  const smallWords = new Set(['a','as','da','das','de','do','dos','e','em','na','nas','no','nos']);
-  const source = String(value || '').trim();
-  if (/^[A-Za-z]{2}$/.test(source)) return source.toUpperCase();
-  return source.toLocaleLowerCase('pt-BR').split(/(\s+)/).map((part, index) => {
-    if (/^\s+$/.test(part)) return part;
-    const normalized = part.replace(/^([^\p{L}\p{N}]*)([\p{L}\p{N}])([\s\S]*)$/u, (_, prefix, initial, rest) => {
-      const word = `${initial}${rest}`;
-      return `${prefix}${smallWords.has(word) && index !== 0 ? word : initial.toLocaleUpperCase('pt-BR') + rest}`;
-    });
-    return normalized;
-  }).join('');
+  return Imersao.titleCase(value);
 }
 
 function openContactsReport() {
@@ -12433,13 +12419,13 @@ function critSplitHTMLOriginal(av) {
 
 const REVIEWER_SCORE_LABELS = ['Insuficiente','Regular','Bom','Ótimo'];
 
-function evaluationScaleHTML({ name, idPrefix, selected, disabled = false, required = false, update = false }) {
+function evaluationScaleHTML({ name, idPrefix, selected, disabled = false, required = false, update = false, showNames = false }) {
   return `<div class="escala">${REVIEWER_SCORE_LABELS.map((value, index) => {
     const id = `${idPrefix}${index + 1}`;
     return `<input type="radio" name="${name}" id="${id}" value="${value}" aria-label="${index + 1} · ${escapeHtmlAttr(value)}" ${selected === value ? 'checked' : ''}
         ${disabled ? 'disabled' : ''} ${required ? 'required' : ''} ${update ? 'onchange="updateFooter()"' : ''}>
       <label for="${id}" title="${escapeHtmlAttr(value)}" aria-label="${index + 1} · ${escapeHtmlAttr(value)}">
-        <span class="escala-title">${index + 1}</span>
+        <span class="escala-title">${index + 1}</span>${showNames ? `<span class="imersao-score-name">${escapeHtmlAttr(value)}</span>` : ''}
       </label>`;
   }).join('')}</div>`;
 }

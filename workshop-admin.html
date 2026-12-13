@@ -3,6 +3,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="./workshop-panel.css">
+<link rel="stylesheet" href="./admin-access.css?v=20261213.1">
 
 <header class="band">
   <a class="back-system" href="./avaliacao.html">← Voltar ao sistema</a>
@@ -278,14 +279,14 @@ function vEstat(){
 // Modal
 let lastFocus = null;
 let pendingOpenChange = null;
-function openModal(html, narrow){ lastFocus = document.activeElement; document.getElementById("modalRoot").innerHTML = `<div class="scrim" data-close="1"><div class="modal ${narrow?"narrow":""}" role="dialog" aria-modal="true" aria-labelledby="mt">${html}</div></div>`; const first = document.querySelector(".modal input, .modal button"); if (first) first.focus(); }
+function openModal(html, narrow, className = ""){ lastFocus = document.activeElement; document.getElementById("modalRoot").innerHTML = `<div class="scrim" data-close="1"><div class="modal ${narrow?"narrow":""} ${className}" role="dialog" aria-modal="true" aria-labelledby="mt">${html}</div></div>`; const first = document.querySelector(".modal input, .modal button"); if (first) first.focus(); }
 function closeModal(){ pendingOpenChange = null; document.getElementById("modalRoot").innerHTML = ""; if (lastFocus && lastFocus.focus) lastFocus.focus(); }
 function requestAdminLogin(message=""){
-  openModal(`<div class="mh"><div><span class="note">ÁREA ADMINISTRATIVA</span><h2 id="mt">Acessar o painel</h2></div></div>
-    <p class="cap">Digite a senha administrativa para carregar participantes, respostas e controles do workshop.</p>
+  openModal(`<header class="admin-access-head"><span class="admin-access-mark" aria-hidden="true"></span>
+    <span class="admin-access-label">Área administrativa</span><h2 class="admin-access-title" id="mt">Painel do workshop</h2></header>
     ${message ? `<p class="confirm-error">${E(message)}</p>` : ""}
-    <label class="confirm-field" for="adminPassword">Senha administrativa<input id="adminPassword" type="password" autocomplete="current-password"></label>
-    <div class="row"><button class="btn" type="button" data-act="admin-login">Entrar</button><a class="btn ghost" href="avaliacao.html">Voltar ao sistema</a></div>`, true);
+    <label class="confirm-field" for="adminPassword">Senha administrativa<input class="admin-access-field" id="adminPassword" type="password" autocomplete="current-password"></label>
+    <div class="admin-access-actions"><button class="btn admin-access-submit" type="button" data-act="admin-login">Entrar</button><a class="btn ghost" href="avaliacao.html">Voltar ao sistema</a></div>`, true, "admin-access-card");
   const input = document.getElementById("adminPassword");
   input.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); confirmAdminLogin(); } });
 }
@@ -317,21 +318,23 @@ function requestOpenChange(k, next){
   const impact = next
     ? `Ao liberar ${F.tab}, ela ficará disponível imediatamente e qualquer outra etapa aberta será fechada.`
     : `Ao fechar ${F.tab}, ela deixará de ficar disponível imediatamente para os participantes.`;
-  openModal(`<div class="mh"><div><span class="note">CONFIRMAÇÃO ADMINISTRATIVA</span><h2 id="mt">${action} ${E(F.tab)}?</h2></div></div>
+  openModal(`<header class="admin-access-head"><span class="admin-access-mark" aria-hidden="true"></span>
+    <span class="admin-access-label">Confirmação administrativa</span><h2 class="admin-access-title" id="mt">${action} ${E(F.tab)}?</h2></header>
     <div class="confirm-impact">${E(impact)}</div>
-    <label class="confirm-field" for="stagePassword">Digite a senha para confirmar<input id="stagePassword" type="password" autocomplete="off" aria-describedby="stagePasswordError"></label>
+    <label class="confirm-field" for="stagePassword">Digite a senha para confirmar<input class="admin-access-field" id="stagePassword" type="password" autocomplete="off" aria-describedby="stagePasswordError"></label>
     <p class="confirm-error" id="stagePasswordError" hidden>Senha incorreta. A etapa não foi alterada.</p>
-    <div class="row"><button class="btn" type="button" data-act="confirm-stage-change">Confirmar mudança</button><button class="btn ghost" type="button" data-close="1">Cancelar</button></div>`, true);
+    <div class="admin-access-actions"><button class="btn admin-access-submit" type="button" data-act="confirm-stage-change">Confirmar mudança</button><button class="btn ghost" type="button" data-close="1">Cancelar</button></div>`, true, "admin-access-card");
   const input = document.getElementById("stagePassword");
   input.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); confirmOpenChange(); } });
 }
 function requestCloseAll(){
   pendingOpenChange = {all:true, next:false};
-  openModal(`<div class="mh"><div><span class="note">CONFIRMAÇÃO ADMINISTRATIVA</span><h2 id="mt">Fechar todos os formulários?</h2></div></div>
+  openModal(`<header class="admin-access-head"><span class="admin-access-mark" aria-hidden="true"></span>
+    <span class="admin-access-label">Confirmação administrativa</span><h2 class="admin-access-title" id="mt">Fechar todos os formulários?</h2></header>
     <div class="confirm-impact">Check-in, Fase 1 e Fase 2 deixarão de ficar disponíveis imediatamente. As respostas já recebidas serão preservadas.</div>
-    <label class="confirm-field" for="stagePassword">Digite a senha para confirmar<input id="stagePassword" type="password" autocomplete="off" aria-describedby="stagePasswordError"></label>
+    <label class="confirm-field" for="stagePassword">Digite a senha para confirmar<input class="admin-access-field" id="stagePassword" type="password" autocomplete="off" aria-describedby="stagePasswordError"></label>
     <p class="confirm-error" id="stagePasswordError" hidden>Senha incorreta. Os formulários não foram alterados.</p>
-    <div class="row"><button class="btn" type="button" data-act="confirm-stage-change">Fechar todos</button><button class="btn ghost" type="button" data-close="1">Cancelar</button></div>`, true);
+    <div class="admin-access-actions"><button class="btn admin-access-submit" type="button" data-act="confirm-stage-change">Fechar todos</button><button class="btn ghost" type="button" data-close="1">Cancelar</button></div>`, true, "admin-access-card");
   const input = document.getElementById("stagePassword");
   input.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); confirmOpenChange(); } });
 }
