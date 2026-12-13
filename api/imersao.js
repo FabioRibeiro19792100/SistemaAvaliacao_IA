@@ -27,9 +27,6 @@ const criteria = [
 const teamIds = ['1', '2', '3', '4', '5'];
 const reviewerIds = ['1', '2', '3', '4', '5', '6'];
 const presentationOpensAt = '2026-12-18T00:00:00-03:00';
-const releasedMissions = now => missions.map((mission,index) => now >= Date.parse(mission.opensAt) ? mission : {
-  title:`Entrega ${index + 1}`, day:mission.day, opensAt:mission.opensAt, locked:true,
-});
 const maxBytes = 50 * 1024 * 1024;
 const bucket = 'imersao-2026';
 const loginWindowMs = 15 * 60_000;
@@ -61,15 +58,41 @@ function initialState(saved) {
   };
 }
 
+function scheduledMission(state, mission) {
+  const override = state.schedule?.[mission.id];
+  return override ? { ...mission, ...override, day:Number(override.opensAt.slice(8,10)) } : mission;
+}
+
+function scheduledPresentation(state) {
+  return state.schedule?.[presentationDelivery]?.opensAt ?? presentationOpensAt;
+}
+
+function releasedMissions(state, now, videos = []) {
+  return missions.map((definition,index) => {
+    const mission = scheduledMission(state,definition);
+    return videos[index]?.submittedAt || now >= Date.parse(mission.opensAt) ? mission : {
+      title:`Entrega ${index + 1}`, day:mission.day, opensAt:mission.opensAt, locked:true,
+    };
+  });
+}
+
+function brasiliaScheduleTime(value) {
+  const valid = typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value);
+  const date = valid ? Date.parse(`${value}:00Z`) : NaN;
+  check(Number.isFinite(date) && new Date(date).toISOString().slice(0,16) === value, 400, 'Informe uma data e um horário válidos.');
+  return `${value}:00-03:00`;
+}
+
 function deliveryIsOpen(state, team, mission, now) {
-  if (state.status !== 'preparacao' || now < Date.parse(mission.opensAt)) return false;
+  const { opensAt, closesAt } = scheduledMission(state,mission);
+  if (state.status !== 'preparacao' || now < Date.parse(opensAt)) return false;
   const cell = `${team}:${mission.id}`;
   if (now < Date.parse(state.overrides[cell])) return true;
-  return !state.submissions[cell] && now < Date.parse(mission.closesAt);
+  return !state.submissions[cell] && now < Date.parse(closesAt);
 }
 
 function presentationIsOpen(state, now) {
-  return state.status === 'preparacao' && now >= Date.parse(presentationOpensAt);
+  return state.status === 'preparacao' && now >= Date.parse(scheduledPresentation(state));
 }
 
 const brazilDate = new Intl.DateTimeFormat('pt-BR', { timeZone:'America/Sao_Paulo', day:'numeric', month:'numeric', year:'numeric' });
@@ -310,7 +333,8 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
 
   function videoViews(state, team) {
     const now = clock();
-    return missions.map(mission => {
+    return missions.map(definition => {
+      const mission = scheduledMission(state,definition);
       const submission = state.submissions[`${team}:${mission.id}`];
       const override = state.overrides[`${team}:${mission.id}`];
       return {
@@ -328,10 +352,11 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
 
   function adminView(state) {
     const now = clock();
+    const presentationOpensAt = scheduledPresentation(state);
     return {
       role:'admin', environment, hasDraft:Boolean(proposal), presentationOpensAt,
       presentationOpen:presentationIsOpen(state,now), presentationScheduled:now < Date.parse(presentationOpensAt),
-      missions:missions.map(mission => ({
+      missions:missions.map(definition => scheduledMission(state,definition)).map(mission => ({
         ...mission,
         scheduled:now < Date.parse(mission.opensAt),
         accepting:state.status === 'preparacao' && now >= Date.parse(mission.opensAt) && now < Date.parse(mission.closesAt),
@@ -676,7 +701,8 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
             id:team, members:state.teams[team]?.members || [],
             videos:videoViews(state,team), presentation:presentationView(state,team),
           };
-          return send(200, { ...details, driveFolder:teamDriveFolder(team), missions });
+          return send(200, { ...details, driveFolder:teamDriveFolder(team),
+            missions:isTestTeam ? missions : missions.map(mission => scheduledMission(state,mission)) });
         }
         if (action === 'admin-rehearsal-pair') {
           const student = stringField(body.student,80,'nome de quem envia');
@@ -779,11 +805,24 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
             return adminView(state);
           }));
         }
+        if (action === 'admin-stage-schedule') {
+          check(mission || missionId === presentationDelivery, 400, 'Etapa inválida.');
+          const opensAt = brasiliaScheduleTime(body.opensAt);
+          const closesAt = mission ? brasiliaScheduleTime(body.closesAt) : null;
+          check(!closesAt || Date.parse(closesAt) > Date.parse(opensAt), 400, 'O prazo de entrega deve ser posterior à liberação.');
+          check(Date.parse(opensAt) < accessClosesAt && (!closesAt || Date.parse(closesAt) <= accessClosesAt),
+            400, 'Escolha horários dentro do período de acesso dos participantes, até 21/12 às 00h.');
+          return send(200, await update(state => {
+            check(state.status === 'preparacao', 409, 'Os horários podem ser editados enquanto a banca está em preparação.');
+            (state.schedule ||= {})[missionId] = closesAt ? { opensAt,closesAt } : { opensAt };
+            return adminView(state);
+          }));
+        }
         if (action === 'admin-reopen-delivery') {
           check(teamIds.includes(team) && mission, 400, 'Trio ou missão inválida.');
           return send(200, await update(state => {
             check(state.status === 'preparacao' && state.teams[team], 409, 'Envio indisponível durante a banca.');
-            check(clock() >= Date.parse(mission.opensAt), 409, 'A missão ainda não foi aberta.');
+            check(clock() >= Date.parse(scheduledMission(state,mission).opensAt), 409, 'A missão ainda não foi aberta.');
             state.overrides[`${team}:${mission.id}`] = new Date(clock() + 30 * 60_000).toISOString();
             return adminView(state);
           }));
@@ -819,12 +858,13 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
         const { id,person } = teamSession(state, token);
         const now = clock();
         const videos = videoViews(state, id);
+        const availableMissions = releasedMissions(state, now, videos);
         return send(200, {
           role:'team', id, members:state.teams[id].members, signedInAs:person.name, signedInMemberId:person.id, serverTime:now,
-          missions:releasedMissions(now),
-          videos:videos.map((video, index) => now >= Date.parse(missions[index].opensAt) ? video : null),
+          missions:availableMissions,
+          videos:videos.map((video, index) => availableMissions[index].locked ? null : video),
           presentation:presentationView(state,id), driveFolder:teamDriveFolder(id),
-          presentationOpensAt,
+          presentationOpensAt:scheduledPresentation(state),
           presentationOpen:presentationIsOpen(state, now),
         });
       }
@@ -912,7 +952,9 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
           return send(200, { profile:await reviewerProfile(person) });
         }
         if (action === 'reviewer-status') {
-          return send(200, { role:'reviewer', name:state.reviewers[id].name, status:state.status, missions:releasedMissions(clock()), criteria,
+          const visibleMissions = state.status === 'preparacao' ? releasedMissions(state,clock())
+            : missions.map(mission => scheduledMission(state,mission));
+          return send(200, { role:'reviewer', name:state.reviewers[id].name, status:state.status, missions:visibleMissions, criteria,
             teams:state.status === 'preparacao' ? [] : teamIds.map(team => ({
               id:team, members:state.teams[team].members,
               videos:videoViews(state, team), presentation:presentationView(state,team),
@@ -935,7 +977,8 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
         if (isTestTeam || body.role === 'admin') readTicket(token, 'admin');
         else if (body.role === 'team') {
           check(teamSession(state, token).id === team, 403, 'Acesso restrito ao seu trio.');
-          check(clock() >= Date.parse(mission.opensAt), 409, 'A missão ainda não foi aberta.');
+          check(state.submissions[`${team}:${mission.id}`] || clock() >= Date.parse(scheduledMission(state,mission).opensAt),
+            409, 'A missão ainda não foi aberta.');
         }
         else {
           access(state, 'reviewer', token);

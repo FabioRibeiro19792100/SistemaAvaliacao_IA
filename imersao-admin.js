@@ -18,6 +18,9 @@
   let draftGroups;
   let editingAssignments;
   const participantLink = new URL('./imersao.html?area=trio', location.href).href;
+  const scheduleFormatter = new Intl.DateTimeFormat('sv-SE', {
+    timeZone:'America/Sao_Paulo', year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', hourCycle:'h23',
+  });
   async function api(action, fields) {
     const data = await request(action, token, fields);
     if (action === 'admin-status' || action === 'admin-rehearsal') rehearsal = data;
@@ -147,7 +150,7 @@
       const latest = current.teams.map(team => team.videos[index].submittedAt).filter(Boolean).sort().at(-1);
       const available = mission.accepting || current.teams.some(team => team.videos[index].open);
       return `<tr>
-        <td data-l="Etapa" class="et"><div><b>${e(mission.title)}</b><span>${mission.day}/12 · 10h30–18h30</span></div></td>
+        <td data-l="Etapa" class="et"><div><b>${e(mission.title)}</b><span>${e(date(mission.opensAt))} – ${e(date(mission.closesAt))}</span></div></td>
         <td data-l="Situação"><span class="pill ${available ? 'on' : 'off'}">${available ? 'Aberta' : mission.scheduled ? 'Programada' : 'Fechada'}</span></td>
         <td data-l="Envios"><div class="env"><span class="v">${countLabel(got,total)}</span><div class="bar"><i style="width:${total ? got / total * 100 : 0}%"></i></div></div></td>
         <td data-l="Último envio" class="num">${latest ? e(date(latest)) : '—'}</td>
@@ -164,7 +167,8 @@
       <td data-l="Envios"><div class="env"><span class="v">${countLabel(pitchDates.length,total)}</span><div class="bar"><i style="width:${total ? pitchDates.length / total * 100 : 0}%"></i></div></div></td>
       <td data-l="Último envio" class="num">${pitchLatest ? e(date(pitchLatest)) : '—'}</td>
       <td data-l="Ações"><div class="acts"><a class="alink" href="${preview(current.missions.length)}">Prévia da etapa</a>
-        <button class="alink" type="button" data-missing="apresentacao">Ver quem falta (${total - pitchDates.length})</button></div></td>
+        <button class="alink" type="button" data-missing="apresentacao">Ver quem falta (${total - pitchDates.length})</button>
+        <button class="alink" type="button" data-instructions="apresentacao">Editar liberação</button></div></td>
     </tr>`;
     return `<section><div class="row"><a class="btn ghost" href="#links">Trios</a><a class="btn ghost" href="#pareceristas">Pareceristas</a><a class="btn ghost" href="#teste-mastertech">Trio de teste</a></div>
       <h2>Liberação das etapas</h2><div class="tbl"><table class="ctl">
@@ -177,16 +181,22 @@
   }
 
   function reviewers() {
-    return `<section id="pareceristas"><h2>Pareceristas</h2><div class="row"><p class="cap">Cada parecerista avalia os cinco trios.</p>
+    const expected = current.teams.length;
+    const completed = current.results.reduce((sum,team) => sum + team.done,0);
+    return `<section id="pareceristas"><h2>Pareceristas</h2><div class="row"><p class="cap">${completed} de ${expected * current.reviewers.length} avaliações concluídas</p>
       <a class="btn ghost" href="${reviewerPreview()}">Ver prévia da ficha</a>
       ${rehearsal?.rehearsalEnabled ? '<a class="btn ghost" href="#pareceristas-teste">Pareceristas de teste</a>' : ''}</div>
-      <div class="tbl"><table><thead><tr><th>Parecerista</th><th>Link individual</th><th>Ações</th></tr></thead><tbody>
+      <div class="tbl imersao-reviewers-table"><table>
+      <colgroup><col style="width:28%"><col style="width:36%"><col style="width:14%"><col style="width:22%"></colgroup>
+      <thead><tr><th>Parecerista</th><th>Link individual</th><th>Avaliações</th><th>Ações</th></tr></thead><tbody>
       ${current.reviewers.map((reviewer,index) => {
-        const canEdit = current.status !== 'encerrada' && !current.teams.some(team => team.reviews[index]);
+        const done = current.teams.filter(team => team.reviews[index]).length;
+        const canEdit = current.status !== 'encerrada' && !done;
         return `<tr><td><b>${e(reviewer.name || `Parecerista ${index + 1}`)}</b>
           ${reviewer.name && reviewer.position ? `<span class="em">${e(reviewer.position)}</span>` : reviewer.name ? '' : '<span class="em">A cadastrar</span>'}</td>
           <td>${reviewer.link ? `<div class="link"><input type="url" readonly value="${e(link('reviewer',reviewer.link))}" aria-label="Link de ${e(reviewer.name)}">
           <button class="btn sm" type="button" data-copy-reviewer="${reviewer.id}">Copiar</button></div>` : '—'}</td>
+          <td><span class="pill ${done === expected && expected ? 'on' : 'off'}">${done} de ${expected}</span></td>
           <td><div class="imersao-reviewer-actions">${canEdit ? `<button class="alink" type="button" data-edit-reviewer="${reviewer.id}">${reviewer.link ? 'Editar' : 'Cadastrar'}</button>` : ''}
           ${reviewer.link ? `<a class="alink" href="${reviewerPreview(reviewer.id)}">Abrir ficha</a>` : ''}</div></td></tr>`;
       }).join('')}</tbody></table></div></section>`;
@@ -304,14 +314,28 @@
 
   function editMission(id) {
     const mission = current.missions.find(item => item.id === id);
+    const opensAt = mission?.opensAt || current.presentationOpensAt;
     const material = current.materials[id];
-    dialog.innerHTML = `<h2 id="detailsTitle">${e(mission.title)}</h2><p class="cap">Este conteúdo aparece no formulário do trio quando a missão abre.</p>
-      <form class="imersao-fields" data-form="materials" data-mission="${id}">
+    const scheduleValue = value => scheduleFormatter.format(new Date(value)).replace(' ','T');
+    dialog.innerHTML = `<h2 id="detailsTitle">${e(mission?.title || 'Apresentação final')}</h2>
+      <form class="imersao-fields" data-form="schedule" data-mission="${id}">
+        <h3>Liberação da etapa</h3>
+        <p class="cap">Horário de Brasília</p>
+        <div class="imersao-schedule-fields">
+          <label class="confirm-field">Data e hora de liberação<input type="datetime-local" name="opensAt" value="${scheduleValue(opensAt)}" required></label>
+          ${mission ? `<label class="confirm-field">Prazo de entrega<input type="datetime-local" name="closesAt" value="${scheduleValue(mission.closesAt)}" required></label>` : ''}
+        </div>
+        <div class="row"><button class="btn" type="submit" ${current.status === 'preparacao' ? '' : 'disabled'}>Salvar horários</button>
+          ${mission ? '' : '<button class="btn ghost" type="button" data-close-dialog>Fechar</button>'}</div>
+        <p class="cap" role="status" data-schedule-status></p>
+      </form>
+      <p class="confirm-error" id="dialogError" role="status"></p>
+      ${mission ? `<form class="imersao-fields" data-form="materials" data-mission="${id}">
+        <h3>Materiais da missão</h3>
         <label class="confirm-field">Instruções da missão<textarea name="briefing" maxlength="6000" required>${e(material?.briefing)}</textarea></label>
         <label class="confirm-field">Link dos materiais (opcional)<input type="url" name="asset" value="${e(material?.asset)}"></label>
-        <p class="confirm-error" id="dialogError" role="status"></p>
-        <div class="row"><button class="btn" type="submit">Salvar missão</button><button class="btn ghost" type="button" data-close-dialog>Cancelar</button></div>
-      </form>`;
+        <div class="row"><button class="btn" type="submit">Salvar materiais</button><button class="btn ghost" type="button" data-close-dialog>Fechar</button></div>
+      </form>` : ''}`;
     dialog.showModal();
   }
 
@@ -410,6 +434,13 @@
         current = await api('admin-materials', { ...fields, missionId:form.dataset.mission });
         dialog.close();
         notify('Missão salva.');
+      }
+      if (form.dataset.form === 'schedule') {
+        form.querySelector('[data-schedule-status]').textContent = '';
+        current = await api('admin-stage-schedule', { ...fields, missionId:form.dataset.mission });
+        dialog.querySelector('#dialogError').textContent = '';
+        form.querySelector('[data-schedule-status]').textContent = 'Horários salvos.';
+        return render();
       }
       if (form.dataset.form === 'reviewer') {
         current = await api('admin-reviewer', { ...fields, reviewer:form.dataset.reviewer });

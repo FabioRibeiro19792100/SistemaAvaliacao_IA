@@ -17,6 +17,7 @@
     .imersao-fields{display:grid;gap:12px}
     .imersao-fields textarea,.imersao-fields input,.imersao-fields select{width:100%;min-width:0;font:inherit;padding:8px;color:var(--ink);background:var(--card);border:1px solid var(--rule)}
     .imersao-fields textarea{min-height:110px;resize:vertical}
+    .imersao-schedule-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:10px}
     .imersao-test-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 16px}
     .imersao-test-head h2{margin:0}
     #pareceristas-teste{margin:22px 0 8px;font-size:16px}
@@ -59,6 +60,7 @@
     .imersao-team-grid.is-editing li{grid-template-columns:minmax(0,1fr) 90px;gap:10px}
     .imersao-team-grid.is-editing select{font-size:13px;padding:5px}
     .imersao-reviewer-actions{display:flex;align-items:center;gap:14px;white-space:nowrap}
+    .imersao-reviewers-table table{min-width:650px}
     .imersao-feedback{margin:0}
     .imersao-text{white-space:pre-wrap;overflow-wrap:anywhere}
     .imersao-dialog{border:0;border-top:4px solid var(--key);width:min(640px,calc(100% - 32px));max-height:calc(100% - 48px)}
@@ -84,6 +86,6 @@
   <script defer src="./imersao-youtube.js"></script>
   <script defer src="./imersao-client.js?v=20261213.2"></script>
   <script defer src="./imersao-entregas.js?v=20261213.1"></script>
-  <script defer src="./imersao-admin.js?v=20261213.5"></script>
+  <script defer src="./imersao-admin.js?v=20261213.6"></script>
 </body>
 </html>

@@ -304,10 +304,14 @@
     names.hidden = !current.members.length;
     const presentationScheduled = current.serverTime < Date.parse(current.presentationOpensAt);
     const labels = [
-      ...current.missions.map((m,i) => ({
-        title:`Entrega ${i + 1}`, sub:m.locked ? `Disponível em ${m.day}/12` : current.videos[i]?.submittedAt ? 'Enviada' : current.videos[i]?.open ? (runId ? 'Disponível' : `${m.day}/12`) : 'Envio fechado',
-        locked:!current.videos[i]?.open && !current.videos[i]?.submittedAt, icon:m.id,
-      })),
+      ...current.missions.map((mission,i) => {
+        const openDay = dayFormatter.format(new Date(mission.opensAt));
+        return {
+          title:`Entrega ${i + 1}`, sub:mission.locked ? `Disponível em ${openDay}` : current.videos[i]?.submittedAt ? 'Enviada' :
+            current.videos[i]?.open ? (runId ? 'Disponível' : openDay) : 'Envio fechado',
+          locked:!current.videos[i]?.open && !current.videos[i]?.submittedAt, icon:mission.id,
+        };
+      }),
       { title:'Apresentação final', sub:current.presentation ? 'Enviada' : presentationScheduled ? `Disponível em ${dayFormatter.format(new Date(current.presentationOpensAt))}` : current.presentationOpen ? 'Disponível' : 'Envio fechado',
         locked:!current.presentationOpen && !current.presentation, icon:'apresentacao' },
     ];
@@ -478,11 +482,15 @@
         active >= 0 ? active : current.presentationOpen ? current.missions.length : 0;
     }
     await openDelivery();
-    const upcoming = !preview && !rehearsal && (current.missions.find(mission => mission.locked)?.opensAt ||
-      (data.serverTime < Date.parse(data.presentationOpensAt) ? data.presentationOpensAt : null));
-    if (upcoming) {
-      const delay = Date.parse(upcoming) - data.serverTime + 500;
-      releaseTimer = setTimeout(() => refresh().catch(error => message(error.message,true)), Math.max(1000,delay));
+    if (!preview && !rehearsal) {
+      const upcoming = Math.min(...[
+        ...current.missions.filter(mission => mission.locked).map(mission => mission.opensAt),
+        current.presentationOpensAt,
+      ].map(Date.parse).filter(time => time > data.serverTime));
+      if (Number.isFinite(upcoming)) {
+        const delay = upcoming - data.serverTime + 500;
+        releaseTimer = setTimeout(() => refresh().catch(error => message(error.message,true)), Math.max(1000,delay));
+      }
     }
   }
 
