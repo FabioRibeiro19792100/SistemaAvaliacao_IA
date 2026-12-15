@@ -17,7 +17,7 @@
   const draftFromLink = new URLSearchParams(location.hash.slice(1)).get('trios')?.split(';').map(group => group.split(','));
   let draftGroups;
   let editingAssignments;
-  const participantLink = new URL('./imersao.html?area=trio', location.href).href;
+  const participantLink = 'https://www.miaglobo2026.space/trio';
   const scheduleFormatter = new Intl.DateTimeFormat('sv-SE', {
     timeZone:'America/Sao_Paulo', year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', hourCycle:'h23',
   });

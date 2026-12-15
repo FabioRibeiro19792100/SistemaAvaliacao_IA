@@ -8,6 +8,10 @@
     { "source": "/", "headers": [{ "key": "Cache-Control", "value": "no-store" }] },
     { "source": "/(.*\\.html|checkin|fase1|fase2)", "headers": [{ "key": "Cache-Control", "value": "no-store" }] }
   ],
+  "redirects": [
+    { "source": "/trio", "destination": "https://www.miaglobo2026.space/imersao.html?area=trio", "permanent": true },
+    { "source": "/trio/", "destination": "https://www.miaglobo2026.space/imersao.html?area=trio", "permanent": true }
+  ],
   "rewrites": [
     { "source": "/checkin", "destination": "/workshop.html?atividade=checkin" },
     { "source": "/fase1", "destination": "/workshop.html?atividade=fase1" },
