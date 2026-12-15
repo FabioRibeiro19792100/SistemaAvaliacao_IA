@@ -234,10 +234,13 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   assert.equal(resumedTest.readOnly,false);
   assert.deepEqual(resumedTest.teams[0].sheet,testSheet);
   const initialResults = await call('admin-final-results',admin());
-  assert.ok(initialResults.teams.every(team => team.rank === null && team.total === null && team.done === 0));
+  assert.ok(initialResults.teams.every(team => team.rank === null && team.total === null &&
+    team.totalPoints === null && team.criterionPoints === null && team.done === 0));
   assert.deepEqual(initialResults.teams[0].members.map(person => person.name),[expandedName,...roster.slice(1,3).map(person => person.lider)]);
   assert.ok(initialResults.teams.every(team => team.proposed));
   assert.equal(initialResults.rehearsal.total,3.45);
+  assert.equal(initialResults.rehearsal.totalPoints,86.25);
+  assert.deepEqual(initialResults.rehearsal.criterionPoints,[55,15,7.5,5,3.75]);
   assert.equal(initialResults.rehearsalTeam.id,'mastertech');
   assert.equal(initialResults.rehearsalTeam.done,1);
   assert.equal(initialResults.rehearsalTeam.reviewerCount,6);
@@ -531,6 +534,9 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
     const scores = team.id === '1' ? [3,4,3,2,2] : team.id === '2' ? [4,2,2,2,2] : [2,2,2,2,2];
     await Promise.all(reviewers.map(reviewer => call('save-grade', { token:reviewer.link, team:team.id, scores })));
   }
+  const { scores:previousScores, ...legacyGrade } = row.state.grades['1:2'];
+  assert.deepEqual(previousScores,[4,2,2,2,2]);
+  row.state.grades['1:2'] = { ...legacyGrade, points:[55,10,7.5,2.5,2.5] };
   const provisionalResults = await call('admin-final-results', admin());
   assert.ok(provisionalResults.teams.every(team => team.done === 6 && team.rank === null));
   const result = await call('admin-banca', admin({ open:false }));
@@ -544,6 +550,13 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   assert.deepEqual(finalResults.teams.map(team => [team.id,team.rank,team.total]), [
     ['2',1,3.1],['1',2,3.1],['3',3,2],['4',3,2],['5',3,2],
   ]);
+  assert.deepEqual(finalResults.teams.map(team => team.totalPoints),[77.5,77.5,50,50,50]);
+  assert.deepEqual(finalResults.teams[0].criterionPoints,[55,10,7.5,2.5,2.5]);
+  assert.deepEqual(finalResults.teams[1].criterionPoints,[41.25,20,11.25,2.5,2.5]);
+  const finalViewer = await call('final-results-login', { password:resultsPassword, shared:true });
+  const sharedFinalResults = await call('final-results',finalViewer);
+  assert.deepEqual(sharedFinalResults.teams.map(({rank,totalPoints,criterionPoints}) => [rank,totalPoints,criterionPoints]),
+    finalResults.teams.map(({rank,totalPoints,criterionPoints}) => [rank,totalPoints,criterionPoints]));
   assert.deepEqual(finalResults.teams[1].members,[{ id:'1', name:expandedName },...teams[0].members.slice(1)]);
   assert.equal(finalResults.rehearsal.total,16 / 6);
   const view = await call('reviewer-status', { token:reviewers[0].link });

@@ -133,9 +133,13 @@ function averageScores(sheets) {
   // Fichas antigas já trazem a parcela ponderada na escala de 0 a 100.
   const sums = criteria.map(({ weight }, i) => sheets.reduce((sum, sheet) =>
     sum + (sheet.scores ? sheet.scores[i] * weight : sheet.points[i] * 4), 0));
+  const weightedSum = sums.reduce((sum,value) => sum + value,0);
+  const pointsDivisor = sheets.length * 4;
   return {
     scores:sums.map((sum,i) => sum / (sheets.length * criteria[i].weight)),
-    total:sums.reduce((sum,value) => sum + value,0) / (sheets.length * 100),
+    total:weightedSum / (sheets.length * 100),
+    criterionPoints:sums.map(sum => sum / pointsDivisor),
+    totalPoints:weightedSum / pointsDivisor,
   };
 }
 
@@ -143,7 +147,9 @@ function tally(state) {
   return teamIds.map(id => {
     const sheets = reviewerIds.map(reviewer => state.grades[`${reviewer}:${id}`]).filter(Boolean);
     const done = sheets.length;
-    return { id, done, ...(done === reviewerIds.length ? averageScores(sheets) : { scores:null,total:null }) };
+    return { id, done, ...(done === reviewerIds.length ? averageScores(sheets) : {
+      scores:null, total:null, criterionPoints:null, totalPoints:null,
+    }) };
   }).sort((a, b) => (b.total ?? -1) - (a.total ?? -1) || (b.scores?.[0] ?? -1) - (a.scores?.[0] ?? -1));
 }
 

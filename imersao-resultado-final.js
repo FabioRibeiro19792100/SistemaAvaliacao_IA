@@ -15,13 +15,18 @@
   let pending = false;
   let reviewerDetailsOpen = false;
 
+  function pointsLabel(points, max) {
+    return `${score.format(points)} <span class="imersao-final-points-limit">/ ${max}</span>`;
+  }
+
   function gradeCells(entry, criteria, weighted = true) {
     return criteria.map(({ weight }, index) => {
       const value = entry.scores?.[index];
       if (value == null) return '<td class="crit-td"><span class="res-faint">—</span></td>';
       if (!weighted) return `<td class="crit-td"><span class="res-criterion-score">${value}</span></td>`;
-      return `<td class="crit-td"><div class="res-criterion-result"><span class="res-criterion-score">${score.format(value)}</span>
-        <span class="res-criterion-calc">${score.format(value)} × ${weight}% = ${score.format(value * weight / 100)}</span></div></td>`;
+      return `<td class="crit-td"><div class="res-criterion-result">
+        <span class="res-criterion-score">${pointsLabel(entry.criterionPoints[index],weight)}</span>
+        <span class="res-criterion-calc" title="Média ÷ 4 × máximo do critério">Média ${score.format(value)} de 4</span></div></td>`;
     }).join('');
   }
 
@@ -34,7 +39,7 @@
     const tableRows = rows.map(team => {
       const testRow = team.id === rehearsalTeam?.id;
       const count = `${team.done} de ${reviewerCount}`;
-      const partial = testRow && team.total != null && team.done < reviewerCount;
+      const partial = testRow && team.totalPoints != null && team.done < reviewerCount;
       const people = team.members.map(person => `<li class="team-member-line">${esc(contactReportTitleCase(person.name).replace(/\s+/g,' '))}</li>`).join('');
       return `<tr${testRow ? ' data-final-test-team' : ''}>
         <td class="sticky s0"><div class="res-rank-line"><span class="res-primary-rank">${team.rank ?? '—'}</span></div></td>
@@ -45,8 +50,8 @@
         <td>${testRow ? `<button class="imersao-final-fichas" type="button" data-test-reviewers="${count}" aria-expanded="${reviewerDetailsOpen}"
           aria-controls="imersaoFinalReviewerRows" aria-label="${count} fichas de teste · ${reviewerDetailsOpen ? 'Ocultar pareceristas' : 'Ver pareceristas'}"><span>${count} <i class="ti ti-chevron-down" aria-hidden="true"></i></span>
           <span class="imersao-final-fichas-label">${reviewerDetailsOpen ? 'Ocultar pareceristas' : 'Ver pareceristas'}</span></button>` : count}</td>
-        <td class="s7"><div class="nota-cell"><div class="nota-main">${team.total == null ? '<span class="res-faint">—</span>' : score.format(team.total)}</div>
-          ${partial ? '<span class="imersao-final-partial">Média parcial</span>' : ''}</div></td>
+        <td class="s7"><div class="nota-cell"><div class="nota-main">${team.totalPoints == null ? '<span class="res-faint">—</span>' : pointsLabel(team.totalPoints,100)}</div>
+          ${partial ? '<span class="imersao-final-partial">Pontuação parcial</span>' : ''}</div></td>
         ${gradeCells(team, criteria)}
       </tr>`;
     }).join('');
@@ -70,9 +75,9 @@
             <th scope="col" class="sticky s0 rank-col-head"><span class="results-header-label">Ranking</span></th>
             <th scope="col" class="sticky s5"><span class="results-header-label">Trio</span></th>
             <th scope="col"><span class="results-header-label">Fichas</span></th>
-            <th scope="col" class="s7" style="text-align:center"><span class="results-header-label">Nota geral</span></th>
-            ${criteria.map(({ label, shortLabel, weight }) => `<th scope="col" class="crit" title="${esc(label)}" aria-label="${esc(label)}, peso ${weight}%">
-              <span class="results-header-label">${esc(shortLabel || label)}</span><span class="peso">Peso ${weight}%</span>
+            <th scope="col" class="s7" style="text-align:center"><span class="results-header-label">Pontuação total</span></th>
+            ${criteria.map(({ label, shortLabel, weight }) => `<th scope="col" class="crit" title="${esc(label)}" aria-label="${esc(label)}, até ${weight} pontos">
+              <span class="results-header-label">${esc(shortLabel || label)}</span><span class="peso">Até ${weight} pts</span>
             </th>`).join('')}
           </tr></thead>
           <tbody>${tableRows}</tbody>

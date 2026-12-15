@@ -68,6 +68,7 @@
 #view-resultado-final .imersao-final-fichas-label{font-size:11px;text-decoration:underline;text-underline-offset:2px}
 #view-resultado-final .imersao-final-fichas[aria-expanded=true] i{transform:rotate(180deg)}
 #view-resultado-final .imersao-final-partial{font-size:11px;color:#596474}
+#view-resultado-final .imersao-final-points-limit{font-size:.72em;font-weight:600;color:#596474;white-space:nowrap}
 #imersaoFinalReviewerRows[hidden]{display:none}
 #imersaoFinalRefresh[hidden],#imersaoFinalStatus:empty{display:none}
 @media(max-width:1263px){
