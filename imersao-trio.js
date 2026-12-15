@@ -48,6 +48,7 @@
     apresentacao:'<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 17v4m-4 0h8M7 13l3-3 2 2 4-4"/>',
     fechada:'<rect x="6" y="10" width="12" height="10" rx="2"/><path d="M9 10V7a3 3 0 0 1 6 0v3m-3 4v2"/>',
     prazo:'<rect x="4" y="6" width="16" height="15" rx="2"/><path d="M8 3v6m8-6v6M4 11h16m-12 5h2"/>',
+    videoHorizontal:'<rect x="3" y="6" width="18" height="12" rx="2"/><path d="m10 9 5 3-5 3z"/>',
     videoVertical:'<rect x="6" y="3" width="12" height="18" rx="2"/><path d="m11 9 4 3-4 3z"/>',
     duracao:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/>',
     legendas:'<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M6 11h4m3 0h5M6 14h6m3 0h3"/>',
@@ -62,11 +63,16 @@
   const dayFormatter = new Intl.DateTimeFormat('pt-BR', { timeZone:'America/Sao_Paulo', day:'2-digit', month:'2-digit' });
   const questions = [
     { key:'videoUrl', label:'Link do arquivo no Google Drive', short:'Link do arquivo', type:'url',
-      requirements:[
-        { icon:'videoVertical', text:'MP4 em formato vertical' },
-        { icon:'duracao', text:'Até 1 minuto' },
-        { icon:'legendas', text:'Revise o contraste e confira a qualidade e a fluidez das legendas.' },
-      ],
+      requirements(missionId) {
+        const format = missionId === 'campanha'
+          ? { icon:'videoHorizontal', text:'MP4 em formato horizontal' }
+          : { icon:'videoVertical', text:'MP4 em formato vertical' };
+        return [
+          format,
+          { icon:'duracao', text:'Até 1 minuto' },
+          { icon:'legendas', text:'Revise o contraste e confira a qualidade e a fluidez das legendas.' },
+        ];
+      },
       uploadHelp:'Faça o upload na pasta do trio, no Google Drive da Mastertech.',
       help:'Copie o link do arquivo e cole abaixo.' },
     { key:'tools', label:'Quais ferramentas de IA vocês usaram?', short:'Ferramentas de IA', type:'tools' },
@@ -228,7 +234,7 @@
         : value ? `<a class="linkbtn" href="${e(value)}" target="_blank" rel="noopener noreferrer">Abrir link enviado</a>`
         : '<button type="button" class="linkbtn" data-action="play">Reproduzir vídeo enviado</button>'}</div></div>`;
     const help = !readonly && field.help;
-    const requirements = !readonly && field.requirements;
+    const requirements = field.requirements?.(deliveryName());
     const uploadHelp = !readonly && field.uploadHelp;
     const folder = help && current.driveFolder;
     const folderLabel = simulateAccess ? 'Abrir pasta de teste' : uploadHelp ? 'Abrir pasta do trio' : 'Abrir pasta do trio no Drive';
