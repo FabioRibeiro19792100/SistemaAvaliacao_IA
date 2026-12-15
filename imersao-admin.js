@@ -33,8 +33,9 @@
     feedback.hidden = !message;
   }
 
-  function members(team) {
-    return (team.members || []).map(person => e(titleCase(person.name))).join(' · ');
+  function membersList(team) {
+    const items = (team.members || []).map(person => `<li>${e(titleCase(person.name))}</li>`).join('');
+    return items ? `<ul class="em imersao-table-members">${items}</ul>` : '';
   }
 
   function status(item) {
@@ -209,7 +210,7 @@
       if (filter === 'completo') return team.videos.every(video => video.submittedAt);
       if (filter === 'apresentacao') return !team.presentation?.submittedAt;
       return filter === 'todos' || !team.videos[Number(filter)].submittedAt;
-    }).map(team => `<tr><td><b>Trio ${team.id}</b><span class="em">${members(team)}</span>${deliveriesButton(team.id)}</td>
+    }).map(team => `<tr><td><b>Trio ${team.id}</b>${membersList(team)}${deliveriesButton(team.id)}</td>
       ${team.videos.map(video => `<td>${status(video)}</td>`).join('')}<td>${status(team.presentation)}</td></tr>`).join('') ||
       '<tr><td colspan="5" class="empty">Nenhum trio neste filtro.</td></tr>';
   }
@@ -230,7 +231,7 @@
       const item = presentation ? team.presentation : team.videos[stage];
       const controls = !presentation && item?.released && current.status === 'preparacao'
         ? `<br><button class="alink" data-reopen="${team.id}" type="button">Liberar por 30 min</button>` : '';
-      return `<tr><td class="fix"><b>Trio ${team.id}</b><span class="em">${members(team)}</span></td><td>${status(item)}${controls}</td>
+      return `<tr><td class="fix"><b>Trio ${team.id}</b>${membersList(team)}</td><td>${status(item)}${controls}</td>
         <td>${deliveriesButton(team.id, stage)}</td>${presentation ? '' :
           `<td><span class="clamp">${e(item?.tools || '—')}</span></td><td><span class="clamp">${e(item?.choices || '—')}</span></td>`}</tr>`;
     }).join('');
