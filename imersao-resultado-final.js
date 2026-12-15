@@ -4,7 +4,7 @@
   const status = document.getElementById('imersaoFinalStatus');
   const refreshButton = document.getElementById('imersaoFinalRefresh');
   const { adminKey, escape:esc, request } = Imersao;
-  const { button:deliveriesButton, open:showDeliveries } = ImersaoEntregas;
+  const { open:showDeliveries } = ImersaoEntregas;
   const resultsKey = 'imersao_2026_results_viewer';
   const score = new Intl.NumberFormat('pt-BR', { minimumFractionDigits:2, maximumFractionDigits:2 });
   const stageLabels = {
@@ -13,7 +13,8 @@
     encerrada:'Apuração encerrada',
   };
   let pending = false;
-  let reviewerDetailsOpen = false;
+  const expandedTeams = new Set();
+  let adminTeams = new Map();
 
   function pointsLabel(points, max) {
     return `${score.format(points)} <span class="imersao-final-points-limit">/ ${max}</span>`;
@@ -35,33 +36,44 @@
     const completed = teams.reduce((sum, team) => sum + team.done, 0);
     status.textContent = `${stageLabels[stage]} · ${completed} de ${teams.length * reviewerCount} fichas concluídas`;
     refreshButton.hidden = false;
-    const rows = rehearsalTeam ? [...teams, { ...rehearsalTeam, ...rehearsal }] : teams;
+    const rows = rehearsalTeam ? [...teams, { ...rehearsalTeam, ...rehearsal, reviews:rehearsalReviewers }] : teams;
+    adminTeams = new Map(canViewDeliveries ? rows.map(team => [team.id,team]) : []);
     const tableRows = rows.map(team => {
       const testRow = team.id === rehearsalTeam?.id;
+      const id = esc(team.id);
+      const label = team.label || `Trio ${team.id}`;
       const count = `${team.done} de ${reviewerCount}`;
+      const reviews = canViewDeliveries ? team.reviews || [] : [];
+      const expanded = expandedTeams.has(team.id);
+      const reviewerRowsId = testRow ? 'imersaoFinalReviewerRows' : `imersaoFinalReviewerRows-${id}`;
+      const toggle = reviews.length ? `data-review-team="${id}" aria-controls="${reviewerRowsId}"` : '';
       const partial = testRow && team.totalPoints != null && team.done < reviewerCount;
       const people = team.members.map(person => `<li class="team-member-line">${esc(contactReportTitleCase(person.name).replace(/\s+/g,' '))}</li>`).join('');
-      return `<tr${testRow ? ' data-final-test-team' : ''}>
+      const actions = canViewDeliveries ? `<div class="res-name-actions">
+        ${resultActionButton(`Ver entregas do ${label}`, 'ti-list-details', `data-deliveries="${id}" aria-haspopup="dialog"`)}
+        ${resultActionButton(`Ver notas e anotações do ${label}`, 'ti-notes', `data-team-notes="${id}" aria-haspopup="dialog"`)}
+        ${resultActionButton(team.hasVideo ? `Abrir vídeo do ${label}` : `Vídeo pendente do ${label}`, 'ti-player-play',
+          `data-deliveries="${id}" data-open-video aria-haspopup="dialog" ${team.hasVideo ? '' : 'disabled'}`)}
+      </div>` : '';
+      const reviewerRows = reviews.map(reviewer => `<tr class="sub-row open">
+        <td class="sticky s0"></td>
+        <td class="sticky s5"><span class="imersao-final-reviewer">${esc(reviewer.name)}</span></td>
+        <td>${reviewer.savedAt ? 'Avaliada' : 'Pendente'}</td>
+        <td class="s7"></td>
+        ${gradeCells(reviewer, criteria, false)}
+      </tr>`).join('');
+      return `<tbody><tr${testRow ? ' data-final-test-team' : ''}>
         <td class="sticky s0"><div class="res-rank-line"><span class="res-primary-rank">${team.rank ?? '—'}</span></div></td>
         <td class="sticky s5"><div class="res-leader-head"><div class="res-leader-identity">
-          <div class="res-leader-name">${esc(team.label || `Trio ${team.id}`)}${team.proposed ? ' <span class="badge b-pend">Em revisão</span>' : ''}</div>
+          <div class="res-leader-name">${esc(label)}${team.proposed ? ' <span class="badge b-pend">Em revisão</span>' : ''}</div>
           ${people ? `<ul class="team-members imersao-final-members">${people}</ul>` : '<div class="team-members team-member-line">Aguardando composição</div>'}
-        </div>${canViewDeliveries ? `<div class="res-name-actions">${deliveriesButton(team.id,0,true)}</div>` : ''}</div></td>
-        <td>${testRow ? `<button class="imersao-final-fichas" type="button" data-test-reviewers="${count}" aria-expanded="${reviewerDetailsOpen}"
-          aria-controls="imersaoFinalReviewerRows" aria-label="${count} fichas de teste · ${reviewerDetailsOpen ? 'Ocultar pareceristas' : 'Ver pareceristas'}"><span>${count} <i class="ti ti-chevron-down" aria-hidden="true"></i></span>
-          <span class="imersao-final-fichas-label">${reviewerDetailsOpen ? 'Ocultar pareceristas' : 'Ver pareceristas'}</span></button>` : count}</td>
+        </div>${actions}</div></td>
+        <td>${count}<div class="imersao-final-progress">${resultReviewerProgressHTML(team.done, reviewerCount, `${count} fichas concluídas`, toggle, expanded)}</div></td>
         <td class="s7"><div class="nota-cell"><div class="nota-main">${team.totalPoints == null ? '<span class="res-faint">—</span>' : pointsLabel(team.totalPoints,100)}</div>
           ${partial ? '<span class="imersao-final-partial">Pontuação parcial</span>' : ''}</div></td>
         ${gradeCells(team, criteria)}
-      </tr>`;
+      </tr></tbody>${reviewerRows ? `<tbody id="${reviewerRowsId}" ${expanded ? '' : 'hidden'}>${reviewerRows}</tbody>` : ''}`;
     }).join('');
-    const reviewerRows = rehearsalTeam ? rehearsalReviewers.map(reviewer => `<tr class="sub-row open">
-      <td class="sticky s0"></td>
-      <td class="sticky s5"><span class="imersao-final-reviewer">${esc(reviewer.name)}</span></td>
-      <td>${reviewer.savedAt ? 'Avaliada' : 'Pendente'}</td>
-      <td class="s7"></td>
-      ${gradeCells(reviewer, criteria, false)}
-    </tr>`).join('') : '';
     const scrollLeft = content.querySelector('.tbl-scroll')?.scrollLeft || 0;
     content.classList.add('tbl-card');
     content.innerHTML = `
@@ -80,14 +92,14 @@
               <span class="results-header-label">${esc(shortLabel || label)}</span><span class="peso">Até ${weight} pts</span>
             </th>`).join('')}
           </tr></thead>
-          <tbody>${tableRows}</tbody>
-          ${rehearsalTeam ? `<tbody id="imersaoFinalReviewerRows" ${reviewerDetailsOpen ? '' : 'hidden'}>${reviewerRows}</tbody>` : ''}
+          ${tableRows}
         </table>
       </div>`;
     content.querySelector('.tbl-scroll').scrollLeft = scrollLeft;
   }
 
   function login(message = '') {
+    adminTeams = new Map();
     status.textContent = '';
     refreshButton.hidden = true;
     content.classList.remove('tbl-card');
@@ -166,15 +178,26 @@
       } finally { deliveries.disabled = false; }
       return;
     }
+    const notes = event.target.closest('[data-team-notes]');
+    if (notes) {
+      const team = adminTeams.get(notes.dataset.teamNotes);
+      if (!team) return;
+      showResultNotes(team.label || `Trio ${team.id}`, team.members.map(person => contactReportTitleCase(person.name)).join(' · '),
+        (team.reviews || []).map(review => ({
+          name:review.name,
+          notes:review.comment?.trim() ? [{ label:'Parecer geral', text:review.comment }] : [],
+        })));
+      return;
+    }
     if (event.target.closest('[data-refresh]')) load();
-    const toggle = event.target.closest('[data-final-test-team]')?.querySelector('[data-test-reviewers]');
+    const toggle = event.target.closest('[data-review-team]');
     if (toggle) {
-      reviewerDetailsOpen = !reviewerDetailsOpen;
-      const label = reviewerDetailsOpen ? 'Ocultar pareceristas' : 'Ver pareceristas';
-      toggle.setAttribute('aria-expanded',String(reviewerDetailsOpen));
-      toggle.setAttribute('aria-label',`${toggle.dataset.testReviewers} fichas de teste · ${label}`);
-      toggle.querySelector('.imersao-final-fichas-label').textContent = label;
-      document.getElementById('imersaoFinalReviewerRows').hidden = !reviewerDetailsOpen;
+      const id = toggle.dataset.reviewTeam;
+      const expanded = !expandedTeams.has(id);
+      if (expanded) expandedTeams.add(id);
+      else expandedTeams.delete(id);
+      toggle.setAttribute('aria-expanded', String(expanded));
+      document.getElementById(toggle.getAttribute('aria-controls')).hidden = !expanded;
     }
   });
   window.addEventListener('focus', () => {

@@ -398,7 +398,13 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
       }
       const members = state.teams[entry.id]?.members;
       const proposed = !members?.length && Boolean(draft[entry.id]);
-      return { ...entry, rank, proposed, members:proposed ? draft[entry.id] : members || [] };
+      return {
+        ...entry, rank, proposed, members:proposed ? draft[entry.id] : members || [],
+        ...(includeDraft ? {
+          hasVideo:missions.some(({ id }) => Boolean(state.submissions[`${entry.id}:${id}`])),
+          reviews:reviewerIds.map(id => resultReview(id, state.reviewers[id]?.name || `Parecerista ${id}`, state.grades[`${id}:${entry.id}`])),
+        } : {}),
+      };
     }));
     return { status:state.status, criteria, reviewerCount:reviewerIds.length,
       teams:includeDraft ? teams : teams.map(team => ({
@@ -565,6 +571,11 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
     const comment = String(body.comment || '').trim();
     check(comment.length <= 1600, 400, 'A observação aceita até 1.600 caracteres.');
     return { scores:body.scores, comment, savedAt:new Date(clock()).toISOString() };
+  }
+
+  function resultReview(id, name, sheet) {
+    const scores = sheet?.points && !sheet.scores ? averageScores([sheet]).scores : sheet?.scores ?? null;
+    return { id, name, savedAt:sheet?.savedAt || null, scores, comment:sheet?.comment || '' };
   }
 
   function rehearsalView(state, run) {
@@ -781,11 +792,12 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
         if (action === 'admin-final-results') {
           const [{ state }, { state:test }] = await Promise.all([load(),load(rehearsalEvent)]);
           const testEnabled = rehearsalEnabled(test);
-          const testReviewers = testEnabled ? rehearsalReviewers(test) : [];
+          const testReviewers = testEnabled ? reviewerIds.map(id => resultReview(id,rehearsalReviewerName(id),rehearsalSheet(test,id))) : [];
           const testSheets = testEnabled ? reviewerIds.map(id => rehearsalSheet(test,id)).filter(Boolean) : [];
+          const hasTestVideo = testEnabled && rehearsalView(test).videos.some(video => video.submittedAt);
           return send(200, { ...await finalResults(state,true),
             rehearsal:testSheets.length ? averageScores(testSheets) : null,
-            rehearsalTeam:testEnabled ? { ...rehearsalTeam, done:testSheets.length, reviewerCount:reviewerIds.length } : null,
+            rehearsalTeam:testEnabled ? { ...rehearsalTeam, done:testSheets.length, reviewerCount:reviewerIds.length, hasVideo:hasTestVideo } : null,
             rehearsalReviewers:testReviewers,
           });
         }

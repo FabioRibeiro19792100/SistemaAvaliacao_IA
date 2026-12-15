@@ -36,7 +36,7 @@ window.ImersaoEntregas = (() => {
   }
 
   async function showDeliveries(button, token) {
-    const { deliveries:id, deliveryIndex:index } = button.dataset;
+    const { deliveries:id, deliveryIndex:index, openVideo } = button.dataset;
     const team = await request('admin-team-deliveries', token, { team:id });
     if (deliveriesDrawer.open || !button.isConnected) return;
     const people = team.members.map(person => e(titleCase(person.name))).join(' · ');
@@ -52,7 +52,13 @@ window.ImersaoEntregas = (() => {
     drawerToken = token;
     deliveriesDrawer.showModal();
     deliveriesDrawer.scrollTop = 0;
-    if (Number(index)) deliveriesDrawer.querySelector(`[data-delivery-card="${index}"]`)?.scrollIntoView({ block:'start' });
+    if (openVideo !== undefined) {
+      const play = deliveriesDrawer.querySelector('[data-play-delivery]');
+      play?.closest('[data-delivery-card]').scrollIntoView({ block:'start' });
+      play?.click();
+    } else if (Number(index)) {
+      deliveriesDrawer.querySelector(`[data-delivery-card="${index}"]`)?.scrollIntoView({ block:'start' });
+    }
   }
 
   deliveriesDrawer.addEventListener('click', async event => {

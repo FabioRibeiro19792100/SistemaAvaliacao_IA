@@ -532,7 +532,9 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   assert.equal(youtube.url, 'https://www.youtube.com/watch?v=abcdef12345');
   for (const team of teams) {
     const scores = team.id === '1' ? [3,4,3,2,2] : team.id === '2' ? [4,2,2,2,2] : [2,2,2,2,2];
-    await Promise.all(reviewers.map(reviewer => call('save-grade', { token:reviewer.link, team:team.id, scores })));
+    await Promise.all(reviewers.map(reviewer => call('save-grade', {
+      token:reviewer.link, team:team.id, scores, comment:'Observação restrita à administração',
+    })));
   }
   const { scores:previousScores, ...legacyGrade } = row.state.grades['1:2'];
   assert.deepEqual(previousScores,[4,2,2,2,2]);
@@ -547,6 +549,10 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   assert.equal(result.results[1].total, 3.1);
   assert.deepEqual(result.results[0].scores, [4,2,2,2,2]);
   const finalResults = await call('admin-final-results', admin());
+  assert.equal(finalResults.teams[0].hasVideo,true);
+  assert.equal(finalResults.teams[0].reviews.length,6);
+  assert.deepEqual(finalResults.teams[0].reviews[0].scores,[4,2,2,2,2]);
+  assert.equal(finalResults.teams[0].reviews[0].comment,'Observação restrita à administração');
   assert.deepEqual(finalResults.teams.map(team => [team.id,team.rank,team.total]), [
     ['2',1,3.1],['1',2,3.1],['3',3,2],['4',3,2],['5',3,2],
   ]);
@@ -555,6 +561,7 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   assert.deepEqual(finalResults.teams[1].criterionPoints,[41.25,20,11.25,2.5,2.5]);
   const finalViewer = await call('final-results-login', { password:resultsPassword, shared:true });
   const sharedFinalResults = await call('final-results',finalViewer);
+  assert.ok(sharedFinalResults.teams.every(team => !('reviews' in team) && !('hasVideo' in team)));
   assert.deepEqual(sharedFinalResults.teams.map(({rank,totalPoints,criterionPoints}) => [rank,totalPoints,criterionPoints]),
     finalResults.teams.map(({rank,totalPoints,criterionPoints}) => [rank,totalPoints,criterionPoints]));
   assert.deepEqual(finalResults.teams[1].members,[{ id:'1', name:expandedName },...teams[0].members.slice(1)]);

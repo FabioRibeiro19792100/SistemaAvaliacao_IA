@@ -58,18 +58,13 @@
 #view-resultado-final .results-table{border-bottom:1px solid #C7CDD6}
 #view-resultado-final .results-criteria-floating-label{min-width:1200px}
 #view-resultado-final .res-leader-name{font-weight:600}
-#view-resultado-final .res-name-actions{grid-template-columns:auto;width:auto}
 #view-resultado-final .imersao-final-members{margin:4px 0 0;padding:0;list-style:none}
 #view-resultado-final .team-member-line{color:#4B5563;white-space:normal;overflow-wrap:anywhere}
 #view-resultado-final .imersao-final-reviewer{color:#455366;font-size:12px;font-weight:600}
-#view-resultado-final tr[data-final-test-team]{cursor:pointer}
-#view-resultado-final .imersao-final-fichas{display:inline-grid;justify-items:start;gap:3px;padding:0;border:0;background:none;color:#1558B0;font:inherit;font-weight:600;text-align:left;cursor:pointer}
-#view-resultado-final .imersao-final-fichas i{display:inline-block}
-#view-resultado-final .imersao-final-fichas-label{font-size:11px;text-decoration:underline;text-underline-offset:2px}
-#view-resultado-final .imersao-final-fichas[aria-expanded=true] i{transform:rotate(180deg)}
+#view-resultado-final .imersao-final-progress{display:flex;align-items:center;gap:6px;margin-top:4px}
 #view-resultado-final .imersao-final-partial{font-size:11px;color:#596474}
 #view-resultado-final .imersao-final-points-limit{font-size:.72em;font-weight:600;color:#596474;white-space:nowrap}
-#imersaoFinalReviewerRows[hidden]{display:none}
+#imersaoFinalContent tbody[hidden]{display:none}
 #imersaoFinalRefresh[hidden],#imersaoFinalStatus:empty{display:none}
 @media(max-width:1263px){
   #view-resultado-final .tbl-scroll{overflow-x:auto;overscroll-behavior-x:contain}

@@ -25,15 +25,15 @@
 <script src="./vendor/xlsx.full.min.js"></script>
 <script src="./vendor/jszip.min.js"></script>
 <script src="./vendor/supabase.js"></script>
-<link rel="stylesheet" href="./imersao-integracao.css?v=20261215.1">
+<link rel="stylesheet" href="./imersao-integracao.css?v=20261215.2">
 <link rel="stylesheet" href="./admin-access.css?v=20261213.2">
 <link rel="stylesheet" href="./imersao-entregas.css?v=20261213.2">
 <script defer src="./imersao-drive.js"></script>
 <script defer src="./imersao-client.js?v=20261213.2"></script>
 <script defer src="./imersao-youtube.js"></script>
 <script defer src="./imersao.js?v=20261213.5"></script>
-<script defer src="./imersao-entregas.js?v=20261213.2"></script>
-<script defer src="./imersao-resultado-final.js?v=20261215.1"></script>
+<script defer src="./imersao-entregas.js?v=20261215.1"></script>
+<script defer src="./imersao-resultado-final.js?v=20261215.2"></script>
 <style>
 /* ══════════════════════════════════════════════
    TEMAS — CSS CUSTOM PROPERTIES
@@ -990,8 +990,9 @@ tr:hover td.sticky{background:#FAFAFA}
 .results-hover-tooltip{position:fixed;z-index:600;max-width:290px;padding:8px 10px;border:1px solid #D9E0EA;border-radius:6px;background:#202938;color:#FFF;font:500 12px/1.38 "Inter",system-ui,sans-serif;box-shadow:0 8px 22px rgba(15,23,42,.2);pointer-events:none;opacity:0;transform:translateY(-2px);transition:opacity .12s ease,transform .12s ease}
 .results-hover-tooltip.is-open{opacity:1;transform:translateY(0)}
 #view-resultados .results-table tbody > tr.res-after-cutoff-80 > td{border-top:3px solid #E5484D!important}
-.res-name-actions{display:grid;grid-template-columns:27px 27px;align-items:start;align-self:start;gap:4px;width:58px;flex:0 0 58px}
+.res-name-actions{display:flex;align-items:start;align-self:start;gap:4px;flex:0 0 auto}
 .res-name-actions .icon-btn{align-self:start;width:27px;height:27px;margin:0;border-color:#D7E0EC;border-radius:6px;font-size:15px}
+.res-name-actions .icon-btn:disabled{opacity:.45;cursor:default}
 .res-video-action{display:grid;grid-template-columns:27px;grid-template-rows:27px auto;justify-items:center;align-items:start;gap:3px;width:27px}
 #view-resultados .team-member-line{color:#202124;font-weight:400;font-style:normal}
 #view-resultados .nota-main,
@@ -1009,11 +1010,12 @@ tr:hover td.sticky{background:#FAFAFA}
 .nota-cell{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:8px;min-height:74px;padding-top:2px}
 .nota-main{font-size:15px;font-weight:600;color:#202124;line-height:1}
 .nota-actions{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:10px}
-.nota-progress-btn{display:inline-flex;flex-direction:column;align-items:center;gap:7px;padding:0;border:none;background:transparent;cursor:pointer}
+.nota-progress-btn{display:inline-flex;align-items:center;justify-content:center;min-width:18px;min-height:18px;padding:0;border:none;background:transparent;cursor:pointer}
 .nota-progress-dots{display:flex;align-items:center;gap:4px}
-.nota-progress-arrow{font-size:12px;line-height:1;color:#A0A7B1;transition:transform .18s ease,color .12s ease}
-.nota-progress-btn:hover .nota-progress-arrow{color:#6B7280}
-.nota-progress-btn.open .nota-progress-arrow{transform:rotate(180deg)}
+.nota-progress-sign{font-size:15px;font-weight:600;line-height:1;color:#687386}
+.nota-progress-btn:hover .nota-progress-sign{color:#202124}
+.nota-progress-btn[aria-expanded=false] .nota-progress-collapse,
+.nota-progress-btn[aria-expanded=true] .nota-progress-expand{display:none}
 .nota-progress-btn:hover .nota-progress-dot{opacity:1}
 .nota-progress-dot{display:block;width:7px;height:7px;border-radius:999px;background:#E5E7EB;opacity:.95;transition:opacity .12s, background-color .12s}
 .nota-progress-dot.is-pending{background:#E5E7EB}
@@ -4398,10 +4400,9 @@ body:has(#view-avaliacao.reviewer-direct-mode.active) #btnProximaPendente{displa
 }
 #view-resultados .nota-progress-btn{min-height:14px;padding:0}
 #view-resultados .nota-progress-btn{order:3}
-#view-resultados .nota-progress-arrow{font-size:13px;color:#9CA6B5}
-#view-resultados .nota-progress-dot.is-done,
-#view-resultados .nota-progress-dot.is-started{background:#1A73E8}
-#view-resultados .nota-progress-dot.is-pending{background:#D7E6FB}
+:is(#view-resultados,#view-banca,#view-resultado-final) .nota-progress-dot.is-done,
+:is(#view-resultados,#view-banca,#view-resultado-final) .nota-progress-dot.is-started{background:#1A73E8}
+:is(#view-resultados,#view-banca,#view-resultado-final) .nota-progress-dot.is-pending{background:#D7E6FB}
 
 /* Tipografia única do sistema: Inter em tabelas, modais e painéis. */
 #view-resultados,
@@ -8513,14 +8514,18 @@ function parecerProgressHTML(inscId, rowIdx) {
   const totalAtribuidoOficial = pareceristasDaInscricao.length;
   const totalEsperado = Math.max(NUM_PARECERES_POR_EQUIPE, totalAtribuidoOficial);
   const done = pareceristasDaInscricao.filter(p => isEvaluationConcluded(p.id, inscId)).length;
-  const states = Array.from({ length: totalEsperado }, (_, idx) => idx < done ? 'done' : 'pending');
   const title = `${done} de ${totalEsperado} pareceres concluídos`;
-  return `<div class="nota-progress-summary" title="${title}">
+  return resultReviewerProgressHTML(done, totalEsperado, title, `id="exp-res-${rowIdx}" onclick="toggleRes(${rowIdx})"`);
+}
+
+function resultReviewerProgressHTML(done, total, title, toggleAttrs = '', expanded = false) {
+  const states = Array.from({ length:total }, (_, index) => index < done ? 'done' : 'pending');
+  return `<div class="nota-progress-summary" title="${escapeHtmlAttr(title)}">
     <span class="nota-progress-dots">${states.map(state => `<span class="nota-progress-dot is-${state}"></span>`).join('')}</span>
   </div>
-  <button class="nota-progress-btn" id="exp-res-${rowIdx}" onclick="toggleRes(${rowIdx})" title="Ver notas dos pareceristas" aria-label="Ver notas dos pareceristas: ${title}" aria-expanded="false">
-    <i class="ti ti-chevron-down nota-progress-arrow" aria-hidden="true"></i>
-  </button>`;
+  ${toggleAttrs ? `<button type="button" class="nota-progress-btn" ${toggleAttrs} title="Expandir ou recolher pareceres" aria-label="Notas dos pareceristas: ${escapeHtmlAttr(title)}" aria-expanded="${expanded}">
+    <span class="nota-progress-sign nota-progress-expand" aria-hidden="true">+</span><span class="nota-progress-sign nota-progress-collapse" aria-hidden="true">−</span>
+  </button>` : ''}`;
 }
 
 function nc(n) { return n ? `<span class="badge ${NC[n]}">${n}</span>` : `<span style="color:#E0E0E0;font-size:14px">—</span>`; }
@@ -8873,6 +8878,23 @@ function escapeHtmlAttr(value) {
     .replace(/"/g, '&quot;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;');
+}
+function resultActionButton(label, icon, attrs) {
+  const safeLabel = escapeHtmlAttr(label);
+  return `<button type="button" class="icon-btn" title="${safeLabel}" aria-label="${safeLabel}" ${attrs}><i class="ti ${icon}" aria-hidden="true"></i></button>`;
+}
+function candidateResultActionsHTML(idx, videoUrl, workshop = false) {
+  const workshopAction = workshop
+    ? resultActionButton('Ver perfil e respostas do Workshop', 'ti-list-details', `onclick="openModal(${idx},true)"`)
+    : '';
+  const notes = resultActionButton('Ver notas e anotações dos pareceristas', 'ti-notes', `onclick="openModalPar(${idx},${workshop})"`);
+  const play = workshop
+    ? resultActionButton('Abrir vídeo do protótipo do Workshop', 'ti-player-play', `onclick="openWorkshopResultVideo(${idx},this)"`)
+    : resultActionButton('Abrir vídeo da inscrição', 'ti-player-play', `onclick="openModal(${idx})"`);
+  const duration = workshop ? '' : videoUrl
+    ? `<span class="res-video-duration-value is-loading" data-video-url="${escapeHtmlAttr(videoUrl)}" title="Carregando duração do vídeo">…</span>`
+    : '<span class="res-video-duration-value" title="Vídeo não informado">—</span>';
+  return `<div class="res-name-actions">${workshopAction}${notes}<div class="res-video-action">${play}${duration}</div></div>`;
 }
 function materialButtonHTML({ url, label, icon, tipo, inscricaoId, origem = 'ficha_avaliacao', openInModal = false } = {}) {
   if (!url) return '';
@@ -9919,7 +9941,7 @@ function renderResultados() {
       <td class="res-id-number-col">${escapeHtmlAttr(shortInscId(e.id))}</td>
       <td class="sticky s5">
         <div class="leader-cell">
-          <div class="res-leader-head"><div class="res-leader-identity"><div class="res-leader-copy"><div class="res-leader-name">${formatResultadoLeaderName(e.lider)}</div>${resultadoScoreAlertHTML(e.id)}</div></div><div class="res-name-actions"><button class="icon-btn" onclick="openModalPar(${idx})" title="Ver notas dos pareceristas" aria-label="Ver notas dos pareceristas"><i class="ti ti-notes"></i></button><div class="res-video-action"><button class="icon-btn" onclick="openModal(${idx})" title="Abrir vídeo da inscrição" aria-label="Abrir vídeo da inscrição"><i class="ti ti-player-play"></i></button>${videoUrl ? `<span class="res-video-duration-value is-loading" data-video-url="${escapeHtmlAttr(videoUrl)}" title="Carregando duração do vídeo">…</span>` : '<span class="res-video-duration-value" title="Vídeo não informado">—</span>'}</div></div></div>
+          <div class="res-leader-head"><div class="res-leader-identity"><div class="res-leader-copy"><div class="res-leader-name">${formatResultadoLeaderName(e.lider)}</div>${resultadoScoreAlertHTML(e.id)}</div></div>${candidateResultActionsHTML(idx, videoUrl)}</div>
           ${e.p2 ? `<div class="team-members">
           <div class="team-member-line" title="${escapeHtmlAttr(displayPersonName(e.p2))}">${formatResultadoMemberName(e.p2)}</div>
           ${e.p3 ? `<div class="team-member-line" title="${escapeHtmlAttr(displayPersonName(e.p3))}">${formatResultadoMemberName(e.p3)}</div>` : ''}
@@ -10190,9 +10212,7 @@ function bancaReviewerProgressHTML(inscId, rowIdx) {
   const done = officialReviewers.filter(p => bancaAvaliacoes[p.id]?.[String(inscId)]?.done).length;
   const total = officialReviewers.length;
   const title = `${done} de ${total} pareceres da banca concluídos`;
-  return `<button class="nota-progress-btn" id="exp-banca-${rowIdx}" onclick="toggleBancaRes(${rowIdx})" title="${title}" aria-label="${title}" aria-expanded="false">
-    <i class="ti ti-chevron-down nota-progress-arrow" aria-hidden="true"></i>
-  </button>`;
+  return resultReviewerProgressHTML(done, total, title, `id="exp-banca-${rowIdx}" onclick="toggleBancaRes(${rowIdx})"`);
 }
 
 function bancaScoreClass(value) {
@@ -10496,8 +10516,8 @@ function renderBanca() {
     return `<tr>
       <td class="sticky s0"><div class="res-rank-line"><span class="res-primary-rank">${rank || '—'}</span></div><div class="banca-finalist-toggle-wrap"><button type="button" class="res-bank-toggle${isFinalist ? ' is-selected' : ''}" onclick="toggleFinalSelection('${escapeHtmlAttr(String(e.id))}',event)" aria-pressed="${isFinalist}" aria-label="${isFinalist ? 'Retirar dos 15 selecionados' : 'Selecionar para os 15'}" title="${isFinalist ? 'Retirar dos 15 selecionados' : 'Selecionar para os 15'}"></button></div></td>
       <td class="res-id-number-col">${escapeHtmlAttr(shortInscId(e.id))}</td>
-      <td class="sticky s5"><div class="leader-cell"><div class="res-leader-head"><div class="res-leader-identity"><div class="res-leader-copy"><div class="res-leader-name">${formatResultadoLeaderName(e.lider)}</div><div class="res-faint" style="font-size:10px;margin-top:3px">${participantAge !== null ? `${participantAge} anos` : 'Idade não informada'}</div></div></div><div class="res-name-actions"><button class="icon-btn" onclick="openModal(${idx},true)" title="Ver os três formulários do workshop" aria-label="Ver os três formulários do workshop"><i class="ti ti-eye"></i></button><button class="icon-btn" onclick="openModalPar(${idx})" title="Ver notas dos pareceristas" aria-label="Ver notas dos pareceristas"><i class="ti ti-notes"></i></button></div></div></div></td>
-      <td class="res-project-summary-col"><div class="res-project-summary-text">Check-in · Fase 1 · Fase 2</div><div class="res-muted" style="font-size:10px;margin-top:4px">Abra pelo olhinho para consultar</div></td>
+      <td class="sticky s5"><div class="leader-cell"><div class="res-leader-head"><div class="res-leader-identity"><div class="res-leader-copy"><div class="res-leader-name">${formatResultadoLeaderName(e.lider)}</div><div class="res-faint" style="font-size:10px;margin-top:3px">${participantAge !== null ? `${participantAge} anos` : 'Idade não informada'}</div></div></div>${candidateResultActionsHTML(idx, '', true)}</div></div></td>
+      <td class="res-project-summary-col"><div class="res-project-summary-text">Check-in · Fase 1 · Fase 2</div></td>
       <td class="res-gender-col">${escapeHtmlAttr([...generosTimeInscricao(e)].join(' · ') || 'Não informado')}</td>
       <td class="res-race-col">${escapeHtmlAttr([...racasTimeInscricao(e)].join(' · ') || 'Não informada')}</td>
       <td class="res-university-col"><div class="res-muted">${escapeHtmlAttr(compactInstitutionLabel(e.inst) || 'Instituição não informada')}</div><div class="res-university-location">${escapeHtmlAttr(e.uf ? `Estado informado: ${ufDisplayLabel(e.uf)}` : 'Estado não informado')}</div></td>
@@ -11012,10 +11032,14 @@ function workshopFieldsHTML(response) {
   if (remaining.length) groups.push(`<section class="workshop-evidence-group"><h4 class="workshop-evidence-group-title">Outras respostas</h4><div class="workshop-evidence-fields">${remaining.map(field => workshopFieldHTML(field, response.submitted)).join('')}</div></section>`);
   return groups.join('');
 }
-function workshopArtifactHTML(responses) {
-  const prototypeResponse = responses.find(response => response.activity === 'fase2');
+function workshopPrototypeUrl(responses) {
+  const prototypeResponse = responses?.find(response => response.activity === 'fase2');
   const prototypeField = prototypeResponse?.fields?.find(field => field.type === 'url');
-  const prototypeUrl = String(prototypeField?.value || '').trim();
+  const url = String(prototypeField?.value || '').trim();
+  return /^https?:\/\//i.test(url) ? url : '';
+}
+function workshopArtifactHTML(responses) {
+  const prototypeUrl = workshopPrototypeUrl(responses);
   const artifactAction = prototypeUrl
     ? `<a class="workshop-artifact-link" href="${escapeHtmlAttr(prototypeUrl)}" target="_blank" rel="noopener noreferrer"><i class="ti ti-player-play"></i><span>Abrir link do protótipo</span><i class="ti ti-external-link"></i></a>`
     : '<span class="workshop-artifact-pending"><i class="ti ti-clock"></i>Aguardando envio</span>';
@@ -11089,56 +11113,64 @@ function openModal(idx, includeWorkshop = false) {
 }
 function closeModal() { document.getElementById('overlay').classList.remove('open'); document.body.style.overflow = ''; }
 
-// ═══ MODAL PARECERES ══════════════════════════════════════
-function openModalPar(idx) {
-  const e = INSCRICOES[idx];
-
-  document.getElementById('parTitle').textContent = fullInscId(e.id) + ' · ' + e.lider;
-  document.getElementById('parSub').textContent = e.mod + ' · ' + e.uf + ' · ' + e.inst;
-
-  const atribPars = getPareceristasDaInscricao(e.id)
-    .sort((a, b) => String(a.nome || '').localeCompare(String(b.nome || ''), 'pt-BR', { sensitivity:'base', numeric:true }));
-
-  if (!atribPars.length) {
-    document.getElementById('parBody').innerHTML = '<div class="par-vazio">Nenhum parecerista atribuído a esta inscrição ainda.</div>';
-  } else {
-    const blocos = atribPars.map(p => {
-      const av = avaliacoes[p.id]?.[e.id];
-      if (!isEvaluationConcluded(p.id, e.id)) return '';
-
-      const observacoes = CRITERIOS.map((c, ci) => ({
-        criterio: c.nome,
-        texto: av.justificativas?.[ci] || ''
-      })).filter(item => item.texto.trim());
-      const itens = [
-        ...observacoes,
-        ...(av.parecer?.trim() ? [{ criterio: 'Parecer geral', texto: av.parecer.trim() }] : [])
-      ];
-
-      if (!itens.length) return '';
-
-      return `<div class="par-bloco">
-        <div class="par-head-meta">
-          <div class="par-bloco-nome">${p.nome}</div>
-          <div class="par-notas-list">
-            ${itens.map(item => `
-              <div class="par-nota-item">
-                <div class="par-nota-label">${item.criterio}</div>
-                <div class="par-nota-text">${item.texto}</div>
-              </div>
-            `).join('')}
-          </div>
-        </div>
-      </div>`;
-    }).filter(Boolean);
-
-    document.getElementById('parBody').innerHTML = blocos.length
-      ? blocos.join('')
-      : '<div class="par-vazio">Nenhuma observação textual registrada para esta inscrição.</div>';
+async function openWorkshopResultVideo(idx, button) {
+  const entry = INSCRICOES[idx];
+  button.disabled = true;
+  try {
+    const evidence = await loadWorkshopEvidence(entry.id);
+    if (!button.isConnected || !document.getElementById('view-banca').classList.contains('active')) return;
+    const url = workshopPrototypeUrl(evidence.responses);
+    if (!url) {
+      openModal(idx, true);
+      return;
+    }
+    openAttachmentViewer({ url, tipo:'video_prototipo', label:'Protótipo do Workshop', inscricaoId:entry.id });
+  } catch (error) {
+    if (!button.isConnected || !document.getElementById('view-banca').classList.contains('active')) return;
+    if (error.status === 401) openModal(idx, true);
+    else notify(error.message || 'Não foi possível abrir o vídeo do protótipo.');
+  } finally {
+    button.disabled = false;
   }
+}
 
+// ═══ MODAL PARECERES ══════════════════════════════════════
+function showResultNotes(title, subtitle, reviews, emptyLabel = 'Nenhuma observação registrada.') {
+  document.getElementById('parTitle').textContent = title;
+  document.getElementById('parSub').textContent = subtitle;
+  const blocks = reviews.filter(review => review.notes.length).map(review => `<div class="par-bloco">
+    <div class="par-head-meta">
+      <div class="par-bloco-nome">${escapeHtmlAttr(review.name)}</div>
+      <div class="par-notas-list">${review.notes.map(note => `<div class="par-nota-item">
+        <div class="par-nota-label">${escapeHtmlAttr(note.label)}</div>
+        <div class="par-nota-text">${escapeHtmlAttr(note.text)}</div>
+      </div>`).join('')}</div>
+    </div></div>`);
+  document.getElementById('parBody').innerHTML = blocks.length ? blocks.join('') : `<div class="par-vazio">${escapeHtmlAttr(emptyLabel)}</div>`;
   document.getElementById('overlayPar').classList.add('open');
   document.body.style.overflow = 'hidden';
+}
+
+function openModalPar(idx, includeBanca = false) {
+  const entry = INSCRICOES[idx];
+  const earlyReviewers = getPareceristasDaInscricao(entry.id);
+  const compareNames = (a, b) => String(a.nome || '').localeCompare(String(b.nome || ''), 'pt-BR', { sensitivity:'base', numeric:true });
+  const reviewNotes = (reviewers, criteria, evaluationFor, phase) => [...reviewers].sort(compareNames).flatMap(reviewer => {
+    const evaluation = evaluationFor(reviewer);
+    if (!evaluation) return [];
+    const notes = criteria.map((criterion,index) => ({ label:criterion.nome, text:evaluation.justificativas?.[index] }))
+      .filter(note => note.text?.trim());
+    if (evaluation.parecer?.trim()) notes.push({ label:'Parecer geral', text:evaluation.parecer });
+    return [{ name:[reviewer.nome,phase].filter(Boolean).join(' · '), notes }];
+  });
+  const earlyNotes = reviewNotes(earlyReviewers, CRITERIOS, p =>
+    isEvaluationConcluded(p.id,entry.id) ? avaliacoes[p.id]?.[entry.id] : null, includeBanca ? 'Fase 1' : '');
+  const boardNotes = includeBanca ? reviewNotes(bancaPareceristas, bancaModelDefinition().criterios, p => {
+    const evaluation = bancaAvaliacoes[p.id]?.[String(entry.id)];
+    return evaluation?.done ? evaluation : null;
+  }, 'Banca dos 80') : [];
+  showResultNotes(`${fullInscId(entry.id)} · ${entry.lider}`, [entry.mod,entry.uf,entry.inst].filter(Boolean).join(' · '),
+    [...boardNotes, ...earlyNotes], !includeBanca && !earlyReviewers.length ? 'Nenhum parecerista atribuído a esta inscrição ainda.' : undefined);
 }
 
 function closeModalPar() {
