@@ -96,17 +96,26 @@
     const key = `${team}:${id}`;
     const detailId = `imersao-respostas-${team}-${id}`;
     const expanded = expandedDeliveries.has(key);
+    const name = `<span class="imersao-mission-name">${esc(title)}</span>`;
+    const label = id === 'apresentacao' ? 'detalhes' : 'respostas';
+    const heading = contents ? `<button type="button" class="imersao-mission-toggle" data-action="toggle-delivery" data-key="${key}"
+      aria-controls="${detailId}" aria-expanded="${expanded}">
+      <span class="imersao-mission-chevron" aria-hidden="true"></span>
+      <span class="imersao-mission-copy">${name}<span class="imersao-mission-label">
+        <span class="imersao-mission-expand">Ver ${label}</span>
+        <span class="imersao-mission-collapse">Recolher ${label}</span>
+      </span></span></button>` : name;
     return `<article class="imersao-mission" data-mission="${id}">
-      <header><h3><button type="button" class="imersao-mission-toggle" data-action="toggle-delivery" data-key="${key}"
-        aria-controls="${detailId}" aria-expanded="${expanded}">${esc(title)}</button></h3>${action}</header>
-      <div id="${detailId}" class="imersao-delivery" ${expanded ? '' : 'hidden'}>${contents}</div></article>`;
+      <header><h3>${heading}</h3>${action}</header>
+      ${contents ? `<div id="${detailId}" class="imersao-delivery" ${expanded ? '' : 'hidden'}>${contents}</div>` : ''}</article>`;
   }
 
   function videoCard(video, team) {
     const mission = current.missions.find(item => item.id === video.id);
     const action = !video.submittedAt ? '<button type="button" class="imersao-media-action" disabled><i class="ti ti-player-play" aria-hidden="true"></i>Vídeo pendente</button>'
       : `<button type="button" class="imersao-media-action" data-action="play" data-team="${team}" data-mission="${video.id}" aria-haspopup="dialog"><i class="ti ti-player-play" aria-hidden="true"></i>Ver vídeo</button>`;
-    return deliveryCard(team,video.id,mission?.title,action,deliveryAnswers(video) + accessibilityStatus(video));
+    const contents = video.submittedAt ? deliveryAnswers(video) + accessibilityStatus(video) : '';
+    return deliveryCard(team,video.id,mission?.title,action,contents);
   }
 
   function accessibilityStatus(delivery) {
@@ -353,10 +362,10 @@
     const presentationAction = mediaLink(team.presentation?.url,'Abrir apresentação','ti-presentation') ||
       '<button type="button" class="imersao-media-action" disabled><i class="ti ti-presentation" aria-hidden="true"></i>Apresentação pendente</button>';
     const presentationStatus = team.presentation?.submittedAt
-      ? `<p>Enviada em ${esc(date(team.presentation.submittedAt))}</p>` : '<p class="imersao-pending">Aguardando envio.</p>';
+      ? `<p>Enviada em ${esc(date(team.presentation.submittedAt))}</p>` : '';
     evidence.innerHTML = `<div class="imersao-review-content">
       <section class="imersao-team-evidence" aria-labelledby="imersao-deliveries">
-        <h2 id="imersao-deliveries">Entregas do TRIO</h2>
+        <h2 id="imersao-deliveries" class="titulo-coluna">Entregas do TRIO</h2>
         ${team.videos.map(video => videoCard(video,team.id)).join('')}
         ${deliveryCard(team.id,'apresentacao','Apresentação final',presentationAction,presentationStatus)}
       </section>
