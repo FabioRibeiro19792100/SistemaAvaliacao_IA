@@ -1,5 +1,5 @@
 (() => {
-  const { adminKey, escape:e, date, request, videoChecklistLabel } = Imersao;
+  const { adminKey, escape:e, date, request, startPlayback, videoChecklistLabel } = Imersao;
   const params = new URLSearchParams(location.search);
   const preview = params.get('area') === 'previa';
   const simulateAccess = preview && params.get('simular') === '1';
@@ -608,10 +608,12 @@
       }
       else {
         const { url } = await request('play-video', token, { role:'team', team:current.id, missionId:current.missions[selected].id });
+        if (!button.isConnected) return;
         const player = document.createElement('video');
         Object.assign(player,{ src:url, controls:true, playsInline:true });
         player.style.maxWidth = '100%';
         button.replaceWith(player);
+        void startPlayback(player);
       }
     } catch (error) {
       if (!hideDisabledRehearsal(error)) {

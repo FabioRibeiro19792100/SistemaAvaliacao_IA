@@ -65,7 +65,7 @@
   drawer.className = 'imersao-member-drawer';
   drawer.setAttribute('aria-labelledby','imersaoProfileName');
   document.body.append(drawer);
-  const { escape:esc, date, request } = Imersao;
+  const { escape:esc, date, request, startPlayback } = Imersao;
   const deliveryDialog = document.createElement('dialog');
   deliveryDialog.className = 'imersao-delivery-dialog';
   deliveryDialog.setAttribute('aria-labelledby','imersaoDeliveryTitle');
@@ -225,6 +225,7 @@
         const video = videoPlayer(url);
         video.addEventListener('error',() => { notice.textContent = 'O vídeo não pôde ser reproduzido aqui.'; },{ once:true });
         slot.prepend(video);
+        void startPlayback(video,notice);
       }
     } catch (error) { if (notice.isConnected) notice.textContent = error.message; }
   }
@@ -243,6 +244,7 @@
     // A new delivery may already be open when the queued close event arrives.
     if (deliveryDialog.open) return;
     clearDeliveryPlayer();
+    deliveryDialog.querySelector('video')?.pause();
     deliveryDialog.replaceChildren();
   });
 
@@ -313,17 +315,22 @@
       }
     } catch (error) { if (body.isConnected) body.textContent = error.message; }
   }
-  drawer.addEventListener('close', () => drawer.replaceChildren());
+  drawer.addEventListener('close', () => {
+    drawer.querySelector('video')?.pause();
+    drawer.replaceChildren();
+  });
   drawer.addEventListener('click', event => {
     const source = event.target.closest('a[data-inline-video]');
     if (!source || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     const slot = drawer.querySelector('.imersao-profile-player');
     const video = videoPlayer(source.href);
+    slot.querySelector('video')?.pause();
     slot.innerHTML = mediaLink(source.href,'Abrir vídeo em outra aba');
     slot.prepend(video);
     slot.hidden = false;
     video.focus();
+    void startPlayback(video);
   });
 
   function reviewerPage() {

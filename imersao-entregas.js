@@ -1,11 +1,12 @@
 window.ImersaoEntregas = (() => {
-  const { escape:e, date, titleCase, request } = Imersao;
+  const { escape:e, date, titleCase, request, startPlayback } = Imersao;
   const deliveriesDrawer = document.createElement('dialog');
   deliveriesDrawer.className = 'imersao-deliveries-drawer';
   deliveriesDrawer.setAttribute('aria-labelledby','teamDeliveriesTitle');
   document.body.append(deliveriesDrawer);
   let drawerTrigger;
   let drawerToken;
+  let activePlay;
 
   function deliveriesButton(id, index = 0, iconOnly = false) {
     const label = id === 'mastertech' ? 'Ver entregas do Trio de teste · Mastertech' : `Ver entregas do Trio ${id}`;
@@ -64,6 +65,14 @@ window.ImersaoEntregas = (() => {
   deliveriesDrawer.addEventListener('click', async event => {
     const button = event.target.closest('[data-play-delivery]');
     if (!button) return;
+    if (activePlay && activePlay !== button) {
+      const previous = activePlay.nextElementSibling;
+      previous.querySelector('video')?.pause();
+      previous.querySelector('video, iframe')?.remove();
+      previous.hidden = true;
+      activePlay.disabled = false;
+    }
+    activePlay = button;
     const slot = button.nextElementSibling;
     const notice = slot.querySelector('[role=status]');
     button.disabled = true;
@@ -73,10 +82,13 @@ window.ImersaoEntregas = (() => {
       const { url } = await request('play-video', drawerToken, {
         team:button.dataset.team, role:'admin', missionId:button.dataset.playDelivery, inline:true,
       });
-      if (!deliveriesDrawer.open || !slot.isConnected) return;
+      if (!deliveriesDrawer.open || !slot.isConnected || activePlay !== button) return;
       const youtube = imersaoYoutubeVideoId(url);
       const player = document.createElement(youtube ? 'iframe' : 'video');
-      if (youtube) Object.assign(player,{ src:`https://www.youtube-nocookie.com/embed/${youtube}`, title:'Vídeo da entrega', allowFullscreen:true });
+      if (youtube) Object.assign(player,{
+        src:`https://www.youtube-nocookie.com/embed/${youtube}?autoplay=1&playsinline=1`,
+        title:'Vídeo da entrega', allow:'autoplay; fullscreen', allowFullscreen:true,
+      });
       else {
         Object.assign(player,{ src:url, controls:true, playsInline:true, preload:'metadata' });
         player.addEventListener('error', () => {
@@ -87,7 +99,9 @@ window.ImersaoEntregas = (() => {
       }
       slot.prepend(player);
       notice.textContent = '';
+      if (!youtube) void startPlayback(player,notice);
     } catch (error) {
+      if (!slot.isConnected || activePlay !== button) return;
       notice.textContent = error.message;
       button.disabled = false;
     }
@@ -95,7 +109,9 @@ window.ImersaoEntregas = (() => {
 
   deliveriesDrawer.addEventListener('close', () => {
     if (deliveriesDrawer.open) return;
+    deliveriesDrawer.querySelector('video')?.pause();
     deliveriesDrawer.replaceChildren();
+    activePlay = undefined;
     drawerToken = undefined;
     drawerTrigger?.focus({ preventScroll:true });
   });

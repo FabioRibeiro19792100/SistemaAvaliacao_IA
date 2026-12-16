@@ -26,6 +26,21 @@ window.Imersao = {
       timeZone:'America/Sao_Paulo', day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit',
     });
   },
+  async startPlayback(video, notice) {
+    try {
+      await video.play();
+    } catch (error) {
+      if (error.name !== 'NotAllowedError' || !video.isConnected) return;
+      video.muted = true;
+      try {
+        await video.play();
+        if (notice?.isConnected) notice.textContent = 'O vídeo começou sem som. Você pode ativar o áudio no player.';
+      } catch {
+        video.muted = false;
+        if (notice?.isConnected) notice.textContent = 'Toque no botão de reprodução do player para começar.';
+      }
+    }
+  },
   async request(action, token, fields = {}, { keepalive = false } = {}) {
     const response = await fetch('./api/imersao', {
       method:'POST', headers:{ 'Content-Type':'application/json' },
