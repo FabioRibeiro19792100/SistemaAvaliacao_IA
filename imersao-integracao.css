@@ -12,6 +12,7 @@
 #view-avaliacao.imersao-reviewer .imersao-member-list button:focus-visible{outline:2px solid #6A48F0;outline-offset:0}
 #view-avaliacao.imersao-reviewer .imersao-member-list .has-portrait{display:flex;align-items:center;gap:4px;padding-inline:var(--review-inset) 12px}
 #view-avaliacao.imersao-reviewer.reviewer-direct-mode .has-portrait .imersao-member-name{flex:1;padding:6px 4px}
+#view-avaliacao.imersao-reviewer.reviewer-direct-mode .imersao-portrait-button[hidden]{display:none}
 #view-avaliacao.imersao-reviewer.reviewer-direct-mode .imersao-portrait-button:not([hidden]){display:grid;place-items:center;flex:none;width:44px;height:44px;padding:0;border:0;background:transparent;border-radius:50%;cursor:zoom-in}
 .imersao-portrait-button span,.imersao-portrait-large{display:block;aspect-ratio:1;border-radius:50%;background-image:var(--portrait-image);background-repeat:no-repeat}
 .imersao-portrait-button span{width:36px}
