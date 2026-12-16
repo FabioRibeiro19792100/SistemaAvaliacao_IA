@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { createHmac, randomUUID } from 'node:crypto';
+import { createHash, createHmac, randomUUID } from 'node:crypto';
 import { PassThrough } from 'node:stream';
 import { test } from 'node:test';
 import imersao from '../api/imersao.js';
@@ -35,6 +35,9 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   let rehearsalRow = { revision:0, state:{ materials:{ preserved:true } } };
   const objects = new Map();
   let driveFolder = 'PastaTrioTeste2';
+  const portraitFileId = 'ArquivoDeRetratos-Teste';
+  const portraitFixture = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLttAAAAABJRU5ErkJggg==','base64');
+  const portraitChecksum = createHash('sha256').update(portraitFixture).digest('hex');
   const expandedName = 'Finalista Alice de Teste';
   const roster = Array.from({ length:15 }, (_, i) => ({
     id_curto:String(i + 1), lider:i === 0 ? 'Finalista A. de Teste' : `Finalista de teste ${i + 1}`, instituicao:'Universidade fictícia',
@@ -54,8 +57,16 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
       return Response.json({ accessToken:'drive-teste', expireTime:new Date(now + 3600_000).toISOString() });
     }
     if (url.hostname === 'www.googleapis.com') {
-      assert.equal(url.pathname,'/drive/v3/files/ArquivoDeTeste-1');
       assert.equal(options.headers.Authorization,'Bearer drive-teste');
+      if (url.pathname === '/drive/v3/files') {
+        assert.match(url.searchParams.get('q'),/^sharedWithMe and trashed = false and mimeType = 'image\/png' and name = 'Retratos dos finalistas/);
+        return Response.json({ files:[{ id:portraitFileId, sha256Checksum:portraitChecksum, size:portraitFixture.length }] });
+      }
+      if (url.pathname === `/drive/v3/files/${portraitFileId}`) {
+        assert.equal(url.searchParams.get('alt'),'media');
+        return new Response(portraitFixture, { headers:{ 'Content-Type':'image/png' } });
+      }
+      assert.equal(url.pathname,'/drive/v3/files/ArquivoDeTeste-1');
       if (url.searchParams.get('alt') === 'media') {
         assert.equal(options.headers.Range,'bytes=0-2');
         return new Response('MP4', { status:206, headers:{ 'Content-Range':'bytes 0-2/30','Content-Length':'3' } });
@@ -120,6 +131,7 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
     IMERSAO_DRIVE_FOLDERS:'PastaTrioTeste1,PastaTrioTeste2,,,,PastaMastertechTeste',
     IMERSAO_DRIVE_GCP_AUDIENCE:'//iam.googleapis.com/projects/123/locations/global/workloadIdentityPools/teste/providers/vercel',
     IMERSAO_DRIVE_SERVICE_ACCOUNT:'leitor@projeto-teste.iam.gserviceaccount.com',
+    IMERSAO_FINALIST_PORTRAITS_SHA256:portraitChecksum,
     VERCEL_OIDC_TOKEN:'vercel-teste',
   }, db, () => now);
 
@@ -505,6 +517,7 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   const protectedObserver = await call('admin-observer-password', admin({ email:observerProfile.email,password:observerPassword }));
   assert.equal(protectedObserver.token,observerInvite.token);
   await call('observer-status', observerInvite, 401);
+  await call('finalist-portraits', { ...observerInvite, role:'observer' }, 401);
   await call('play-video', { ...observerInvite, role:'observer', team:'1', missionId:'campanha' }, 401);
   await call('observer-login', { ...observerInvite, password:'incorreta' }, 401);
   const observer = await call('observer-login', { ...observerInvite, password:observerPassword });
@@ -638,4 +651,16 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   await call('save-grade', { token:reviewers[0].link, team:'1', scores:[2,2,2,2,2] }, 409);
   const { token:closedTeam } = await login(teams[0]);
   await call('submit-presentation', { token:closedTeam, link:'https://example.test/nova' }, 409);
+  row.state.teams['1'].members[0].id = '526';
+  await call('finalist-portraits', { role:'reviewer', token:closedTeam }, 401);
+  await call('finalist-portraits', { role:'admin', ...refreshedObserver }, 401);
+  for (const credentials of [
+    { role:'reviewer', token:reviewers[0].link },
+    { role:'observer', ...refreshedObserver },
+    { role:'admin', ...admin() },
+  ]) {
+    const portraits = await call('finalist-portraits',credentials);
+    assert.deepEqual(portraits.crops, { '526':[195,200,182] });
+    assert.deepEqual(Buffer.from(portraits.image,'base64'),portraitFixture);
+  }
 });

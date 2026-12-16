@@ -47,13 +47,26 @@ function makeDriveMedia(env, request, check, clock) {
       await exchange;
     }
     const headers = { Authorization:`Bearer ${credential.token}`, ...extraHeaders };
-    if (file.resourceKey) headers['X-Goog-Drive-Resource-Keys'] = `${file.id}/${file.resourceKey}`;
-    return request(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(file.id)}?${new URLSearchParams(query)}`, {
+    if (file?.resourceKey) headers['X-Goog-Drive-Resource-Keys'] = `${file.id}/${file.resourceKey}`;
+    const path = file ? `/${encodeURIComponent(file.id)}` : '';
+    return request(`https://www.googleapis.com/drive/v3/files${path}?${new URLSearchParams(query)}`, {
       headers, redirect:'error', signal:signal ?? AbortSignal.timeout(12000),
     });
   }
 
   return {
+    async findSharedImage(oidcToken, name, sha256Checksum) {
+      const exactName = name.replace(/[\\']/g, '\\$&');
+      const result = await fileRequest(oidcToken, null, {
+        q:`sharedWithMe and trashed = false and mimeType = 'image/png' and name = '${exactName}'`,
+        fields:'nextPageToken,files(id,sha256Checksum,size)', spaces:'drive', pageSize:'100',
+      });
+      check(result.ok, 503, 'Os retratos estão indisponíveis.');
+      const { files } = await result.json();
+      const file = files?.find(item => item.sha256Checksum === sha256Checksum);
+      check(file && Number(file.size) > 0 && Number(file.size) <= 2 * 1024 * 1024, 503, 'Os retratos estão indisponíveis.');
+      return file;
+    },
     async inspect(oidcToken, link, folder) {
       const normalized = driveFileUrl(link);
       check(normalized && folder, 409, 'A organização precisa vincular o arquivo à pasta do trio.');

@@ -25,6 +25,16 @@ const criteria = [
   { label:'Apresentação do processo criativo', shortLabel:'Processo criativo', weight:5, hint:'Clareza ao apresentar decisões, ferramentas, desafios e aprendizados.' },
 ];
 const teamIds = ['1', '2', '3', '4', '5'];
+const portraitFileName = 'Retratos dos finalistas — Banca da Imersão 2026.png';
+const portraitFileChecksum = '9c638f7a69c40bd0888baefff41370889e418a2a02aa20bbad5b71dc874d2bb2';
+// Each crop is [center X, center Y, diameter] on the supplied 1600 × 893 sheet.
+const finalistPortraits = new Map([
+  ['526', [195, 200, 182]], ['690', [196, 450, 182]], ['290', [200, 717, 182]],
+  ['689', [499, 211, 182]], ['712', [496, 464, 182]], ['164', [500, 717, 182]],
+  ['354', [793, 209, 182]], ['672', [789, 469, 182]], ['693', [789, 725, 185]],
+  ['304', [1090, 188, 181]], ['685', [1079, 465, 182]], ['699', [1086, 731, 182]],
+  ['596', [1401, 189, 182]], ['695', [1407, 448, 183]], ['105', [1397, 723, 182]],
+]);
 const reviewerIds = ['1', '2', '3', '4', '5', '6'];
 const presentationOpensAt = '2026-12-18T00:00:00-03:00';
 const maxBytes = 50 * 1024 * 1024;
@@ -172,6 +182,7 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
   };
   const teamDriveFolder = id => folderId(id) ? `https://drive.google.com/drive/folders/${folderId(id)}` : undefined;
   const driveMedia = makeDriveMedia(env, request, check, clock);
+  const portraitChecksum = env.IMERSAO_FINALIST_PORTRAITS_SHA256 || portraitFileChecksum;
   const oidcToken = req => req.headers?.['x-vercel-oidc-token'] || env.VERCEL_OIDC_TOKEN;
   const url = (env.SUPABASE_URL || env.VITE_SUPABASE_URL || '').replace(/\/$/, '');
   const key = env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_ROLE_KEY || '';
@@ -1089,6 +1100,28 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
         const person = state.teams[team]?.members.find(member => member.id === body.memberId);
         check(person, 404, 'Integrante não encontrado neste trio.');
         return send(200, { profile:await reviewerProfile(person) });
+      }
+      if (action === 'finalist-portraits') {
+        if (body.role === 'admin') readTicket(token, 'admin');
+        else if (body.role === 'observer') observerAccess(state, token);
+        else {
+          access(state, 'reviewer', token);
+          check(state.status !== 'preparacao', 403, 'Os retratos ficam disponíveis quando a banca abrir.');
+        }
+        const crops = Object.fromEntries(teamIds.flatMap(id => (state.teams[id]?.members || [])
+          .filter(member => finalistPortraits.has(member.id))
+          .map(member => [member.id, finalistPortraits.get(member.id)])));
+        if (!Object.keys(crops).length || !driveMedia) return send(200, { crops:{} });
+        const identity = oidcToken(req);
+        const file = await driveMedia.findSharedImage(identity, portraitFileName, portraitChecksum);
+        const source = await driveMedia.stream(identity, file);
+        check(source.ok && source.headers.get('content-type')?.split(';')[0] === 'image/png',
+          503, 'Os retratos estão indisponíveis.');
+        const bytes = Buffer.from(await source.arrayBuffer());
+        check(bytes.length <= 2 * 1024 * 1024 && createHash('sha256').update(bytes).digest('hex') === portraitChecksum,
+          503, 'A imagem dos retratos não corresponde à versão esperada.');
+        const image = bytes.toString('base64');
+        return send(200, { image, width:1600, height:893, crops });
       }
       if (action === 'reviewer-status' || action === 'save-grade') {
         const id = access(state, 'reviewer', token);

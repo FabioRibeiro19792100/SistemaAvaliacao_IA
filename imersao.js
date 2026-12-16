@@ -87,6 +87,12 @@
   deliveryDialog.className = 'imersao-delivery-dialog';
   deliveryDialog.setAttribute('aria-labelledby','imersaoDeliveryTitle');
   document.body.append(deliveryDialog);
+  const portraitDialog = document.createElement('dialog');
+  portraitDialog.className = 'imersao-delivery-dialog imersao-portrait-dialog';
+  portraitDialog.setAttribute('aria-labelledby','imersaoPortraitName');
+  document.body.append(portraitDialog);
+  let portraits;
+  let portraitRequest;
   let youtubeApi;
   let closePlayer;
   function api(action, { token:access = token, ...fields } = {}) {
@@ -267,11 +273,55 @@
     deliveryDialog.replaceChildren();
   });
 
+  function paintPortrait(element, [centerX, centerY, diameter]) {
+    const { width, height } = portraits;
+    element.style.backgroundSize = `${width / diameter * 100}% ${height / diameter * 100}%`;
+    element.style.backgroundPosition = `${(centerX - diameter / 2) / (width - diameter) * 100}% ${(centerY - diameter / 2) / (height - diameter) * 100}%`;
+  }
+
+  function renderPortraits(queue) {
+    if (!portraits) return;
+    queue.style.setProperty('--portrait-image', portraits.image);
+    for (const button of queue.querySelectorAll('button[data-action="portrait"]')) {
+      const crop = portraits.crops[button.dataset.member];
+      if (!crop) continue;
+      paintPortrait(button.firstElementChild, crop);
+      button.hidden = false;
+      button.parentElement.classList.add('has-portrait');
+    }
+  }
+
+  function loadPortraits(queue) {
+    if (portraits) return renderPortraits(queue);
+    if (portraitRequest || rehearsal || !current?.teams.some(team => team.id !== 'mastertech' && team.members.length)) return;
+    const access = token;
+    portraitRequest = api('finalist-portraits', { role:preview ? 'admin' : directRole })
+      .then(data => {
+        if (token !== access) return;
+        portraits = { ...data, image:data.image ? `url("data:image/png;base64,${data.image}")` : 'none' };
+        renderPortraits(queue);
+      })
+      .catch(() => { /* The names remain available if the portraits cannot load. */ })
+      .finally(() => { portraitRequest = undefined; });
+  }
+
+  function showPortrait(button) {
+    const name = button.nextElementSibling.title;
+    portraitDialog.innerHTML = `<header class="imersao-delivery-head"><h2 id="imersaoPortraitName">${esc(name)}</h2>
+      <form method="dialog"><button type="submit" class="imersao-media-action" aria-label="Fechar foto" autofocus>×</button></form></header>
+      <div class="imersao-portrait-large" role="img" aria-label="Retrato de ${esc(name)}"></div>`;
+    portraitDialog.style.setProperty('--portrait-image', portraits.image);
+    paintPortrait(portraitDialog.querySelector('.imersao-portrait-large'), portraits.crops[button.dataset.member]);
+    portraitDialog.showModal();
+  }
+
   function memberList(team) {
     const list = `<ul class="imersao-member-list" id="imersao-members-${team.id}">
       ${team.members.map(person => {
         const name = esc(Imersao.titleCase(person.name));
-        return `<li><button type="button" data-action="profile" data-team="${team.id}"
+        return `<li>${team.id === 'mastertech' || rehearsal ? '' : `<button type="button" class="imersao-portrait-button"
+          data-action="portrait" data-member="${esc(person.id)}" aria-label="Ampliar foto de ${name}" aria-haspopup="dialog" hidden><span></span></button>`}
+          <button type="button" class="imersao-member-name" data-action="profile" data-team="${team.id}"
           data-member="${esc(person.id)}" aria-haspopup="dialog" title="${name}"><span>${name}</span></button></li>`;
       }).join('')}
     </ul>`;
@@ -401,12 +451,14 @@
     queueProgress.textContent = team
       ? observer ? `${assignments.length} TRIOS em consulta` : `${completed} de ${assignments.length} avaliados (${percentage}%)`
       : '';
-    document.getElementById('reviewerQueueList').innerHTML = teams.map(item => `<div class="imersao-queue-trio"><button type="button"
+    const queue = document.getElementById('reviewerQueueList');
+    queue.innerHTML = teams.map(item => `<div class="imersao-queue-trio"><button type="button"
       class="reviewer-queue-item${item.id === team.id ? ' active' : ''}${item.sheet ? ' completed' : ''}"
       data-action="select-team" data-team="${item.id}" aria-expanded="${item.id === team.id}">
       <span class="reviewer-queue-status" aria-hidden="true">${item.sheet ? '✓' : ''}</span>
       <span class="reviewer-queue-name">${item.label ? esc(item.label.replace(/^Trio\b/i,'TRIO')) : `TRIO ${item.id}`}${item.sheet ? ' · Avaliado' : ''}</span>
     </button>${item.id === team.id ? memberList(item) : ''}</div>`).join('');
+    loadPortraits(queue);
     document.getElementById('footerBar').style.display = team && !locked ? 'flex' : 'none';
     saveButton.disabled = !team || locked || saving;
     nextButton.disabled = observer || saving || !teams.some(item => !item.sheet && item.id !== team?.id);
@@ -513,6 +565,10 @@
         forgetAccess(observer ? observerSessionKey : tokenKey);
         token = null;
         current = null;
+        portraits = undefined;
+        document.getElementById('reviewerQueueList').style.removeProperty('--portrait-image');
+        if (portraitDialog.open) portraitDialog.close();
+        portraitDialog.style.removeProperty('--portrait-image');
         if (!observer) notify(error.message);
       }
     }
@@ -541,6 +597,7 @@
       else expandedDeliveries.delete(button.dataset.key);
       return;
     }
+    if (action === 'portrait') return showPortrait(button);
     if (action === 'profile') return showProfile(team,member);
     if (action === 'play') return openDelivery(team,mission);
   });
