@@ -23,6 +23,7 @@
   }
   const invite = sessionStorage.getItem(tokenKey);
   let token = (observer && sessionStorage.getItem(observerSessionKey)) || invite;
+  const observerGate = document.getElementById('imersaoObserverGate');
   app.classList.add('imersao-reviewer');
   if (observer) app.classList.add('imersao-observer');
   app.querySelector('.reviewer-eval-topbar strong').textContent = 'Banca final da Imersão';
@@ -340,7 +341,30 @@
     void startPlayback(video);
   });
 
+  function renderObserverGate() {
+    app.classList.toggle('imersao-observer-locked', !current);
+    observerGate.hidden = Boolean(current);
+    if (current) {
+      observerGate.replaceChildren();
+      return;
+    }
+    if (invite && !token) {
+      observerGate.innerHTML = `<form id="imersaoObserverLogin" class="admin-access-card">
+        <span class="admin-access-mark" aria-hidden="true"></span>
+        <h2 class="admin-access-title">Acesso de observador</h2>
+        <label class="admin-access-field-label">Senha de observador
+          <input class="admin-access-field" type="password" name="password" required maxlength="128" autocomplete="current-password">
+        </label>
+        <p class="auth-error" role="alert"></p>
+        <div class="admin-access-actions"><button class="btn admin-access-submit" type="submit">Entrar</button></div>
+      </form>`;
+    } else {
+      observerGate.textContent = invite ? 'Conferindo seu acesso…' : 'Abra o link individual enviado pela organização.';
+    }
+  }
+
   function reviewerPage() {
+    if (observer) renderObserverGate();
     const teams = current?.teams || [];
     const team = teams.find(item => item.id === currentTeam) || teams[0];
     const locked = observer || current?.status !== 'aberta' || Boolean(current?.readOnly);
@@ -370,14 +394,7 @@
       gradeStatus.hidden = true;
       const text = rehearsal ? disabledMessage || 'Abra o link da ficha de teste pelo painel da Imersão.' : preview ? 'Entre no painel para abrir a prévia da ficha.' :
         current ? (observer ? 'Os TRIOS ainda estão em preparação.' : 'A banca ainda está em preparação.') : 'Abra o link individual enviado pela organização.';
-      evidence.innerHTML = observer && invite && !token ? `<form id="imersaoObserverLogin" class="admin-access-card">
-        <h2 class="admin-access-title">Acesso de observador</h2>
-        <label class="admin-access-field-label">Senha de observador
-          <input class="admin-access-field" type="password" name="password" required maxlength="128" autocomplete="current-password">
-        </label>
-        <p class="auth-error" role="alert"></p>
-        <div class="admin-access-actions"><button class="btn admin-access-submit" type="submit">Entrar</button></div>
-      </form>` : `<p class="goup-loading-state">${text}</p>`;
+      evidence.innerHTML = !observer || current ? `<p class="goup-loading-state">${text}</p>` : '';
       grade.innerHTML = '';
       return;
     }
@@ -565,8 +582,12 @@
   saveButton.disabled = nextButton.disabled = true;
   refresh().catch(error => {
     reviewerPage();
-    document.getElementById('avalGridSplit').textContent = error.message;
-    notify(error.message);
+    if (observer && !current) {
+      observerGate.textContent = error.message;
+    } else {
+      document.getElementById('avalGridSplit').textContent = error.message;
+      notify(error.message);
+    }
   });
   function refreshVisibleSheet() {
     if (!token || saving || document.hidden || deliveryDialog.open || drawer.open) return;

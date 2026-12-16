@@ -25,13 +25,13 @@
 <script src="./vendor/xlsx.full.min.js"></script>
 <script src="./vendor/jszip.min.js"></script>
 <script src="./vendor/supabase.js"></script>
-<link rel="stylesheet" href="./imersao-integracao.css?v=20261216.13">
+<link rel="stylesheet" href="./imersao-integracao.css?v=20261216.15">
 <link rel="stylesheet" href="./admin-access.css?v=20261213.2">
 <link rel="stylesheet" href="./imersao-entregas.css?v=20261213.2">
 <script defer src="./imersao-drive.js"></script>
 <script defer src="./imersao-client.js?v=20261216.2"></script>
 <script defer src="./imersao-youtube.js"></script>
-<script defer src="./imersao.js?v=20261216.10"></script>
+<script defer src="./imersao.js?v=20261216.11"></script>
 <script defer src="./imersao-entregas.js?v=20261216.1"></script>
 <script defer src="./imersao-resultado-final.js?v=20261215.2"></script>
 <style>
@@ -5797,6 +5797,9 @@ body:has(#view-avaliacao.reviewer-direct-mode.active) #btnProximaPendente{displa
   <strong>MARATONA IA 2026 · Avaliação das candidaturas</strong>
   <span class="quem" id="reviewerEvalIdentity"><i class="ti ti-user" aria-hidden="true"></i><b></b></span>
 </header>
+<section class="imersao-observer-gate" id="imersaoObserverGate" aria-label="Acesso de observador" hidden>
+  <p role="status">Conferindo seu acesso…</p>
+</section>
 <div id="avalWrap">
 
   <!-- topo fixo -->
@@ -16890,6 +16893,10 @@ function showStartupRoute() {
     return;
   }
   if (imersaoReviewerRequested) {
+    if (__startupParams.get('observador') === '1' && __startupParams.get('previa') !== '1' && __startupParams.get('teste') !== 'mastertech') {
+      document.getElementById('view-avaliacao').classList.add('imersao-observer-locked');
+      document.getElementById('imersaoObserverGate').hidden = false;
+    }
     reviewerBootMode = true;
     applyReviewerShellMode(true);
     activateView('avaliacao');
