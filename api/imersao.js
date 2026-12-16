@@ -443,7 +443,7 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
     const observer = observerAccount(state, access);
     check(!observer.passwordHash || (access.role === 'observer-session' && access.passwordVersion === observer.passwordVersion),
       401, 'Entre com a senha de observador.');
-    return observer;
+    return { observer, session:access };
   }
 
   const observerPasswordHash = (password, salt) => scryptSync(password,salt,32).toString('hex');
@@ -1082,7 +1082,7 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
         }) });
       }
       if (action === 'observer-status') {
-        const observer = observerAccess(state, token);
+        const { observer } = observerAccess(state, token);
         return send(200, { role:'observer', readOnly:true, name:observer.name, status:state.status, criteria,
           missions:missions.map(({ id,title }) => ({ id,title })),
           teams:teamIds.filter(id => state.teams[id]?.members?.length).map(id => ({
@@ -1094,9 +1094,12 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
         });
       }
       if (action === 'reviewer-profile' || action === 'observer-profile') {
-        if (action === 'observer-profile') observerAccess(state, token);
-        else access(state, 'reviewer', token);
-        check(state.status !== 'preparacao', 403, 'Os perfis ficam disponíveis quando a banca abrir.');
+        let visitor = false;
+        if (action === 'observer-profile') {
+          const { session } = observerAccess(state, token);
+          visitor = session.id === visitorObserverId && session.role === 'observer-session';
+        } else access(state, 'reviewer', token);
+        check(visitor || state.status !== 'preparacao', 403, 'Os perfis ficam disponíveis quando a banca abrir.');
         const person = state.teams[team]?.members.find(member => member.id === body.memberId);
         check(person, 404, 'Integrante não encontrado neste trio.');
         return send(200, { profile:await reviewerProfile(person) });

@@ -517,6 +517,7 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   const protectedObserver = await call('admin-observer-password', admin({ email:observerProfile.email,password:observerPassword }));
   assert.equal(protectedObserver.token,observerInvite.token);
   await call('observer-status', observerInvite, 401);
+  await call('observer-profile', { ...observerInvite, team:'1', memberId:'1' }, 401);
   await call('finalist-portraits', { ...observerInvite, role:'observer' }, 401);
   await call('play-video', { ...observerInvite, role:'observer', team:'1', missionId:'campanha' }, 401);
   await call('observer-login', { ...observerInvite, password:'incorreta' }, 401);
@@ -548,6 +549,12 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   const visitorView = await call('observer-status', visitor);
   assert.equal(visitorView.name, visitorProfile.name);
   assert.equal(visitorView.readOnly, true);
+  assert.equal(visitorView.status, 'preparacao');
+  await call('observer-profile', { ...visitorInvite, team:'1', memberId:'1' }, 401);
+  const visitorMember = await call('observer-profile', { ...visitor, team:'1', memberId:'1' });
+  assert.equal(visitorMember.profile.course, 'Design');
+  await call('observer-profile', { ...visitor, team:'2', memberId:'1' }, 404);
+  await call('save-grade', { ...visitor, team:'1', scores:[4,4,4,4,4] }, 401);
   await call('reviewer-status', visitor, 401);
   await call('admin-observer-link', admin(visitorProfile));
   await call('observer-login', { visitorCode, password:visitorPassword }, 401);
