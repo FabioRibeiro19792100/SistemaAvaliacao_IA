@@ -89,7 +89,6 @@
   document.body.append(deliveryDialog);
   const portraitDialog = document.createElement('dialog');
   portraitDialog.className = 'imersao-delivery-dialog imersao-portrait-dialog';
-  portraitDialog.setAttribute('aria-labelledby','imersaoPortraitName');
   document.body.append(portraitDialog);
   let portraits;
   let portraitRequest;
@@ -279,15 +278,17 @@
     element.style.backgroundPosition = `${(centerX - diameter / 2) / (width - diameter) * 100}% ${(centerY - diameter / 2) / (height - diameter) * 100}%`;
   }
 
-  function renderPortraits(queue) {
+  function renderPortraits(container) {
     if (!portraits) return;
-    queue.style.setProperty('--portrait-image', portraits.image);
-    for (const button of queue.querySelectorAll('button[data-action="portrait"]')) {
+    const buttons = container.querySelectorAll('button[data-action="portrait"]');
+    if (!buttons.length) return;
+    container.style.setProperty('--portrait-image', portraits.image);
+    for (const button of buttons) {
       const crop = portraits.crops[button.dataset.member];
       if (!crop) continue;
       paintPortrait(button.firstElementChild, crop);
       button.hidden = false;
-      button.parentElement.classList.add('has-portrait');
+      button.closest('.imersao-member-list li')?.classList.add('has-portrait');
     }
   }
 
@@ -300,27 +301,37 @@
         if (token !== access) return;
         portraits = { ...data, image:data.image ? `url("data:image/png;base64,${data.image}")` : 'none' };
         renderPortraits(queue);
+        if (drawer.open) renderPortraits(drawer);
       })
       .catch(() => { /* The names remain available if the portraits cannot load. */ })
       .finally(() => { portraitRequest = undefined; });
   }
 
   function showPortrait(button) {
-    const name = button.nextElementSibling.title;
-    portraitDialog.innerHTML = `<header class="imersao-delivery-head"><h2 id="imersaoPortraitName">${esc(name)}</h2>
+    const crop = portraits?.crops[button.dataset.member];
+    if (!crop) return;
+    const name = button.dataset.portraitName;
+    portraitDialog.setAttribute('aria-label',`Foto ampliada de ${name}`);
+    portraitDialog.innerHTML = `<header class="imersao-delivery-head"><h2>${esc(name)}</h2>
       <form method="dialog"><button type="submit" class="imersao-media-action" aria-label="Fechar foto" autofocus>×</button></form></header>
       <div class="imersao-portrait-large" role="img" aria-label="Retrato de ${esc(name)}"></div>`;
     portraitDialog.style.setProperty('--portrait-image', portraits.image);
-    paintPortrait(portraitDialog.querySelector('.imersao-portrait-large'), portraits.crops[button.dataset.member]);
+    paintPortrait(portraitDialog.querySelector('.imersao-portrait-large'), crop);
     portraitDialog.showModal();
+  }
+
+  function portraitButton(teamId, person) {
+    if (teamId === 'mastertech' || rehearsal) return '';
+    const name = esc(Imersao.titleCase(person.name));
+    return `<button type="button" class="imersao-portrait-button" data-action="portrait" data-member="${esc(person.id)}"
+      data-portrait-name="${name}" aria-label="Ampliar foto de ${name}" aria-haspopup="dialog" hidden><span></span></button>`;
   }
 
   function memberList(team) {
     const list = `<ul class="imersao-member-list" id="imersao-members-${team.id}">
       ${team.members.map(person => {
         const name = esc(Imersao.titleCase(person.name));
-        return `<li>${team.id === 'mastertech' || rehearsal ? '' : `<button type="button" class="imersao-portrait-button"
-          data-action="portrait" data-member="${esc(person.id)}" aria-label="Ampliar foto de ${name}" aria-haspopup="dialog" hidden><span></span></button>`}
+        return `<li>${portraitButton(team.id, person)}
           <button type="button" class="imersao-member-name" data-action="profile" data-team="${team.id}"
           data-member="${esc(person.id)}" aria-haspopup="dialog" title="${name}"><span>${name}</span></button></li>`;
       }).join('')}
@@ -374,9 +385,13 @@
     const team = current.teams.find(item => item.id === teamId);
     const person = team?.members.find(item => item.id === memberId);
     if (!person) return;
-    drawer.innerHTML = `<header class="imersao-delivery-head"><div><h2 id="imersaoProfileName">${esc(Imersao.titleCase(person.name))}</h2><div class="imersao-profile-meta"></div></div>
+    drawer.innerHTML = `<header class="imersao-delivery-head">
+      <div class="imersao-profile-heading">${portraitButton(teamId, person)}
+        <div><h2 id="imersaoProfileName">${esc(Imersao.titleCase(person.name))}</h2><div class="imersao-profile-meta"></div></div>
+      </div>
       <form method="dialog"><button class="imersao-media-action" type="submit" aria-label="Fechar" autofocus>×</button></form></header>
       <div class="results-drawer-body" aria-live="polite">Carregando perfil…</div>`;
+    renderPortraits(drawer);
     drawer.showModal();
     const body = drawer.querySelector('.results-drawer-body');
     if (teamId === 'mastertech') {
@@ -394,10 +409,14 @@
     } catch (error) { if (body.isConnected) body.textContent = error.message; }
   }
   drawer.addEventListener('close', () => {
+    if (drawer.open) return;
     drawer.querySelector('video')?.pause();
     drawer.replaceChildren();
+    drawer.style.removeProperty('--portrait-image');
   });
   drawer.addEventListener('click', event => {
+    const portrait = event.target.closest('button[data-action="portrait"]');
+    if (portrait) return showPortrait(portrait);
     const source = event.target.closest('a[data-inline-video]');
     if (!source || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
@@ -569,6 +588,8 @@
         document.getElementById('reviewerQueueList').style.removeProperty('--portrait-image');
         if (portraitDialog.open) portraitDialog.close();
         portraitDialog.style.removeProperty('--portrait-image');
+        if (drawer.open) drawer.close();
+        drawer.style.removeProperty('--portrait-image');
         if (!observer) notify(error.message);
       }
     }

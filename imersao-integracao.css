@@ -12,10 +12,10 @@
 #view-avaliacao.imersao-reviewer .imersao-member-list button:focus-visible{outline:2px solid #6A48F0;outline-offset:0}
 #view-avaliacao.imersao-reviewer .imersao-member-list .has-portrait{display:flex;align-items:center;gap:4px;padding-inline:var(--review-inset) 12px}
 #view-avaliacao.imersao-reviewer.reviewer-direct-mode .has-portrait .imersao-member-name{flex:1;padding:6px 4px}
-#view-avaliacao.imersao-reviewer.reviewer-direct-mode .imersao-portrait-button[hidden]{display:none}
-#view-avaliacao.imersao-reviewer.reviewer-direct-mode .imersao-portrait-button:not([hidden]){display:grid;place-items:center;flex:none;width:44px;height:44px;padding:0;border:0;background:transparent;border-radius:50%;cursor:zoom-in}
+#view-avaliacao.imersao-reviewer.reviewer-direct-mode .imersao-portrait-button[hidden],.imersao-member-drawer .imersao-portrait-button[hidden]{display:none}
+#view-avaliacao.imersao-reviewer.reviewer-direct-mode .imersao-portrait-button:not([hidden]),.imersao-member-drawer .imersao-portrait-button:not([hidden]){display:grid;place-items:center;flex:none;width:max(44px,var(--portrait-size,36px));height:max(44px,var(--portrait-size,36px));padding:0;border:0;background:transparent;border-radius:50%;cursor:zoom-in}
 .imersao-portrait-button span,.imersao-portrait-large{display:block;aspect-ratio:1;border-radius:50%;background-image:var(--portrait-image);background-repeat:no-repeat}
-.imersao-portrait-button span{width:36px}
+.imersao-portrait-button span{width:var(--portrait-size,36px)}
 .imersao-portrait-button:hover span{box-shadow:0 0 0 2px var(--review-key)}
 .imersao-observer-members > summary{display:none}
 .imersao-member-drawer{
@@ -31,6 +31,9 @@
 .imersao-member-drawer .imersao-delivery-head h2{font-size:25px;font-weight:600;line-height:1.2;overflow-wrap:anywhere}
 .imersao-member-drawer .imersao-delivery-head .imersao-media-action{width:38px;height:38px;border-color:var(--review-secondary);background:transparent;color:var(--review-ink)}
 .imersao-member-drawer .imersao-delivery-head .imersao-media-action:hover{background:var(--review-detail-bg)}
+.imersao-profile-heading{display:flex;align-items:center;gap:16px;min-width:0}
+.imersao-profile-heading .imersao-portrait-button{--portrait-size:96px}
+.imersao-profile-heading .imersao-portrait-button:focus-visible{outline:2px solid var(--review-key);outline-offset:3px}
 .imersao-profile-meta:not(:empty){display:grid;gap:2px;margin-top:8px}
 .imersao-member-drawer .imersao-profile-meta p{color:var(--review-secondary);font-size:14px;font-weight:400;line-height:1.4}
 .imersao-member-drawer .imersao-profile-meta .imersao-profile-institution{color:var(--review-ink);font-weight:500}
@@ -322,7 +325,7 @@ body:has(#view-avaliacao.imersao-reviewer.active) #footerBar :is(#btnSalvarAvali
   #view-avaliacao.imersao-reviewer.imersao-observer .imersao-member-list li { min-width:0;max-width:100% }
   #view-avaliacao.imersao-reviewer.imersao-observer .imersao-member-name { min-height:36px;padding:4px 0 }
   #view-avaliacao.imersao-reviewer.imersao-observer .imersao-member-list .has-portrait { width:100%;padding-inline:0 }
-  .imersao-portrait-button span { width:32px }
+  #view-avaliacao.imersao-reviewer .imersao-portrait-button { --portrait-size:32px }
   #view-avaliacao.imersao-reviewer.imersao-observer .avaliacao-panel .aval-main-scroll { padding-bottom:24px }
 }
 @media(max-width:600px){
@@ -336,6 +339,8 @@ body:has(#view-avaliacao.imersao-reviewer.active) #footerBar :is(#btnSalvarAvali
 @media(max-width:540px){
   .imersao-member-drawer{--profile-inset:16px;inset-inline-end:8px;width:calc(100% - 16px);max-height:calc(100dvh - 16px)}
   .imersao-member-drawer .imersao-delivery-head h2{font-size:22px}
+  .imersao-profile-heading{gap:12px}
+  .imersao-profile-heading .imersao-portrait-button{--portrait-size:72px}
   .imersao-profile-highlights article{gap:10px}
   .imersao-profile-highlights article h3{font-size:16px}
   .imersao-profile-highlights article .imersao-media-action{min-width:0}
