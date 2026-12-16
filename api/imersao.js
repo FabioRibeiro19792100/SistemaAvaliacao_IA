@@ -18,11 +18,11 @@ const missions = [
   closesAt:`2026-12-${mission.day}T18:30:00-03:00`,
 }));
 const criteria = [
-  { label:'Criatividade, ressignificação do acervo e força narrativa', shortLabel:'Criatividade e ressignificação', weight:55, hint:'Originalidade, transformação do acervo e adequação da narrativa à Geração Z.' },
-  { label:'Uso criativo e relevante da IA', shortLabel:'Uso criativo de IA', weight:20, hint:'Como a IA amplia as possibilidades criativas e transforma o conteúdo.' },
-  { label:'Qualidade técnica e acabamento audiovisual', shortLabel:'Qualidade audiovisual', weight:15, hint:'Edição, imagem, som e integração dos recursos de IA.' },
-  { label:'Acessibilidade', shortLabel:'Acessibilidade', weight:5, hint:'Legendas, legibilidade, contraste e outros recursos de acesso.' },
-  { label:'Apresentação do processo criativo', shortLabel:'Processo criativo', weight:5, hint:'Clareza ao apresentar decisões, ferramentas, desafios e aprendizados.' },
+  { label:'Criatividade, ressignificação do acervo e força narrativa', shortLabel:'Criatividade e ressignificação', weight:55, hint:'Originalidade, acervo e narrativa para Gen Z.' },
+  { label:'Uso criativo e relevante da IA', shortLabel:'Uso criativo de IA', weight:20, hint:'Como a IA transforma o conteúdo.' },
+  { label:'Qualidade técnica e acabamento audiovisual', shortLabel:'Qualidade audiovisual', weight:15, hint:'Edição, imagem, som e integração da IA.' },
+  { label:'Acessibilidade', shortLabel:'Acessibilidade', weight:5, hint:'Legendas, leitura, contraste e acesso.' },
+  { label:'Apresentação do processo criativo', shortLabel:'Processo criativo', weight:5, hint:'Decisões, ferramentas, desafios e lições.' },
 ];
 const teamIds = ['1', '2', '3', '4', '5'];
 const portraitFileName = 'Retratos dos finalistas — Banca da Imersão 2026.png';
