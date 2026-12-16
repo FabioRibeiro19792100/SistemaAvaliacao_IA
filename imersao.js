@@ -5,6 +5,7 @@
   const rehearsal = search.get('teste') === 'mastertech';
   const preview = rehearsal || search.get('previa') === '1';
   const observer = !preview && search.get('observador') === '1';
+  const compactObserver = observer ? matchMedia('(max-width: 900px)') : null;
   const params = new URLSearchParams(location.hash.slice(1));
   const app = document.getElementById('view-avaliacao');
   const testReviewerId = search.get('parecerista');
@@ -258,14 +259,24 @@
   });
 
   function memberList(team) {
-    return `<ul class="imersao-member-list" id="imersao-members-${team.id}">
+    const list = `<ul class="imersao-member-list" id="imersao-members-${team.id}">
       ${team.members.map(person => {
         const name = esc(Imersao.titleCase(person.name));
         return `<li><button type="button" data-action="profile" data-team="${team.id}"
           data-member="${esc(person.id)}" aria-haspopup="dialog" title="${name}"><span>${name}</span></button></li>`;
       }).join('')}
     </ul>`;
+    if (!compactObserver) return list;
+    const wasOpen = app.querySelector(`.imersao-observer-members[data-team="${team.id}"]`)?.open;
+    return `<details class="imersao-observer-members" data-team="${team.id}"${!compactObserver.matches || wasOpen ? ' open' : ''}>
+      <summary>Integrantes</summary>${list}
+    </details>`;
   }
+
+  compactObserver?.addEventListener('change', ({ matches }) => {
+    const members = app.querySelector('.imersao-observer-members');
+    if (members) members.open = !matches;
+  });
 
   function profileBody(profile) {
     const prototype = profile.responses?.find(response => response.activity === 'fase2');
