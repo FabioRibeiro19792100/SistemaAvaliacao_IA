@@ -9,6 +9,7 @@
     { "source": "/(.*\\.html|checkin|fase1|fase2)", "headers": [{ "key": "Cache-Control", "value": "no-store" }] }
   ],
   "redirects": [
+    { "source": "/visitante/:convite", "destination": "/avaliacao.html?etapa=imersao-parecerista&observador=1&convite=:convite", "permanent": false },
     { "source": "/trio", "destination": "https://www.miaglobo2026.space/imersao.html?area=trio", "permanent": true },
     { "source": "/trio/", "destination": "https://www.miaglobo2026.space/imersao.html?area=trio", "permanent": true }
   ],

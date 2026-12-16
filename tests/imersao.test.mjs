@@ -523,6 +523,22 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   await call('reviewer-status', observer, 401);
   await call('admin-status', observer, 401);
 
+  const visitorProfile = { name:'Visitante da banca', email:'visitante-banca@acesso.invalid' };
+  await call('admin-observer-link', admin(visitorProfile));
+  const visitorPassword = 'Visitante-QA';
+  const visitorInvite = await call('admin-observer-password', admin({ email:visitorProfile.email,password:visitorPassword }));
+  const visitorCode = visitorInvite.token.split('.')[1].slice(0,24);
+  await call('observer-login', { password:visitorPassword }, 401);
+  await call('observer-login', { visitorCode:observerInvite.token.split('.')[1].slice(0,24), password:visitorPassword }, 401);
+  await call('observer-login', { visitorCode, password:'incorreta' }, 401);
+  const visitor = await call('observer-login', { visitorCode, password:visitorPassword });
+  const visitorView = await call('observer-status', visitor);
+  assert.equal(visitorView.name, visitorProfile.name);
+  assert.equal(visitorView.readOnly, true);
+  await call('reviewer-status', visitor, 401);
+  await call('admin-observer-link', admin(visitorProfile));
+  await call('observer-login', { visitorCode, password:visitorPassword }, 401);
+
   now = Date.parse('2026-12-18T10:30:00-03:00');
   ({ token } = await call('admin-login', { password }));
   await call('admin-banca', admin({ open:true }), 409);

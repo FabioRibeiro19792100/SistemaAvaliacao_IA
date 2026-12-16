@@ -34,6 +34,7 @@ const maxFailedLogins = 5;
 const editWindowMs = 3 * 60_000;
 const presentationDelivery = 'apresentacao';
 const accessClosesAt = Date.parse('2026-12-21T00:00:00-03:00');
+const visitorObserverId = 'visitante-banca@acesso.invalid';
 const rehearsalTeam = {
   id:'mastertech', label:'Trio de teste · Mastertech',
   members:['1','2','3'].map(id => ({ id, name:`Pessoa ${id}` })),
@@ -1035,7 +1036,14 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
         }));
       }
       if (action === 'observer-login') {
-        const invite = readTicket(token,'observer');
+        let inviteToken = token;
+        if (!inviteToken && typeof body.visitorCode === 'string') {
+          const visitor = state.observers[visitorObserverId];
+          check(visitor?.version && visitor.passwordHash, 401, 'Acesso de visitante indisponível.');
+          inviteToken = accessLink('observer',visitorObserverId,visitor.version);
+          check(equalSecret(body.visitorCode,inviteToken.split('.')[1].slice(0,24)), 401, 'Link de visitante inválido.');
+        }
+        const invite = readTicket(inviteToken,'observer');
         const observer = observerAccount(state,invite);
         check(observer.passwordHash, 401, 'Este link está indisponível para acesso por senha.');
         const password = stringField(body.password,128,'senha do observador');

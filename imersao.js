@@ -5,6 +5,7 @@
   const rehearsal = search.get('teste') === 'mastertech';
   const preview = rehearsal || search.get('previa') === '1';
   const observer = !preview && search.get('observador') === '1';
+  const visitorCode = observer ? search.get('convite') : null;
   const compactObserver = observer ? matchMedia('(max-width: 900px)') : null;
   const params = new URLSearchParams(location.hash.slice(1));
   const app = document.getElementById('view-avaliacao');
@@ -16,14 +17,22 @@
   const directRole = observer ? 'observer' : 'reviewer';
   const directToken = (rehearsal && params.get('role') === 'rehearsal-reviewer') ||
     (!preview && params.get('role') === directRole) ? params.get('acesso') : null;
-  const observerSessionKey = 'imersao_2026_observer_session';
-  if (directToken) {
-    if (observer && directToken !== sessionStorage.getItem(tokenKey)) sessionStorage.removeItem(observerSessionKey);
-    sessionStorage.setItem(tokenKey, directToken);
-    history.replaceState(null, '', `?${search}`);
+  const observerSessionKey = visitorCode ? 'imersao_2026_visitor_session' : 'imersao_2026_observer_session';
+  function readAccess(key) {
+    try { return sessionStorage.getItem(key); } catch { return null; }
   }
-  const invite = sessionStorage.getItem(tokenKey);
-  let token = (observer && sessionStorage.getItem(observerSessionKey)) || invite;
+  function rememberAccess(key, value) {
+    try { sessionStorage.setItem(key, value); return true; } catch { return false; }
+  }
+  function forgetAccess(key) {
+    try { sessionStorage.removeItem(key); } catch {}
+  }
+  if (directToken) {
+    if (observer && directToken !== readAccess(tokenKey)) forgetAccess(observerSessionKey);
+    if (rememberAccess(tokenKey, directToken)) history.replaceState(null, '', `?${search}`);
+  }
+  const invite = visitorCode ? null : directToken || readAccess(tokenKey);
+  let token = (observer && readAccess(observerSessionKey)) || invite;
   const observerGate = document.getElementById('imersaoObserverGate');
   app.classList.add('imersao-reviewer');
   if (observer) app.classList.add('imersao-observer');
@@ -359,7 +368,7 @@
       observerGate.replaceChildren();
       return;
     }
-    if (invite && !token) {
+    if ((invite || visitorCode) && !token) {
       observerGate.innerHTML = `<form id="imersaoObserverLogin" class="admin-access-card">
         <span class="admin-access-mark" aria-hidden="true"></span>
         <h2 class="admin-access-title">Acesso de observador</h2>
@@ -370,7 +379,7 @@
         <div class="admin-access-actions"><button class="btn admin-access-submit" type="submit">Entrar</button></div>
       </form>`;
     } else {
-      observerGate.textContent = invite ? 'Conferindo seu acesso…' : 'Abra o link individual enviado pela organização.';
+      observerGate.textContent = invite || visitorCode ? 'Conferindo seu acesso…' : 'Abra o link enviado pela organização.';
     }
   }
 
@@ -398,7 +407,7 @@
       <span class="reviewer-queue-status" aria-hidden="true">${item.sheet ? '✓' : ''}</span>
       <span class="reviewer-queue-name">${item.label ? esc(item.label.replace(/^Trio\b/i,'TRIO')) : `TRIO ${item.id}`}${item.sheet ? ' · Avaliado' : ''}</span>
     </button>${item.id === team.id ? memberList(item) : ''}</div>`).join('');
-    document.getElementById('footerBar').style.display = team && (!locked || observer) ? 'flex' : 'none';
+    document.getElementById('footerBar').style.display = team && !locked ? 'flex' : 'none';
     saveButton.disabled = !team || locked || saving;
     nextButton.disabled = observer || saving || !teams.some(item => !item.sheet && item.id !== team?.id);
     if (!team) {
@@ -440,8 +449,8 @@
         </section>`;
         }).join('')}
         ${team.sheet?.points && !locked ? '<p class="workshop-evidence-sub">Ficha da escala anterior. Para editar, escolha as novas notas.</p>' : ''}
-        <div class="parecer-box"><label for="imersaoGradeComment">Observação opcional</label>
-          <textarea id="imersaoGradeComment" name="comment" maxlength="1600" ${locked ? 'disabled' : ''}>${esc(draft ? draft.comment : team.sheet?.comment)}</textarea></div>
+        ${observer ? '' : `<div class="parecer-box"><label for="imersaoGradeComment">Observação opcional</label>
+          <textarea id="imersaoGradeComment" name="comment" maxlength="1600" ${locked ? 'disabled' : ''}>${esc(draft ? draft.comment : team.sheet?.comment)}</textarea></div>`}
         ${observer ? '' : current.readOnly ? '<p>Ficha de teste disponível para consulta.</p>' : locked ? '<p>A banca foi encerrada.</p>' : ''}
       </form>`;
     updateGradeStatus(team);
@@ -501,7 +510,7 @@
           return;
         }
         if (error.status !== 401) throw error;
-        sessionStorage.removeItem(observer ? observerSessionKey : tokenKey);
+        forgetAccess(observer ? observerSessionKey : tokenKey);
         token = null;
         current = null;
         if (!observer) notify(error.message);
@@ -543,9 +552,9 @@
       const button = form.querySelector('button');
       button.disabled = true;
       try {
-        const session = await api('observer-login',{ token:invite, password:new FormData(form).get('password') });
+        const session = await api('observer-login',{ token:invite, visitorCode, password:new FormData(form).get('password') });
         token = session.token;
-        sessionStorage.setItem(observerSessionKey,token);
+        rememberAccess(observerSessionKey,token);
         await refresh();
       } catch (error) {
         form.querySelector('[role=alert]').textContent = error.message;
