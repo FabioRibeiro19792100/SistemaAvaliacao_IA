@@ -29,7 +29,7 @@
   const gradeIntro = app.querySelector('.intro-avaliacao p');
   gradeIntro.textContent = observer
     ? 'Acesso de observador · Somente leitura.'
-    : 'Selecione uma nota de 1 a 4 para cada critério.';
+    : 'Dê uma nota de 1 a 4 por critério.';
   const gradeStatus = document.createElement('span');
   gradeStatus.id = 'imersaoGradeStatus';
   gradeStatus.setAttribute('role', 'status');
@@ -400,14 +400,17 @@
       return;
     }
     grade.innerHTML = `<form id="imersaoGradeForm" data-team="${team.id}" data-locked="${locked}" ${saving ? 'inert' : ''}>
-        ${current.criteria.map((criterion, i) => `<section class="criterio crit" aria-labelledby="imersao-criterion-${i}">
+        ${current.criteria.map((criterion, i) => {
+          const heading = i === 0 && criterion.shortLabel ? criterion.shortLabel : criterion.label;
+          return `<section class="criterio crit" aria-labelledby="imersao-criterion-${i}">
           <div class="criterio-visivel">
-            <div class="criterio-visivel-cab"><span class="crit-nome" id="imersao-criterion-${i}">${esc(criterion.label)}</span></div>
+            <div class="criterio-visivel-cab"><span class="crit-nome" id="imersao-criterion-${i}"${heading !== criterion.label ? ` title="${esc(criterion.label)}"` : ''}>${esc(heading)}</span></div>
             <p class="crit-desc">${esc(criterion.hint)}</p>
           </div>
           ${evaluationScaleHTML({ name:`score${i}`,idPrefix:`imersao-nota-${i}-`,
             selected:draft ? draft[`score${i}`] : REVIEWER_SCORE_LABELS[(team.sheet?.scores?.[i] ?? 0) - 1],disabled:locked,required:!locked,showNames:true })}
-        </section>`).join('')}
+        </section>`;
+        }).join('')}
         ${team.sheet?.points && !locked ? '<p class="workshop-evidence-sub">Ficha da escala anterior. Para editar, escolha as novas notas.</p>' : ''}
         <div class="parecer-box"><label for="imersaoGradeComment">Observação opcional</label>
           <textarea id="imersaoGradeComment" name="comment" maxlength="1600" ${locked ? 'disabled' : ''}>${esc(draft ? draft.comment : team.sheet?.comment)}</textarea></div>
