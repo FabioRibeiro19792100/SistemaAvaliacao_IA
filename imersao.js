@@ -25,10 +25,16 @@
   let token = (observer && sessionStorage.getItem(observerSessionKey)) || invite;
   app.classList.add('imersao-reviewer');
   if (observer) app.classList.add('imersao-observer');
-  app.querySelector('.reviewer-eval-topbar strong').textContent = 'Maratona de IA 2026 · Banca final da Imersão';
-  app.querySelector('.intro-avaliacao p').textContent = observer
+  app.querySelector('.reviewer-eval-topbar strong').textContent = 'Banca final da Imersão';
+  const gradeIntro = app.querySelector('.intro-avaliacao p');
+  gradeIntro.textContent = observer
     ? 'Acesso de observador · Somente leitura.'
     : 'Selecione uma nota de 1 a 4 para cada critério.';
+  const gradeStatus = document.createElement('span');
+  gradeStatus.id = 'imersaoGradeStatus';
+  gradeStatus.setAttribute('role', 'status');
+  gradeStatus.hidden = true;
+  gradeIntro.parentElement.after(gradeStatus);
   app.querySelector('#layoutSplit .parecer-box').hidden = true;
   app.querySelector('#layoutSplit .aval-progress-meta').hidden = true;
   for (const section of app.querySelectorAll('.aval-header-shell, #layoutSeq, #splitAttachmentWorkspace')) section.inert = true;
@@ -112,8 +118,8 @@
 
   function videoCard(video, team) {
     const mission = current.missions.find(item => item.id === video.id);
-    const action = !video.submittedAt ? '<button type="button" class="imersao-media-action" disabled><i class="ti ti-player-play" aria-hidden="true"></i>Vídeo pendente</button>'
-      : `<button type="button" class="imersao-media-action" data-action="play" data-team="${team}" data-mission="${video.id}" aria-haspopup="dialog"><i class="ti ti-player-play" aria-hidden="true"></i>Ver vídeo</button>`;
+    const action = !video.submittedAt ? '<span class="imersao-media-pending">Vídeo pendente</span>'
+      : `<button type="button" class="imersao-media-action" data-action="play" data-team="${team}" data-mission="${video.id}" aria-haspopup="dialog">Ver vídeo</button>`;
     const contents = video.submittedAt ? deliveryAnswers(video) + accessibilityStatus(video) : '';
     return deliveryCard(team,video.id,mission?.title,action,contents);
   }
@@ -198,12 +204,14 @@
       <form method="dialog"><button type="submit" class="imersao-media-action" aria-label="Fechar" autofocus>×</button></form>
     </header>
     <div class="imersao-delivery-layout">
-      <div class="imersao-delivery-media"><div role="status">Carregando a entrega…</div></div>
-      <div class="imersao-delivery imersao-delivery-answers">
-        <section><h4>Envio</h4><p>${esc([delivery.submittedBy,date(delivery.submittedAt)].filter(Boolean).join(' · '))}</p>
-          ${accessibilityStatus(delivery)}</section>
-        ${deliveryAnswers(delivery)}
+      <div class="imersao-delivery-visual">
+        <div class="imersao-delivery-media"><div role="status">Carregando a entrega…</div></div>
+        <section class="imersao-delivery-submission"><h4>Envio</h4>
+          <p>${esc([delivery.submittedBy,date(delivery.submittedAt)].filter(Boolean).join(' · '))}</p>
+          ${accessibilityStatus(delivery)}
+        </section>
       </div>
+      <div class="imersao-delivery imersao-delivery-answers">${deliveryAnswers(delivery)}</div>
     </div>`;
     deliveryDialog.showModal();
     const slot = deliveryDialog.querySelector('.imersao-delivery-media');
@@ -264,19 +272,19 @@
     const prototypeUrl = prototype?.fields.find(field => field.id === 'link')?.value;
     const originalVideo = profile.materials?.find(item => item.label === 'Vídeo da inscrição');
     const highlights = [
-      { kind:'inscricao', title:'Vídeo da inscrição', detail:'Seleção inicial', url:originalVideo?.url, action:'Ver vídeo',
+      { kind:'inscricao', title:'Vídeo da inscrição', url:originalVideo?.url, action:'Ver vídeo',
         icon:'<rect x="3" y="6" width="12" height="12" rx="2"/><path d="m15 10 6-3v10l-6-3"/>' },
-      { kind:'prototipo', title:'Protótipo do Workshop', detail:format, url:prototypeUrl, action:/vídeo/i.test(format) ? 'Ver vídeo' : 'Abrir protótipo',
+      { kind:'prototipo', title:'Protótipo do Workshop', url:prototypeUrl, action:/vídeo/i.test(format) ? 'Ver vídeo' : 'Abrir protótipo',
         icon:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/>' },
     ];
     const attachments = (profile.materials || []).filter(item => item !== originalVideo);
     return `<section class="imersao-profile-highlights" aria-label="Vídeo e protótipo">
         ${highlights.map(item => `<article data-media="${item.kind}"><span class="imersao-profile-media-icon"><svg viewBox="0 0 24 24" aria-hidden="true">${item.icon}</svg></span>
-          <div><h3>${item.title}</h3>${item.detail ? `<p>${esc(item.detail)}</p>` : ''}
-          ${mediaLink(item.url,item.action,item.action === 'Ver vídeo' ? 'ti-player-play' : 'ti-external-link',true) || '<span class="imersao-pending">Arquivo indisponível</span>'}</div></article>`).join('')}
+          <h3>${item.title}</h3>
+          ${mediaLink(item.url,item.action,item.action === 'Ver vídeo' ? 'ti-player-play' : 'ti-external-link',true) || '<span class="imersao-pending">Arquivo indisponível</span>'}</article>`).join('')}
         <div class="imersao-profile-player" hidden></div>
       </section>
-      ${profile.introduction || profile.tools || attachments.length ? `<section class="imersao-profile-section"><h3>Inscrição</h3>
+      ${profile.introduction || profile.tools || attachments.length ? `<section class="imersao-profile-section imersao-profile-registration"><h3>Inscrição</h3>
         ${profile.introduction ? `<div><h4>Apresentação pessoal</h4><p>${esc(profile.introduction)}</p></div>` : ''}
         ${profile.tools ? `<div><h4>Uso de IA</h4><p>${esc(profile.tools)}</p></div>` : ''}
         ${attachments.length ? `<details class="imersao-profile-attachments"><summary>Anexos da inscrição</summary><div>
@@ -308,8 +316,7 @@
       const { profile } = await api(preview ? 'admin-preview-profile' : `${directRole}-profile`,{ team:teamId, memberId });
       if (body.isConnected) {
         const info = [profile.age ? `${profile.age} anos` : '', profile.gender, profile.course, profile.period].filter(Boolean);
-        const institution = String(profile.institution || '').split(/\s+(?=\()/).filter(Boolean);
-        drawer.querySelector('.imersao-profile-meta').innerHTML = `${institution.length ? `<p class="imersao-profile-institution">${institution.map(part => `<span>${esc(part)}</span>`).join('')}</p>` : ''}
+        drawer.querySelector('.imersao-profile-meta').innerHTML = `${profile.institution ? `<p class="imersao-profile-institution">${esc(profile.institution)}</p>` : ''}
           ${info.length ? `<p>${info.map(esc).join(' · ')}</p>` : ''}`;
         body.innerHTML = profileBody(profile);
       }
@@ -360,6 +367,7 @@
     saveButton.disabled = !team || locked || saving;
     nextButton.disabled = observer || saving || !teams.some(item => !item.sheet && item.id !== team?.id);
     if (!team) {
+      gradeStatus.hidden = true;
       const text = rehearsal ? disabledMessage || 'Abra o link da ficha de teste pelo painel da Imersão.' : preview ? 'Entre no painel para abrir a prévia da ficha.' :
         current ? (observer ? 'Os TRIOS ainda estão em preparação.' : 'A banca ainda está em preparação.') : 'Abra o link individual enviado pela organização.';
       evidence.innerHTML = observer && invite && !token ? `<form id="imersaoObserverLogin" class="admin-access-card">
@@ -374,14 +382,16 @@
       return;
     }
     const presentationAction = mediaLink(team.presentation?.url,'Abrir apresentação','ti-presentation') ||
-      '<button type="button" class="imersao-media-action" disabled><i class="ti ti-presentation" aria-hidden="true"></i>Apresentação pendente</button>';
+      '<span class="imersao-media-pending">Apresentação pendente</span>';
     const presentationStatus = team.presentation?.submittedAt
       ? `<p>Enviada em ${esc(date(team.presentation.submittedAt))}</p>` : '';
     evidence.innerHTML = `<div class="imersao-review-content">
       <section class="imersao-team-evidence" aria-labelledby="imersao-deliveries">
         <h2 id="imersao-deliveries" class="titulo-coluna">Entregas do TRIO</h2>
-        ${team.videos.map(video => videoCard(video,team.id)).join('')}
-        ${deliveryCard(team.id,'apresentacao','Apresentação final',presentationAction,presentationStatus)}
+        <div class="imersao-mission-list">
+          ${team.videos.map(video => videoCard(video,team.id)).join('')}
+          ${deliveryCard(team.id,'apresentacao','Apresentação final',presentationAction,presentationStatus)}
+        </div>
       </section>
     </div>`;
     const draft = locked ? null : drafts[team.id];
@@ -389,8 +399,7 @@
       updateGradeStatus(team);
       return;
     }
-    grade.innerHTML = `<p id="imersaoGradeStatus" role="status" hidden></p>
-      <form id="imersaoGradeForm" data-team="${team.id}" data-locked="${locked}" ${saving ? 'inert' : ''}>
+    grade.innerHTML = `<form id="imersaoGradeForm" data-team="${team.id}" data-locked="${locked}" ${saving ? 'inert' : ''}>
         ${current.criteria.map((criterion, i) => `<section class="criterio crit" aria-labelledby="imersao-criterion-${i}">
           <div class="criterio-visivel">
             <div class="criterio-visivel-cab"><span class="crit-nome" id="imersao-criterion-${i}">${esc(criterion.label)}</span></div>
@@ -408,12 +417,11 @@
   }
 
   function updateGradeStatus(team) {
-    const status = document.getElementById('imersaoGradeStatus');
     const form = document.getElementById('imersaoGradeForm');
     const dirty = form.dataset.locked === 'false' && Boolean(drafts[team.id]);
-    status.hidden = !dirty && !team.sheet;
-    status.className = dirty ? 'badge b-pend imersao-grade-draft' : 'badge b-ok';
-    status.textContent = dirty ? 'Alterações não salvas' : team.sheet ? `Ficha registrada em ${date(team.sheet.savedAt)}` : '';
+    gradeStatus.hidden = !dirty && !team.sheet;
+    gradeStatus.className = dirty ? 'badge b-pend imersao-grade-draft' : 'badge b-ok';
+    gradeStatus.textContent = dirty ? 'Alterações não salvas' : team.sheet ? `Ficha registrada em ${date(team.sheet.savedAt)}` : '';
   }
 
   function selectTeam(id) {
