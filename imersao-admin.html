@@ -40,10 +40,28 @@
     .imersao-team-grid li{display:grid;align-items:center;min-width:0;padding:6px 0;font-size:15px;line-height:1.35}
     .imersao-team-grid li span{min-width:0;overflow-wrap:anywhere}
     td .imersao-table-members{margin:2px 0 4px;padding:0;list-style:none}
+    .imersao-responses{container-type:inline-size}
     .imersao-responses table{width:100%;min-width:780px;table-layout:fixed}
-    .imersao-responses :is(th,td):first-child{width:210px;overflow-wrap:anywhere}
-    .imersao-responses :is(th,td):nth-child(2){width:145px}
-    .imersao-responses :is(th,td):nth-child(3){width:120px}
+    .imersao-responses thead th:first-child{width:210px}
+    .imersao-responses thead th:nth-child(2){width:156px}
+    .imersao-responses thead th:nth-child(3){width:120px}
+    .imersao-final-response table{min-width:480px}
+    .imersao-final-response thead th:first-child{width:auto}
+    .imersao-responses td{cursor:default}
+    .imersao-responses [data-response-row]>td{cursor:pointer}
+    .imersao-responses .st{white-space:normal;align-items:baseline}
+    .imersao-response-reopen{display:block;margin-top:8px;white-space:normal;text-align:left}
+    .imersao-response-toggle{display:inline-flex;align-items:center;gap:8px;padding:0;border:0;background:none;color:inherit;font:inherit;font-weight:700;cursor:pointer}
+    .imersao-response-toggle::before{content:"+";display:grid;place-items:center;width:20px;height:20px;border:1px solid var(--rule);background:var(--card);color:var(--key);line-height:1}
+    .imersao-response-toggle[aria-expanded="true"]::before{content:"−"}
+    .imersao-response-details>td{padding:16px 14px 20px;background:var(--soft)}
+    .imersao-response-content{position:sticky;left:14px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:12px 24px;width:min(100%,calc(100cqw - 28px))}
+    .imersao-response-content section{display:block;min-width:0;margin:0}
+    .imersao-response-content h3{margin:0 0 8px;font-size:14px}
+    .imersao-response-content :is(p,dl,dd){margin:0}
+    .imersao-response-tools{display:grid;gap:8px}
+    .imersao-response-tools dt{font-weight:600}
+    .imersao-response-content .imersao-response-check{margin-top:10px;color:var(--ok);font-size:13px}
     .imersao-fields .imersao-open-confirm{display:flex;align-items:start;gap:8px;margin-top:10px}
     .imersao-fields .imersao-open-confirm input{width:auto;flex:none;margin:4px 0 0}
     .imersao-admin-band .back-system{justify-self:end;position:static;background:var(--band)}
@@ -87,6 +105,6 @@
   <script defer src="./imersao-youtube.js"></script>
   <script defer src="./imersao-client.js?v=20261213.2"></script>
   <script defer src="./imersao-entregas.js?v=20261213.2"></script>
-  <script defer src="./imersao-admin.js?v=20261215.2"></script>
+  <script defer src="./imersao-admin.js?v=20261215.3"></script>
 </body>
 </html>

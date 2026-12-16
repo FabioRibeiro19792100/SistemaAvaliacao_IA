@@ -224,19 +224,40 @@
       <tbody id="peopleRows">${peopleRows()}</tbody></table></div></section>`;
   }
 
+  function responseDetails(item, id) {
+    const tools = item.toolUses?.length
+      ? `<dl class="imersao-response-tools">${item.toolUses.map(tool => `<div><dt>${e(tool.name)}</dt>
+        <dd class="imersao-text">${e(tool.use)}</dd></div>`).join('')}</dl>`
+      : `<p class="imersao-text">${e(item.tools || '—')}</p>`;
+    return `<tr id="${id}" class="imersao-response-details" hidden><td colspan="5">
+      <div class="imersao-response-content">
+        <section><h3>Ferramentas de IA</h3>${tools}</section>
+        <section><h3>Escolhas criativas</h3><p class="imersao-text">${e(item.choices || '—')}</p>
+          ${item.checklist ? '<p class="imersao-response-check">Acessibilidade confirmada pelo trio.</p>' : ''}</section>
+      </div>
+    </td></tr>`;
+  }
+
   function responses() {
     const names = [...current.missions.map(m => m.title), 'Apresentação final'];
     const presentation = stage === current.missions.length;
     const rows = current.teams.filter(team => team.link).map(team => {
       const item = presentation ? team.presentation : team.videos[stage];
+      const label = `Trio ${team.id}`;
+      const expandable = !presentation && !!item?.submittedAt;
+      const detailsId = `resposta-${stage}-${e(team.id)}`;
+      const heading = expandable
+        ? `<button type="button" class="imersao-response-toggle" aria-label="Respostas do ${e(label)}" aria-expanded="false" aria-controls="${detailsId}">${e(label)}</button>`
+        : `<b>${e(label)}</b>`;
       const controls = !presentation && item?.released && current.status === 'preparacao'
-        ? `<br><button class="alink" data-reopen="${team.id}" type="button">Liberar por 30 min</button>` : '';
-      return `<tr><td class="fix"><b>Trio ${team.id}</b>${membersList(team)}</td><td>${status(item)}${controls}</td>
+        ? `<button class="alink imersao-response-reopen" data-reopen="${team.id}" type="button">Liberar por 30 min</button>` : '';
+      return `<tr${expandable ? ' data-response-row' : ''}><td class="fix">${heading}${membersList(team)}</td><td>${status(item)}${controls}</td>
         <td>${deliveriesButton(team.id, stage)}</td>${presentation ? '' :
-          `<td><span class="clamp">${e(item?.tools || '—')}</span></td><td><span class="clamp">${e(item?.choices || '—')}</span></td>`}</tr>`;
+          `<td><span class="clamp">${e(item?.tools || '—')}</span></td><td><span class="clamp">${e(item?.choices || '—')}</span></td>`}</tr>
+        ${expandable ? responseDetails(item, detailsId) : ''}`;
     }).join('');
     return `<section><h2>Respostas recebidas</h2><div class="sub">${names.map((name,index) => `<button type="button" data-stage="${index}" class="${stage === index ? 'on' : ''}">${e(name)}</button>`).join('')}</div>
-      <div class="tbl resp${presentation ? '' : ' imersao-responses'}"><table><thead><tr><th class="fix">Trio</th><th>Situação</th><th>Entregas</th>${presentation ? '' : '<th>Ferramentas de IA</th><th>Escolhas criativas</th>'}</tr></thead>
+      <div class="tbl resp imersao-responses${presentation ? ' imersao-final-response' : ''}"><table><thead><tr><th class="fix">Trio</th><th>Situação</th><th>Entregas</th>${presentation ? '' : '<th>Ferramentas de IA</th><th>Escolhas criativas</th>'}</tr></thead>
       <tbody>${rows || `<tr><td colspan="${presentation ? 3 : 5}" class="empty">Aguardando a composição dos trios.</td></tr>`}</tbody></table></div></section>`;
   }
 
@@ -351,6 +372,18 @@
       </form>`;
     dialog.showModal();
   }
+
+  view.addEventListener('click', event => {
+    const row = event.target.closest('[data-response-row]');
+    if (!row) return;
+    const toggle = row.querySelector('.imersao-response-toggle');
+    const control = event.target.closest('button, a');
+    if (control && control !== toggle) return;
+    const details = document.getElementById(toggle.getAttribute('aria-controls'));
+    const expanded = details.hidden;
+    details.hidden = !expanded;
+    toggle.setAttribute('aria-expanded', String(expanded));
+  });
 
   document.addEventListener('click', event => {
     const button = event.target.closest('button');
