@@ -229,7 +229,7 @@
       ? `<dl class="imersao-response-tools">${item.toolUses.map(tool => `<div><dt>${e(tool.name)}</dt>
         <dd class="imersao-text">${e(tool.use)}</dd></div>`).join('')}</dl>`
       : `<p class="imersao-text">${e(item.tools || '—')}</p>`;
-    return `<tr id="${id}" class="imersao-response-details" hidden><td colspan="5">
+    return `<tr id="${id}" class="imersao-response-details" hidden><td colspan="2">
       <div class="imersao-response-content">
         <section><h3>Ferramentas de IA</h3>${tools}</section>
         <section><h3>Escolhas criativas</h3><p class="imersao-text">${e(item.choices || '—')}</p>
@@ -251,14 +251,14 @@
         : `<b>${e(label)}</b>`;
       const controls = !presentation && item?.released && current.status === 'preparacao'
         ? `<button class="alink imersao-response-reopen" data-reopen="${team.id}" type="button">Liberar por 30 min</button>` : '';
-      return `<tr${expandable ? ' data-response-row' : ''}><td class="fix">${heading}${membersList(team)}</td><td>${status(item)}${controls}</td>
-        <td>${deliveriesButton(team.id, stage)}</td>${presentation ? '' :
-          `<td><span class="clamp">${e(item?.tools || '—')}</span></td><td><span class="clamp">${e(item?.choices || '—')}</span></td>`}</tr>
+      return `<tr${expandable ? ' data-response-row' : ''}>
+        <td>${heading}<div class="imersao-response-deliveries">${deliveriesButton(team.id, stage)}</div>${membersList(team)}</td>
+        <td>${status(item)}${controls}</td></tr>
         ${expandable ? responseDetails(item, detailsId) : ''}`;
     }).join('');
     return `<section><h2>Respostas recebidas</h2><div class="sub">${names.map((name,index) => `<button type="button" data-stage="${index}" class="${stage === index ? 'on' : ''}">${e(name)}</button>`).join('')}</div>
-      <div class="tbl resp imersao-responses${presentation ? ' imersao-final-response' : ''}"><table><thead><tr><th class="fix">Trio</th><th>Situação</th><th>Entregas</th>${presentation ? '' : '<th>Ferramentas de IA</th><th>Escolhas criativas</th>'}</tr></thead>
-      <tbody>${rows || `<tr><td colspan="${presentation ? 3 : 5}" class="empty">Aguardando a composição dos trios.</td></tr>`}</tbody></table></div></section>`;
+      <div class="tbl imersao-responses"><table><thead><tr><th scope="col">Trio</th><th scope="col">Situação</th></tr></thead>
+      <tbody>${rows || '<tr><td colspan="2" class="empty">Aguardando a composição dos trios.</td></tr>'}</tbody></table></div></section>`;
   }
 
   function statistics() {
