@@ -82,12 +82,15 @@
 .imersao-mission{min-width:0;border:1px solid #E6E2F2;background:#fff}
 .imersao-mission-name{font-size:15px;line-height:1.3;text-transform:uppercase}
 .imersao-mission-toggle{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;padding:4px 6px;border:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
-.imersao-mission-toggle:hover{background:#F7F4FC}
+.imersao-mission-toggle:not(:disabled):hover{background:#F7F4FC}
+.imersao-mission-toggle:disabled{cursor:default}
 .imersao-mission-toggle:focus-visible{outline:2px solid #6A48F0;outline-offset:2px}
 .imersao-mission-chevron{flex:0 0 auto;width:8px;height:8px;margin:0 3px;border:solid #623DD7;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}
 .imersao-mission-toggle[aria-expanded="true"] .imersao-mission-chevron{transform:translateY(2px) rotate(225deg)}
 .imersao-mission-copy{display:grid;gap:2px}
 .imersao-mission-label{color:#543785;font-size:12px;font-weight:600;line-height:1.3;text-decoration:underline;text-underline-offset:3px}
+.imersao-mission-toggle:disabled .imersao-mission-chevron{border-color:#8A8296}
+.imersao-mission-toggle:disabled .imersao-mission-label{color:#6E667A;text-decoration:none}
 .imersao-mission-toggle[aria-expanded="false"] .imersao-mission-collapse,
 .imersao-mission-toggle[aria-expanded="true"] .imersao-mission-expand{display:none}
 .imersao-delivery{display:grid;gap:14px;padding:14px 16px 16px;border-top:1px solid #F0EDF4}

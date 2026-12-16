@@ -95,16 +95,16 @@
   function deliveryCard(team, id, title, action, contents) {
     const key = `${team}:${id}`;
     const detailId = `imersao-respostas-${team}-${id}`;
-    const expanded = expandedDeliveries.has(key);
+    const expanded = Boolean(contents) && expandedDeliveries.has(key);
     const name = `<span class="imersao-mission-name">${esc(title)}</span>`;
     const label = id === 'apresentacao' ? 'detalhes' : 'respostas';
-    const heading = contents ? `<button type="button" class="imersao-mission-toggle" data-action="toggle-delivery" data-key="${key}"
-      aria-controls="${detailId}" aria-expanded="${expanded}">
+    const toggle = contents ? `data-action="toggle-delivery" data-key="${key}" aria-controls="${detailId}"` : 'disabled';
+    const heading = `<button type="button" class="imersao-mission-toggle" ${toggle} aria-expanded="${expanded}">
       <span class="imersao-mission-chevron" aria-hidden="true"></span>
       <span class="imersao-mission-copy">${name}<span class="imersao-mission-label">
         <span class="imersao-mission-expand">Ver ${label}</span>
         <span class="imersao-mission-collapse">Recolher ${label}</span>
-      </span></span></button>` : name;
+      </span></span></button>`;
     return `<article class="imersao-mission" data-mission="${id}">
       <header><h3>${heading}</h3>${action}</header>
       ${contents ? `<div id="${detailId}" class="imersao-delivery" ${expanded ? '' : 'hidden'}>${contents}</div>` : ''}</article>`;
