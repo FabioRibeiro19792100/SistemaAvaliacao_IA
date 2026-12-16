@@ -1,4 +1,4 @@
-const { createHmac, createHash, randomUUID, timingSafeEqual } = require('node:crypto');
+const { createHmac, createHash, randomUUID, scryptSync, timingSafeEqual } = require('node:crypto');
 const { Readable } = require('node:stream');
 const { pipeline } = require('node:stream/promises');
 const AI_TOOLS = require('../workshop-ai-tools.js');
@@ -420,12 +420,21 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
     return data.id;
   }
 
-  function observerAccess(state, token) {
-    const access = readTicket(token, 'observer');
+  function observerAccount(state, access) {
     const observer = state.observers[access.id];
     check(observer?.version && observer.version === access.version, 401, 'Este link de observação foi substituído.');
     return observer;
   }
+
+  function observerAccess(state, token) {
+    const access = readTicket(token, ['observer','observer-session']);
+    const observer = observerAccount(state, access);
+    check(!observer.passwordHash || (access.role === 'observer-session' && access.passwordVersion === observer.passwordVersion),
+      401, 'Entre com a senha de observador.');
+    return observer;
+  }
+
+  const observerPasswordHash = (password, salt) => scryptSync(password,salt,32).toString('hex');
 
   function teamSession(state, token) {
     const data = readTicket(token, 'team-session');
@@ -767,8 +776,22 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
           check(clock() < accessClosesAt, 409, 'O acesso à Imersão foi encerrado.');
           const version = randomUUID();
           return send(200, await update(state => {
-            state.observers[email] = { name, version };
+            state.observers[email] = { ...state.observers[email], name, version };
             return { name, expires:accessClosesAt, token:accessLink('observer',email,version) };
+          }));
+        }
+        if (action === 'admin-observer-password') {
+          const email = stringField(body.email,254,'e-mail do observador').toLowerCase();
+          const password = stringField(body.password,128,'senha do observador');
+          const salt = randomUUID();
+          const passwordHash = observerPasswordHash(password,salt);
+          const passwordVersion = randomUUID();
+          return send(200, await update(state => {
+            const observer = state.observers[email];
+            check(observer?.version, 404, 'Observador não encontrado.');
+            Object.assign(observer,{ salt,passwordHash,passwordVersion });
+            delete observer.passwordFailures;
+            return { name:observer.name, expires:accessClosesAt, token:accessLink('observer',email,observer.version) };
           }));
         }
         if (action === 'admin-team-deliveries') {
@@ -1011,25 +1034,56 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
           return { submittedAt };
         }));
       }
+      if (action === 'observer-login') {
+        const invite = readTicket(token,'observer');
+        const observer = observerAccount(state,invite);
+        check(observer.passwordHash, 401, 'Este link está indisponível para acesso por senha.');
+        const password = stringField(body.password,128,'senha do observador');
+        const failures = observer.passwordFailures;
+        check(!(failures?.expires > clock() && failures.count >= maxFailedLogins), 429, 'Muitas tentativas. Aguarde 15 minutos.');
+        const valid = equalSecret(observerPasswordHash(password,observer.salt),observer.passwordHash);
+        const authenticated = await update(current => {
+          const account = observerAccount(current,invite);
+          check(account.passwordVersion === observer.passwordVersion, 401, 'A senha mudou. Tente novamente.');
+          const now = clock();
+          const attempts = account.passwordFailures?.expires > now ? account.passwordFailures : { count:0, expires:now + loginWindowMs };
+          check(attempts.count < maxFailedLogins, 429, 'Muitas tentativas. Aguarde 15 minutos.');
+          if (!valid) {
+            account.passwordFailures = { ...attempts, count:attempts.count + 1 };
+            return false;
+          }
+          if (!account.passwordFailures) return { unchanged:true, result:true };
+          delete account.passwordFailures;
+          return true;
+        });
+        check(authenticated, 401, 'Senha de observador inválida.');
+        return send(200, { token:ticket({
+          role:'observer-session', id:invite.id, version:invite.version, passwordVersion:observer.passwordVersion,
+          expires:Math.min(invite.expires,clock() + 8 * 3600_000),
+        }) });
+      }
       if (action === 'observer-status') {
         const observer = observerAccess(state, token);
-        return send(200, { role:'observer', readOnly:true, name:observer.name, missions:missions.map(({ id,title }) => ({ id,title })),
+        return send(200, { role:'observer', readOnly:true, name:observer.name, status:state.status, criteria,
+          missions:missions.map(({ id,title }) => ({ id,title })),
           teams:teamIds.filter(id => state.teams[id]?.members?.length).map(id => ({
-            id, members:state.teams[id].members.map(({ name }) => ({ name })),
+            id, members:state.teams[id].members.map(({ id,name }) => ({ id,name })),
             videos:videoViews(state,id).map(({ id,submittedAt,tools,toolUses,choices,checklist }) =>
               ({ id,submittedAt,tools,toolUses,choices,checklist })),
             presentation:presentationView(state,id),
           })),
         });
       }
-      if (action === 'reviewer-status' || action === 'reviewer-profile' || action === 'save-grade') {
+      if (action === 'reviewer-profile' || action === 'observer-profile') {
+        if (action === 'observer-profile') observerAccess(state, token);
+        else access(state, 'reviewer', token);
+        check(state.status !== 'preparacao', 403, 'Os perfis ficam disponíveis quando a banca abrir.');
+        const person = state.teams[team]?.members.find(member => member.id === body.memberId);
+        check(person, 404, 'Integrante não encontrado neste trio.');
+        return send(200, { profile:await reviewerProfile(person) });
+      }
+      if (action === 'reviewer-status' || action === 'save-grade') {
         const id = access(state, 'reviewer', token);
-        if (action === 'reviewer-profile') {
-          check(state.status !== 'preparacao', 403, 'Os perfis ficam disponíveis quando a banca abrir.');
-          const person = state.teams[team]?.members.find(member => member.id === body.memberId);
-          check(person, 404, 'Integrante não encontrado neste trio.');
-          return send(200, { profile:await reviewerProfile(person) });
-        }
         if (action === 'reviewer-status') {
           const visibleMissions = state.status === 'preparacao' ? releasedMissions(state,clock())
             : missions.map(mission => scheduledMission(state,mission));

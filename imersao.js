@@ -15,20 +15,20 @@
   const directRole = observer ? 'observer' : 'reviewer';
   const directToken = (rehearsal && params.get('role') === 'rehearsal-reviewer') ||
     (!preview && params.get('role') === directRole) ? params.get('acesso') : null;
-  let token = directToken || sessionStorage.getItem(tokenKey);
+  const observerSessionKey = 'imersao_2026_observer_session';
   if (directToken) {
-    sessionStorage.setItem(tokenKey, token);
+    if (observer && directToken !== sessionStorage.getItem(tokenKey)) sessionStorage.removeItem(observerSessionKey);
+    sessionStorage.setItem(tokenKey, directToken);
     history.replaceState(null, '', `?${search}`);
   }
+  const invite = sessionStorage.getItem(tokenKey);
+  let token = (observer && sessionStorage.getItem(observerSessionKey)) || invite;
   app.classList.add('imersao-reviewer');
-  const heading = observer ? 'Observação da Imersão' : 'Banca final da Imersão';
-  app.querySelector('.reviewer-eval-topbar strong').textContent = `Maratona de IA 2026 · ${heading}`;
-  if (observer) {
-    app.classList.add('imersao-observer');
-    app.querySelector('.reviewer-queue-title').textContent = 'TRIOS';
-    app.querySelector('.reviewer-eval-queue').setAttribute('aria-label','TRIOS');
-  }
-  app.querySelector('.intro-avaliacao p').textContent = 'Selecione uma nota de 1 a 4 para cada critério.';
+  if (observer) app.classList.add('imersao-observer');
+  app.querySelector('.reviewer-eval-topbar strong').textContent = 'Maratona de IA 2026 · Banca final da Imersão';
+  app.querySelector('.intro-avaliacao p').textContent = observer
+    ? 'Acesso de observador · Somente leitura.'
+    : 'Selecione uma nota de 1 a 4 para cada critério.';
   app.querySelector('#layoutSplit .parecer-box').hidden = true;
   app.querySelector('#layoutSplit .aval-progress-meta').hidden = true;
   for (const section of app.querySelectorAll('.aval-header-shell, #layoutSeq, #splitAttachmentWorkspace')) section.inert = true;
@@ -250,8 +250,7 @@
     return `<ul class="imersao-member-list" id="imersao-members-${team.id}">
       ${team.members.map(person => {
         const name = esc(Imersao.titleCase(person.name));
-        return observer ? `<li><span>${name}</span></li>` :
-          `<li><button type="button" data-action="profile" data-team="${team.id}"
+        return `<li><button type="button" data-action="profile" data-team="${team.id}"
           data-member="${esc(person.id)}" aria-haspopup="dialog" title="${name}"><span>${name}</span></button></li>`;
       }).join('')}
     </ul>`;
@@ -304,7 +303,7 @@
       return;
     }
     try {
-      const { profile } = await api(preview ? 'admin-preview-profile' : 'reviewer-profile',{ team:teamId, memberId });
+      const { profile } = await api(preview ? 'admin-preview-profile' : `${directRole}-profile`,{ team:teamId, memberId });
       if (body.isConnected) {
         const info = [profile.age ? `${profile.age} anos` : '', profile.gender, profile.course, profile.period].filter(Boolean);
         const institution = String(profile.institution || '').split(/\s+(?=\()/).filter(Boolean);
@@ -330,7 +329,7 @@
   function reviewerPage() {
     const teams = current?.teams || [];
     const team = teams.find(item => item.id === currentTeam) || teams[0];
-    const locked = current?.status !== 'aberta' || Boolean(current?.readOnly);
+    const locked = observer || current?.status !== 'aberta' || Boolean(current?.readOnly);
     const evidence = document.getElementById('avalGridSplit');
     const grade = document.getElementById('critGridSplit');
     const openForm = grade.querySelector('#imersaoGradeForm');
@@ -341,21 +340,29 @@
     const completed = assignments.filter(item => item.sheet).length;
     const percentage = assignments.length ? Math.round(100 * completed / assignments.length) : 0;
     const queueProgress = document.getElementById('reviewerQueueProgress');
-    queueProgress.hidden = observer;
-    queueProgress.textContent = team && !observer ? `${completed} de ${assignments.length} avaliados (${percentage}%)` : '';
+    queueProgress.textContent = team
+      ? observer ? `${assignments.length} TRIOS em consulta` : `${completed} de ${assignments.length} avaliados (${percentage}%)`
+      : '';
     document.getElementById('reviewerQueueList').innerHTML = teams.map(item => `<div class="imersao-queue-trio"><button type="button"
       class="reviewer-queue-item${item.id === team.id ? ' active' : ''}${item.sheet ? ' completed' : ''}"
       data-action="select-team" data-team="${item.id}" aria-expanded="${item.id === team.id}">
       <span class="reviewer-queue-status" aria-hidden="true">${item.sheet ? '✓' : ''}</span>
       <span class="reviewer-queue-name">${item.label ? esc(item.label.replace(/^Trio\b/i,'TRIO')) : `TRIO ${item.id}`}${item.sheet ? ' · Avaliado' : ''}</span>
     </button>${item.id === team.id ? memberList(item) : ''}</div>`).join('');
-    document.getElementById('footerBar').style.display = team && !locked ? 'flex' : 'none';
+    document.getElementById('footerBar').style.display = team && (!locked || observer) ? 'flex' : 'none';
     saveButton.disabled = !team || locked || saving;
-    nextButton.disabled = saving || !teams.some(item => !item.sheet && item.id !== team?.id);
+    nextButton.disabled = observer || saving || !teams.some(item => !item.sheet && item.id !== team?.id);
     if (!team) {
       const text = rehearsal ? disabledMessage || 'Abra o link da ficha de teste pelo painel da Imersão.' : preview ? 'Entre no painel para abrir a prévia da ficha.' :
         current ? (observer ? 'Os TRIOS ainda estão em preparação.' : 'A banca ainda está em preparação.') : 'Abra o link individual enviado pela organização.';
-      evidence.innerHTML = `<p class="goup-loading-state">${text}</p>`;
+      evidence.innerHTML = observer && invite && !token ? `<form id="imersaoObserverLogin" class="admin-access-card">
+        <h2 class="admin-access-title">Acesso de observador</h2>
+        <label class="admin-access-field-label">Senha de observador
+          <input class="admin-access-field" type="password" name="password" required maxlength="128" autocomplete="current-password">
+        </label>
+        <p class="auth-error" role="alert"></p>
+        <div class="admin-access-actions"><button class="btn admin-access-submit" type="submit">Entrar</button></div>
+      </form>` : `<p class="goup-loading-state">${text}</p>`;
       grade.innerHTML = '';
       return;
     }
@@ -370,7 +377,6 @@
         ${deliveryCard(team.id,'apresentacao','Apresentação final',presentationAction,presentationStatus)}
       </section>
     </div>`;
-    if (observer) return;
     const draft = locked ? null : drafts[team.id];
     if (draft && openForm?.dataset.team === team.id && openForm.dataset.locked === 'false') {
       updateGradeStatus(team);
@@ -389,7 +395,7 @@
         ${team.sheet?.points && !locked ? '<p class="workshop-evidence-sub">Ficha da escala anterior. Para editar, escolha as novas notas.</p>' : ''}
         <div class="parecer-box"><label for="imersaoGradeComment">Observação opcional</label>
           <textarea id="imersaoGradeComment" name="comment" maxlength="1600" ${locked ? 'disabled' : ''}>${esc(draft ? draft.comment : team.sheet?.comment)}</textarea></div>
-        ${current.readOnly ? '<p>Ficha de teste disponível para consulta.</p>' : locked ? '<p>A banca foi encerrada.</p>' : ''}
+        ${observer ? '' : current.readOnly ? '<p>Ficha de teste disponível para consulta.</p>' : locked ? '<p>A banca foi encerrada.</p>' : ''}
       </form>`;
     updateGradeStatus(team);
   }
@@ -449,10 +455,10 @@
           return;
         }
         if (error.status !== 401) throw error;
-        sessionStorage.removeItem(tokenKey);
+        sessionStorage.removeItem(observer ? observerSessionKey : tokenKey);
         token = null;
         current = null;
-        notify(error.message);
+        if (!observer) notify(error.message);
       }
     }
     if (!previous || !current || JSON.stringify(previous) !== JSON.stringify(current)) reviewerPage();
@@ -486,9 +492,23 @@
 
   app.addEventListener('submit', async event => {
     const form = event.target;
+    if (form.id === 'imersaoObserverLogin') {
+      event.preventDefault();
+      const button = form.querySelector('button');
+      button.disabled = true;
+      try {
+        const session = await api('observer-login',{ token:invite, password:new FormData(form).get('password') });
+        token = session.token;
+        sessionStorage.setItem(observerSessionKey,token);
+        await refresh();
+      } catch (error) {
+        form.querySelector('[role=alert]').textContent = error.message;
+      } finally { button.disabled = false; }
+      return;
+    }
     if (form.id !== 'imersaoGradeForm') return;
     event.preventDefault();
-    if (saving || current?.readOnly || current?.status !== 'aberta') return;
+    if (observer || saving || current?.readOnly || current?.status !== 'aberta') return;
     saving = true;
     saveButton.disabled = nextButton.disabled = form.inert = true;
     const fields = new FormData(form);
