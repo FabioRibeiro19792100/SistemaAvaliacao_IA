@@ -43,6 +43,7 @@ window.Imersao = {
   link(role, token, reviewerId, runId) {
     const isTeam = role === 'team' || role === 'rehearsal-team';
     const url = new URL(isTeam ? './imersao.html?area=trio' : './avaliacao.html?etapa=imersao-parecerista', location.href);
+    if (role === 'observer') url.searchParams.set('observador','1');
     if (role.startsWith('rehearsal-')) url.searchParams.set('teste','mastertech');
     if (role.startsWith('rehearsal-') && runId) url.searchParams.set('ensaio',runId);
     if (role === 'rehearsal-reviewer' && reviewerId) url.searchParams.set('parecerista',reviewerId);

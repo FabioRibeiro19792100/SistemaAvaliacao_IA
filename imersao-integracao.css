@@ -77,11 +77,13 @@
 }
 .imersao-team-evidence{display:grid;gap:14px}
 .imersao-team-evidence h2{margin:0;color:#241440;font-size:20px;line-height:1.25}
-.imersao-presentation,.imersao-mission>header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 12px;padding:13px 16px}
-.imersao-presentation{background:#F7F3FF;border:1px solid #E6DDF5}
+.imersao-mission>header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 12px;padding:13px 16px}
 .imersao-mission{min-width:0;border:1px solid #E6E2F2;background:#fff}
-.imersao-mission>header p,.imersao-presentation p{margin:4px 0 0;color:#655873;font-size:12px;line-height:1.35}
+.imersao-mission-toggle{display:inline-flex;align-items:center;gap:8px;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;text-transform:uppercase;cursor:pointer}
+.imersao-mission-toggle::before{content:"+";display:inline-grid;place-items:center;width:22px;height:22px;border:1px solid #E6E2F2;color:#623DD7;line-height:1}
+.imersao-mission-toggle[aria-expanded="true"]::before{content:"−"}
 .imersao-delivery{display:grid;gap:14px;padding:14px 16px 16px;border-top:1px solid #F0EDF4}
+.imersao-delivery[hidden]{display:none}
 .imersao-tool-uses{display:grid;gap:8px;margin:8px 0 0}
 .imersao-tool-uses div{display:grid;gap:2px}
 .imersao-tool-uses div+div{border-top:1px solid #F0EDF4;padding-top:8px}
@@ -90,6 +92,7 @@
 .imersao-player{display:block;width:100%;max-height:52vh;background:#130e20}
 .imersao-delivery-dialog{
   --player-height:min(calc(100dvh - 182px),850px);
+  --player-ratio:9 / 16;
   width:min(calc(100% - 32px),980px);
   max-width:none;
   max-height:calc(100dvh - 32px);
@@ -103,20 +106,32 @@
   box-shadow:0 16px 48px rgba(21,12,39,.2);
   overflow:auto;
 }
+.imersao-delivery-dialog.is-landscape{--player-ratio:16 / 9}
 .imersao-delivery-dialog::backdrop{background:rgba(21,12,39,.54)}
 .imersao-delivery-head{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 18px;background:#fff;border-bottom:1px solid #E6E2F2}
 .imersao-delivery-head h2{margin:0;font-size:19px;line-height:1.25}
+.imersao-delivery-dialog .imersao-delivery-head h2{text-transform:uppercase}
 .imersao-delivery-head .imersao-media-action{width:36px;padding:0;font-size:22px}
 .imersao-delivery-layout{display:grid;grid-template-columns:minmax(200px,calc(var(--player-height) * .5625)) minmax(0,1fr);gap:20px;align-items:start;padding:18px}
+@media(min-width:641px){
+  .imersao-delivery-dialog.is-landscape .imersao-delivery-layout{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}
+}
 .imersao-delivery-media{display:grid;gap:8px;justify-items:start;min-width:0;color:#514564}
-.imersao-delivery-media :is(iframe,video){display:block;width:100%;aspect-ratio:9 / 16;max-height:none;border:0;background:#130e20;object-fit:contain}
+.imersao-delivery-media :is(iframe,video){display:block;width:100%;aspect-ratio:var(--player-ratio);max-height:none;border:0;background:#130e20;object-fit:contain}
 .imersao-delivery-media [role=status]:empty{display:none}
 .imersao-delivery-answers{border:1px solid #E6E2F2;max-height:var(--player-height);overflow:auto}
 @media(max-width:640px){
   .imersao-delivery-dialog{width:calc(100% - 20px);max-height:calc(100dvh - 20px)}
   .imersao-delivery-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;padding:12px}
   .imersao-delivery-media :is(iframe,video){width:min(100%,max(200px,calc(var(--player-height) * .5625)));justify-self:center}
+  .imersao-delivery-dialog.is-landscape .imersao-delivery-media :is(iframe,video){width:100%}
   .imersao-delivery-answers{max-height:none;overflow:visible}
+}
+#view-avaliacao.imersao-reviewer.imersao-observer .avaliacao-panel,
+#view-avaliacao.imersao-reviewer.imersao-observer #reviewerQueueProgress{display:none}
+#view-avaliacao.imersao-reviewer.imersao-observer .imersao-member-list li>span{display:block;padding:6px var(--queue-pad) 6px calc(var(--queue-pad) + var(--queue-status) + var(--queue-gap) + var(--queue-edge));color:#584671;font-size:13px;line-height:1.4}
+@media(min-width:901px){
+  #view-avaliacao.reviewer-direct-mode.imersao-observer .aval-split-grid{grid-template-columns:290px minmax(0,1fr)}
 }
 #view-avaliacao.imersao-reviewer #layoutSplit .imersao-review-content { display:block }
 #view-avaliacao.imersao-reviewer.reviewer-direct-mode .reviewer-eval-topbar{gap:14px}

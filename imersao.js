@@ -4,22 +4,30 @@
   if (search.get('etapa') !== 'imersao-parecerista') return;
   const rehearsal = search.get('teste') === 'mastertech';
   const preview = rehearsal || search.get('previa') === '1';
+  const observer = !preview && search.get('observador') === '1';
   const params = new URLSearchParams(location.hash.slice(1));
   const app = document.getElementById('view-avaliacao');
   const testReviewerId = search.get('parecerista');
   const runId = rehearsal ? search.get('ensaio') : null;
   const testSuffix = runId ? `:${runId}` : /^[2-6]$/.test(testReviewerId) ? `_${testReviewerId}` : '';
   const tokenKey = rehearsal ? `imersao_rehearsal_reviewer${testSuffix}`
-    : preview ? 'imersao_2026_admin' : 'imersao_2026_reviewer';
+    : preview ? 'imersao_2026_admin' : observer ? 'imersao_2026_observer' : 'imersao_2026_reviewer';
+  const directRole = observer ? 'observer' : 'reviewer';
   const directToken = (rehearsal && params.get('role') === 'rehearsal-reviewer') ||
-    (!preview && params.get('role') === 'reviewer') ? params.get('acesso') : null;
+    (!preview && params.get('role') === directRole) ? params.get('acesso') : null;
   let token = directToken || sessionStorage.getItem(tokenKey);
   if (directToken) {
     sessionStorage.setItem(tokenKey, token);
     history.replaceState(null, '', `?${search}`);
   }
   app.classList.add('imersao-reviewer');
-  app.querySelector('.reviewer-eval-topbar strong').textContent = 'Maratona de IA 2026 · Banca final da Imersão';
+  const heading = observer ? 'Observação da Imersão' : 'Banca final da Imersão';
+  app.querySelector('.reviewer-eval-topbar strong').textContent = `Maratona de IA 2026 · ${heading}`;
+  if (observer) {
+    app.classList.add('imersao-observer');
+    app.querySelector('.reviewer-queue-title').textContent = 'TRIOS';
+    app.querySelector('.reviewer-eval-queue').setAttribute('aria-label','TRIOS');
+  }
   app.querySelector('.intro-avaliacao p').textContent = 'Selecione uma nota de 1 a 4 para cada critério.';
   app.querySelector('#layoutSplit .parecer-box').hidden = true;
   app.querySelector('#layoutSplit .aval-progress-meta').hidden = true;
@@ -43,6 +51,7 @@
   let currentTeam = rehearsal ? 'mastertech' : '1';
   let refreshTask;
   let saving = false;
+  const expandedDeliveries = new Set();
   const draftKey = `${tokenKey}:draft:${token?.split('.')[1] || ''}:${search.get('parecerista') || ''}`;
   let drafts = {};
   try { drafts = JSON.parse(sessionStorage.getItem(draftKey)) || {}; } catch {}
@@ -83,19 +92,26 @@
     return video;
   }
 
+  function deliveryCard(team, id, title, action, contents) {
+    const key = `${team}:${id}`;
+    const detailId = `imersao-respostas-${team}-${id}`;
+    const expanded = expandedDeliveries.has(key);
+    return `<article class="imersao-mission" data-mission="${id}">
+      <header><h3><button type="button" class="imersao-mission-toggle" data-action="toggle-delivery" data-key="${key}"
+        aria-controls="${detailId}" aria-expanded="${expanded}">${esc(title)}</button></h3>${action}</header>
+      <div id="${detailId}" class="imersao-delivery" ${expanded ? '' : 'hidden'}>${contents}</div></article>`;
+  }
+
   function videoCard(video, team) {
     const mission = current.missions.find(item => item.id === video.id);
     const action = !video.submittedAt ? '<button type="button" class="imersao-media-action" disabled><i class="ti ti-player-play" aria-hidden="true"></i>Vídeo pendente</button>'
       : `<button type="button" class="imersao-media-action" data-action="play" data-team="${team}" data-mission="${video.id}" aria-haspopup="dialog"><i class="ti ti-player-play" aria-hidden="true"></i>Ver vídeo</button>`;
-    return `<article class="imersao-mission" data-mission="${video.id}">
-      <header><div><h3>${esc(mission?.title)}</h3>${video.submittedBy ? `<p>${esc(video.submittedBy)}</p>` : ''}</div>
-        ${action}</header>
-      <div class="imersao-delivery">${deliveryAnswers(video)}${accessibilityStatus(video)}</div></article>`;
+    return deliveryCard(team,video.id,mission?.title,action,deliveryAnswers(video) + accessibilityStatus(video));
   }
 
   function accessibilityStatus(delivery) {
     return delivery.checklist === true
-      ? '<span class="imersao-accessibility-confirmed"><i class="ti ti-check" aria-hidden="true"></i>Acessibilidade confirmada pelo trio</span>'
+      ? '<span class="imersao-accessibility-confirmed"><i class="ti ti-check" aria-hidden="true"></i>Acessibilidade confirmada pelo TRIO</span>'
       : '';
   }
 
@@ -166,6 +182,7 @@
     const delivery = team?.videos.find(video => video.id === missionId);
     if (!delivery?.submittedAt || deliveryDialog.open) return;
     clearDeliveryPlayer();
+    deliveryDialog.classList.toggle('is-landscape', missionId === 'campanha');
     const title = current.missions.find(item => item.id === missionId).title;
     deliveryDialog.innerHTML = `<header class="imersao-delivery-head">
       <h2 id="imersaoDeliveryTitle">${esc(title)}</h2>
@@ -186,7 +203,7 @@
       const driveVideo = imersaoDriveFileUrl(delivery.url);
       const action = rehearsal ? 'rehearsal-play-video' : 'play-video';
       const url = driveVideo || !delivery.url ? (await api(action, {
-        team:teamId, role:preview ? 'admin' : 'reviewer', missionId, inline:Boolean(driveVideo),
+        team:teamId, role:preview ? 'admin' : directRole, missionId, inline:Boolean(driveVideo),
       })).url : delivery.url;
       if (!slot.isConnected || !deliveryDialog.open) return;
       const id = imersaoYoutubeVideoId(url);
@@ -222,8 +239,12 @@
 
   function memberList(team) {
     return `<ul class="imersao-member-list" id="imersao-members-${team.id}">
-      ${team.members.map(person => `<li><button type="button" data-action="profile" data-team="${team.id}"
-        data-member="${esc(person.id)}" aria-haspopup="dialog" title="${esc(Imersao.titleCase(person.name))}"><span>${esc(Imersao.titleCase(person.name))}</span></button></li>`).join('')}
+      ${team.members.map(person => {
+        const name = esc(Imersao.titleCase(person.name));
+        return observer ? `<li><span>${name}</span></li>` :
+          `<li><button type="button" data-action="profile" data-team="${team.id}"
+          data-member="${esc(person.id)}" aria-haspopup="dialog" title="${name}"><span>${name}</span></button></li>`;
+      }).join('')}
     </ul>`;
   }
 
@@ -270,7 +291,7 @@
     drawer.showModal();
     const body = drawer.querySelector('.results-drawer-body');
     if (teamId === 'mastertech') {
-      body.textContent = runId ? 'Participante do ensaio da Imersão.' : 'Integrante fictício do trio de teste da Mastertech.';
+      body.textContent = runId ? 'Participante do ensaio da Imersão.' : 'Integrante fictício do TRIO de teste da Mastertech.';
       return;
     }
     try {
@@ -310,33 +331,37 @@
     const assignments = rehearsal ? teams : teams.filter(item => item.id !== 'mastertech');
     const completed = assignments.filter(item => item.sheet).length;
     const percentage = assignments.length ? Math.round(100 * completed / assignments.length) : 0;
-    document.getElementById('reviewerQueueProgress').textContent = team ? `${completed} de ${assignments.length} avaliados (${percentage}%)` : '';
+    const queueProgress = document.getElementById('reviewerQueueProgress');
+    queueProgress.hidden = observer;
+    queueProgress.textContent = team && !observer ? `${completed} de ${assignments.length} avaliados (${percentage}%)` : '';
     document.getElementById('reviewerQueueList').innerHTML = teams.map(item => `<div class="imersao-queue-trio"><button type="button"
       class="reviewer-queue-item${item.id === team.id ? ' active' : ''}${item.sheet ? ' completed' : ''}"
       data-action="select-team" data-team="${item.id}" aria-expanded="${item.id === team.id}">
       <span class="reviewer-queue-status" aria-hidden="true">${item.sheet ? '✓' : ''}</span>
-      <span class="reviewer-queue-name">${item.label ? esc(item.label) : `Trio ${item.id}`}${item.sheet ? ' · Avaliado' : ''}</span>
+      <span class="reviewer-queue-name">${item.label ? esc(item.label.replace(/^Trio\b/i,'TRIO')) : `TRIO ${item.id}`}${item.sheet ? ' · Avaliado' : ''}</span>
     </button>${item.id === team.id ? memberList(item) : ''}</div>`).join('');
     document.getElementById('footerBar').style.display = team && !locked ? 'flex' : 'none';
     saveButton.disabled = !team || locked || saving;
     nextButton.disabled = saving || !teams.some(item => !item.sheet && item.id !== team?.id);
     if (!team) {
       const text = rehearsal ? disabledMessage || 'Abra o link da ficha de teste pelo painel da Imersão.' : preview ? 'Entre no painel para abrir a prévia da ficha.' :
-        current ? 'A banca ainda está em preparação.' : 'Abra o link individual enviado pela organização.';
+        current ? (observer ? 'Os TRIOS ainda estão em preparação.' : 'A banca ainda está em preparação.') : 'Abra o link individual enviado pela organização.';
       evidence.innerHTML = `<p class="goup-loading-state">${text}</p>`;
       grade.innerHTML = '';
       return;
     }
+    const presentationAction = mediaLink(team.presentation?.url,'Abrir apresentação','ti-presentation') ||
+      '<button type="button" class="imersao-media-action" disabled><i class="ti ti-presentation" aria-hidden="true"></i>Apresentação pendente</button>';
+    const presentationStatus = team.presentation?.submittedAt
+      ? `<p>Enviada em ${esc(date(team.presentation.submittedAt))}</p>` : '<p class="imersao-pending">Aguardando envio.</p>';
     evidence.innerHTML = `<div class="imersao-review-content">
       <section class="imersao-team-evidence" aria-labelledby="imersao-deliveries">
-        <h2 id="imersao-deliveries">Entregas do trio</h2>
+        <h2 id="imersao-deliveries">Entregas do TRIO</h2>
         ${team.videos.map(video => videoCard(video,team.id)).join('')}
-        <div class="imersao-presentation"><div><h3>Apresentação final</h3>
-          ${team.presentation?.submittedBy ? `<p>${esc(team.presentation.submittedBy)} · ${esc(date(team.presentation.submittedAt))}</p>` : ''}</div>
-          ${mediaLink(team.presentation?.url,'Abrir apresentação','ti-presentation') ||
-            '<button type="button" class="imersao-media-action" disabled><i class="ti ti-presentation" aria-hidden="true"></i>Apresentação pendente</button>'}</div>
+        ${deliveryCard(team.id,'apresentacao','Apresentação final',presentationAction,presentationStatus)}
       </section>
     </div>`;
+    if (observer) return;
     const draft = locked ? null : drafts[team.id];
     if (draft && openForm?.dataset.team === team.id && openForm.dataset.locked === 'false') {
       updateGradeStatus(team);
@@ -387,7 +412,8 @@
     const previous = current;
     if (token) {
       try {
-        const data = await api(rehearsal ? 'rehearsal-reviewer' : preview ? 'admin-status' : 'reviewer-status');
+        const action = rehearsal ? 'rehearsal-reviewer' : preview ? 'admin-status' : `${directRole}-status`;
+        const data = await api(action);
         disabledMessage = '';
         if (preview && !rehearsal) {
           const reviewer = data.reviewers.find(item => item.id === search.get('parecerista'));
@@ -436,6 +462,15 @@
     if (!button) return;
     const { action, team, mission, member } = button.dataset;
     if (action === 'select-team') return selectTeam(team);
+    if (action === 'toggle-delivery') {
+      const detail = document.getElementById(button.getAttribute('aria-controls'));
+      const expanded = detail.hidden;
+      detail.hidden = !expanded;
+      button.setAttribute('aria-expanded',String(expanded));
+      if (expanded) expandedDeliveries.add(button.dataset.key);
+      else expandedDeliveries.delete(button.dataset.key);
+      return;
+    }
     if (action === 'profile') return showProfile(team,member);
     if (action === 'play') return openDelivery(team,mission);
   });
@@ -463,7 +498,7 @@
       delete drafts[team];
       persistDrafts();
       reviewerPage();
-      notify(testTeam ? 'Avaliação de teste registrada.' : preview ? 'Nota preenchida na prévia.' : `Avaliação do Trio ${team} registrada.`);
+      notify(testTeam ? 'Avaliação de teste registrada.' : preview ? 'Nota preenchida na prévia.' : `Avaliação do TRIO ${team} registrada.`);
     } catch(error) {
       notify(error.message);
       reload = team === 'mastertech' && error.status === 403;

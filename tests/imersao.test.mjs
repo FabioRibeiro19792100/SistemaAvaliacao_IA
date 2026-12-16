@@ -495,10 +495,30 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   assert.equal(savedPitch.url, 'https://example.test/apresentacao');
   assert.equal(savedPitch.submittedBy, roster[0].lider);
 
+  ({ token } = await call('admin-login', { password }));
+  const observerProfile = { name:'Observador de teste', email:'observador@example.test' };
+  await call('admin-observer-link', { ...observerProfile, ...viewer }, 401);
+  const priorObserver = await call('admin-observer-link', admin(observerProfile));
+  const observer = await call('admin-observer-link', admin(observerProfile));
+  await call('observer-status', priorObserver, 401);
+  const observation = await call('observer-status', observer);
+  assert.equal(observation.name, observerProfile.name);
+  assert.equal(observation.teams.length, 5);
+  assert.equal(observation.teams[0].videos[0].choices, 'Decisão de teste');
+  assert.deepEqual(Object.keys(observation.teams[0].members[0]), ['name']);
+  assert.ok(!('sheet' in observation.teams[0]) && !('url' in observation.teams[0].videos[0]));
+  assert.equal((await call('admin-status', admin())).reviewers.length, 6);
+  assert.match((await call('play-video', { ...observer, role:'observer', team:'1', missionId:'campanha' })).url, /token=player$/);
+  await call('play-video', { ...observer, role:'observer', team:'mastertech', missionId:'campanha' }, 401);
+  await call('reviewer-profile', { ...observer, team:'1', memberId:'1' }, 401);
+  await call('reviewer-status', observer, 401);
+  await call('admin-status', observer, 401);
+
   now = Date.parse('2026-12-18T10:30:00-03:00');
   ({ token } = await call('admin-login', { password }));
   await call('admin-banca', admin({ open:true }), 409);
   await call('admin-banca', admin({ open:true, rulesConfirmed:true }));
+  await call('save-grade', { ...observer, team:'1', scores:[4,4,4,4,4] }, 401);
   await call('admin-stage-schedule',admin({ missionId:'apresentacao', opensAt:'2026-12-18T11:00' }),409);
   await call('save-grade', { token:reviewers[0].link, team:'1', points:[56,0,0,0,0] }, 400);
   await call('save-grade', { token:reviewers[0].link, team:'1', scores:[5,2,2,2,2] }, 400);

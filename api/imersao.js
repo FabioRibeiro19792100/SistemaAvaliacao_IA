@@ -53,7 +53,7 @@ function check(condition, status, message) {
 
 function initialState(saved) {
   return {
-    teams:{}, reviewers:{}, materials:{}, submissions:{}, presentations:{}, overrides:{}, grades:{}, teamLoginFailures:{},
+    teams:{}, reviewers:{}, observers:{}, materials:{}, submissions:{}, presentations:{}, overrides:{}, grades:{}, teamLoginFailures:{},
     status:'preparacao', ...saved,
   };
 }
@@ -420,6 +420,13 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
     return data.id;
   }
 
+  function observerAccess(state, token) {
+    const access = readTicket(token, 'observer');
+    const observer = state.observers[access.id];
+    check(observer?.version && observer.version === access.version, 401, 'Este link de observação foi substituído.');
+    return observer;
+  }
+
   function teamSession(state, token) {
     const data = readTicket(token, 'team-session');
     const team = state.teams[data.id];
@@ -753,6 +760,17 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
           const [{ state }, { state:test }] = await Promise.all([load(),load(rehearsalEvent)]);
           return send(200, { ...adminView(state), ...rehearsalAdminView(test) });
         }
+        if (action === 'admin-observer-link') {
+          const name = stringField(body.name,120,'nome do observador');
+          const email = stringField(body.email,254,'e-mail do observador').toLowerCase();
+          check(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email), 400, 'Informe um e-mail válido.');
+          check(clock() < accessClosesAt, 409, 'O acesso à Imersão foi encerrado.');
+          const version = randomUUID();
+          return send(200, await update(state => {
+            state.observers[email] = { name, version };
+            return { name, expires:accessClosesAt, token:accessLink('observer',email,version) };
+          }));
+        }
         if (action === 'admin-team-deliveries') {
           const isTestTeam = team === rehearsalTeam.id;
           check(isTestTeam || teamIds.includes(team), 400, 'Trio inválido.');
@@ -993,6 +1011,17 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
           return { submittedAt };
         }));
       }
+      if (action === 'observer-status') {
+        const observer = observerAccess(state, token);
+        return send(200, { role:'observer', readOnly:true, name:observer.name, missions:missions.map(({ id,title }) => ({ id,title })),
+          teams:teamIds.filter(id => state.teams[id]?.members?.length).map(id => ({
+            id, members:state.teams[id].members.map(({ name }) => ({ name })),
+            videos:videoViews(state,id).map(({ id,submittedAt,tools,toolUses,choices,checklist }) =>
+              ({ id,submittedAt,tools,toolUses,choices,checklist })),
+            presentation:presentationView(state,id),
+          })),
+        });
+      }
       if (action === 'reviewer-status' || action === 'reviewer-profile' || action === 'save-grade') {
         const id = access(state, 'reviewer', token);
         if (action === 'reviewer-profile') {
@@ -1030,6 +1059,10 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
           check(state.submissions[`${team}:${mission.id}`] || clock() >= Date.parse(scheduledMission(state,mission).opensAt),
             409, 'A missão ainda não foi aberta.');
         }
+        else if (body.role === 'observer') {
+          observerAccess(state, token);
+          check(clock() >= Date.parse(scheduledMission(state,mission).opensAt), 403, 'A missão ainda não foi aberta.');
+        }
         else {
           access(state, 'reviewer', token);
           check(state.status !== 'preparacao', 403, 'Os vídeos ficarão disponíveis quando a banca abrir.');
@@ -1041,7 +1074,7 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
           video = rehearsalScope(test).videos?.[mission.id];
         }
         check(video, 404, 'O vídeo ainda não foi enviado.');
-        if (body.inline && driveFileUrl(video.url)) return send(200, await prepareDrivePlayback(req,video,team));
+        if ((body.inline || body.role === 'observer') && driveFileUrl(video.url)) return send(200, await prepareDrivePlayback(req,video,team));
         if (video.url) return send(200, { url:video.url });
         const signed = await upstream(`/storage/v1/object/sign/${bucket}/${video.path}`, {
           method:'POST', body:JSON.stringify({ expiresIn:1800 }),
