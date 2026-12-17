@@ -659,6 +659,21 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   assert.ok(sharedFinalResults.teams.every(team => !('reviews' in team) && !('hasVideo' in team)));
   assert.deepEqual(sharedFinalResults.teams.map(({rank,totalPoints,criterionPoints}) => [rank,totalPoints,criterionPoints]),
     finalResults.teams.map(({rank,totalPoints,criterionPoints}) => [rank,totalPoints,criterionPoints]));
+  const newResultsPassword = 'nova-consulta-qa';
+  await call('admin-results-password', { ...finalViewer, password:newResultsPassword }, 401);
+  await call('admin-results-password', admin({ password }), 400);
+  await call('admin-results-password', admin({ password:'qa-visualizacao-geral' }), 400);
+  assert.deepEqual(await call('admin-results-password', admin({ password:newResultsPassword })), { configured:true });
+  await call('final-results-login', { password:resultsPassword, shared:true }, 401);
+  await call('final-results', finalViewer, 401);
+  await call('admin-login', { password:newResultsPassword }, 401);
+  const newFinalViewer = await call('final-results-login', { password:newResultsPassword, shared:true });
+  await call('admin-status', newFinalViewer, 401);
+  await call('admin-final-results', newFinalViewer, 401);
+  assert.deepEqual(await call('final-results', newFinalViewer), sharedFinalResults);
+  const revisionAfterPassword = row.revision;
+  await call('admin-results-password', admin({ password:newResultsPassword }));
+  assert.equal(row.revision, revisionAfterPassword);
   assert.deepEqual(finalResults.teams[1].members,[{ id:'1', name:expandedName },...teams[0].members.slice(1)]);
   assert.equal(finalResults.rehearsal.total,16 / 6);
   const view = await call('reviewer-status', { token:reviewers[0].link });

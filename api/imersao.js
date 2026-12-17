@@ -196,16 +196,16 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
   const rehearsalEvent = '/rest/v1/imersao_2026?environment=eq.homolog';
   const storage = `${url}/storage/v1`;
   const sign = payload => createHmac('sha256', secret).update(payload).digest('base64url');
-  function signAccess(payload, role) {
-    const password = role === 'admin' ? adminKey : role === 'results-viewer' ? resultsPassword : null;
+  function signAccess(payload, role, resultsKey) {
+    const password = role === 'admin' ? adminKey : role === 'results-viewer' ? resultsKey : null;
     return password ? createHmac('sha256',secret).update(role).update('\0').update(password).update('\0').update(payload).digest('base64url')
       : sign(payload);
   }
-  const ticket = data => {
+  const ticket = (data, resultsKey) => {
     const payload = Buffer.from(JSON.stringify({ ...data, environment })).toString('base64url');
-    return `${payload}.${signAccess(payload,data.role)}`;
+    return `${payload}.${signAccess(payload,data.role,resultsKey)}`;
   };
-  function readTicket(value, role) {
+  function readTicket(value, role, resultsKey) {
     const parts = typeof value === 'string' ? value.split('.') : [];
     check(parts.length === 2 && parts[0].length <= 4096, 401, 'Acesso à Imersão inválido.');
     let data;
@@ -213,7 +213,7 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
     catch { throw new RequestError(401, 'Acesso à Imersão inválido.'); }
     const allowedRoles = Array.isArray(role) ? role : [role];
     check(data?.environment === environment && allowedRoles.includes(data.role) && data.expires > clock() &&
-      equalSecret(parts[1],signAccess(parts[0],data.role)), 401, 'Acesso à Imersão expirado ou inválido.');
+      equalSecret(parts[1],signAccess(parts[0],data.role,resultsKey)), 401, 'Acesso à Imersão expirado ou inválido.');
     return data;
   }
 
@@ -446,7 +446,8 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
     return { observer, session:access };
   }
 
-  const observerPasswordHash = (password, salt) => scryptSync(password,salt,32).toString('hex');
+  const passwordHash = (password, salt) => scryptSync(password,salt,32).toString('hex');
+  const resultsSigningKey = state => state.resultsAccess?.digest || (canShareResults ? resultsPassword : null);
 
   function teamSession(state, token) {
     const data = readTicket(token, 'team-session');
@@ -766,20 +767,45 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
         if (!body.shared && equalSecret(body.password,adminKey)) {
           return send(200, { token:ticket({ role:'admin',expires }), scope:'admin' });
         }
-        check(canShareResults, 503, 'A senha de consulta do resultado ainda precisa ser configurada.');
-        check(equalSecret(body.password,resultsPassword), 401, 'Senha de acesso ao resultado inválida.');
-        return send(200, { token:ticket({ role:'results-viewer',expires }), scope:'results' });
+        const { state } = await load();
+        const signingKey = resultsSigningKey(state);
+        check(signingKey, 503, 'A senha de consulta do resultado ainda precisa ser configurada.');
+        const password = body.password;
+        check(typeof password === 'string' && password.length <= 128 &&
+          !equalSecret(password,adminKey) && !equalSecret(password,env.SYSTEM_VIEWER_PASSWORD),
+          401, 'Senha de acesso ao resultado inválida.');
+        const configured = state.resultsAccess;
+        const provided = configured ? passwordHash(password,configured.salt) : password;
+        check(equalSecret(provided,signingKey), 401, 'Senha de acesso ao resultado inválida.');
+        return send(200, { token:ticket({ role:'results-viewer',expires },signingKey), scope:'results' });
       }
       if (action === 'final-results') {
-        check(canShareResults, 503, 'A consulta do resultado está indisponível.');
-        readTicket(token,'results-viewer');
-        return send(200, await finalResults((await load()).state,false));
+        const { state } = await load();
+        const signingKey = resultsSigningKey(state);
+        check(signingKey, 503, 'A consulta do resultado está indisponível.');
+        readTicket(token,'results-viewer',signingKey);
+        return send(200, await finalResults(state,false));
       }
       if (typeof action === 'string' && action.startsWith('admin-')) {
         readTicket(token, 'admin');
         if (action === 'admin-status') {
           const [{ state }, { state:test }] = await Promise.all([load(),load(rehearsalEvent)]);
           return send(200, { ...adminView(state), ...rehearsalAdminView(test) });
+        }
+        if (action === 'admin-results-password') {
+          const password = stringField(body.password,128,'senha de consulta');
+          check(!equalSecret(password,adminKey) && !equalSecret(password,env.SYSTEM_VIEWER_PASSWORD),
+            400, 'Use uma senha exclusiva para a consulta do resultado.');
+          const salt = randomUUID();
+          const digest = passwordHash(password,salt);
+          return send(200, await update(state => {
+            const previous = state.resultsAccess;
+            if (previous && equalSecret(passwordHash(password,previous.salt),previous.digest)) {
+              return { unchanged:true, result:{ configured:true } };
+            }
+            state.resultsAccess = { salt,digest };
+            return { configured:true };
+          }));
         }
         if (action === 'admin-observer-link') {
           const name = stringField(body.name,120,'nome do observador');
@@ -796,12 +822,12 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
           const email = stringField(body.email,254,'e-mail do observador').toLowerCase();
           const password = stringField(body.password,128,'senha do observador');
           const salt = randomUUID();
-          const passwordHash = observerPasswordHash(password,salt);
+          const digest = passwordHash(password,salt);
           const passwordVersion = randomUUID();
           return send(200, await update(state => {
             const observer = state.observers[email];
             check(observer?.version, 404, 'Observador não encontrado.');
-            Object.assign(observer,{ salt,passwordHash,passwordVersion });
+            Object.assign(observer,{ salt,passwordHash:digest,passwordVersion });
             delete observer.passwordFailures;
             return { name:observer.name, expires:accessClosesAt, token:accessLink('observer',email,observer.version) };
           }));
@@ -1060,7 +1086,7 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
         const password = stringField(body.password,128,'senha do observador');
         const failures = observer.passwordFailures;
         check(!(failures?.expires > clock() && failures.count >= maxFailedLogins), 429, 'Muitas tentativas. Aguarde 15 minutos.');
-        const valid = equalSecret(observerPasswordHash(password,observer.salt),observer.passwordHash);
+        const valid = equalSecret(passwordHash(password,observer.salt),observer.passwordHash);
         const authenticated = await update(current => {
           const account = observerAccount(current,invite);
           check(account.passwordVersion === observer.passwordVersion, 401, 'A senha mudou. Tente novamente.');
