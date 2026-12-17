@@ -122,18 +122,21 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   const password = 'qaSenha';
   const secret = 'segredo-de-teste-exclusivo-de-integracao';
   const resultsPassword = 'qa-consulta-imersao';
-  const handler = imersao.makeHandler({
+  const testEnv = {
     SUPABASE_URL:'https://example.test', SUPABASE_SECRET_KEY:'sb_secret_example',
     SYSTEM_ADMIN_PASSWORD:password, IMERSAO_ADMIN_KEY:'qa-senha-anterior', IMERSAO_SESSION_SECRET:secret,
     IMERSAO_RESULTS_PASSWORD:resultsPassword, SYSTEM_VIEWER_PASSWORD:'qa-visualizacao-geral',
     IMERSAO_ENVIRONMENT:'producao', IMERSAO_ROSTER_ENVIRONMENT:'homolog',
+    IMERSAO_PRESENTATION_ENABLED:'true',
     IMERSAO_PROPOSTA_TRIOS:'1,2,3;4,5,6;7,8,9;10,11,12;13,14,15',
     IMERSAO_DRIVE_FOLDERS:'PastaTrioTeste1,PastaTrioTeste2,,,,PastaMastertechTeste',
     IMERSAO_DRIVE_GCP_AUDIENCE:'//iam.googleapis.com/projects/123/locations/global/workloadIdentityPools/teste/providers/vercel',
     IMERSAO_DRIVE_SERVICE_ACCOUNT:'leitor@projeto-teste.iam.gserviceaccount.com',
     IMERSAO_FINALIST_PORTRAITS_SHA256:portraitChecksum,
     VERCEL_OIDC_TOKEN:'vercel-teste',
-  }, db, () => now);
+  };
+  const visibleHandler = imersao.makeHandler(testEnv, db, () => now);
+  let handler = visibleHandler;
 
   async function call(action, fields, expected = 200) {
     let status;
@@ -607,6 +610,28 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   await call('play-video',playbackFields,409);
   driveFolder = 'PastaTrioTeste2';
   const otherTeam = await login(teams[0]);
+  handler = imersao.makeHandler({ ...testEnv, IMERSAO_PRESENTATION_ENABLED:undefined }, db, () => now);
+  try {
+    const savedPresentation = structuredClone(row.state.presentations['1']);
+    const [hiddenTeam, hiddenReviewer, hiddenObserver, hiddenAdmin, hiddenDrawer] = await Promise.all([
+      call('team-status',otherTeam),
+      call('reviewer-status',{ token:reviewers[0].link }),
+      call('observer-status',refreshedObserver),
+      call('admin-status',admin()),
+      call('admin-team-deliveries',admin({ team:'1' })),
+    ]);
+    assert.ok([hiddenTeam,hiddenReviewer,hiddenObserver,hiddenAdmin,hiddenDrawer].every(view=>view.presentationEnabled === false));
+    assert.equal(hiddenTeam.presentationOpen,false);
+    assert.equal(hiddenTeam.presentation,null);
+    assert.equal(hiddenReviewer.teams[0].presentation,null);
+    assert.equal(hiddenObserver.teams[0].presentation,null);
+    assert.equal(hiddenReviewer.teams[0].videos.length,3);
+    await call('reserve-delivery',{ ...otherTeam, delivery:'apresentacao', editId:randomUUID() },409);
+    await call('submit-presentation',{ ...otherTeam, link:'https://example.test/nao-substituir' },409);
+    assert.deepEqual(row.state.presentations['1'],savedPresentation);
+  } finally {
+    handler = visibleHandler;
+  }
   await call('play-video',{ ...playbackFields, token:otherTeam.token, role:'team' },403);
   const playback = await call('play-video',playbackFields);
   const playbackUrl = new URL(playback.url,'https://example.test/');

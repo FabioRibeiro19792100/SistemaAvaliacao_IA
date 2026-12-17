@@ -482,7 +482,7 @@
         <h2 id="imersao-deliveries" class="titulo-coluna">Entregas do TRIO</h2>
         <div class="imersao-mission-list">
           ${team.videos.map(video => videoCard(video,team.id)).join('')}
-          ${deliveryCard(team.id,'apresentacao','Apresentação final',presentationAction,presentationStatus)}
+          ${current.presentationEnabled === false ? '' : deliveryCard(team.id,'apresentacao','Apresentação final',presentationAction,presentationStatus)}
         </div>
       </section>
     </div>`;
@@ -545,7 +545,7 @@
           const draft = data.hasDraft && data.teams.some(team => !team.members?.length) ? await api('admin-finalists') : null;
           const finalists = new Map(draft?.finalists.map(person => [person.id,person]) || []);
           current = {
-            status:'aberta', name:reviewer?.name, missions:data.missions, criteria:data.criteria,
+            status:'aberta', name:reviewer?.name, missions:data.missions, criteria:data.criteria, presentationEnabled:data.presentationEnabled,
             rehearsalReviewerAccess:data.rehearsalReviewerAccess,
             teams:data.teams.map(team => ({
               id:team.id, sheet:null,

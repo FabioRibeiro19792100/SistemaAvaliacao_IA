@@ -102,10 +102,6 @@ function deliveryIsOpen(state, team, mission, now) {
   return !state.submissions[cell] && now < Date.parse(closesAt);
 }
 
-function presentationIsOpen(state, now) {
-  return state.status !== 'encerrada' && now >= Date.parse(scheduledPresentation(state));
-}
-
 const brazilDate = new Intl.DateTimeFormat('pt-BR', { timeZone:'America/Sao_Paulo', day:'numeric', month:'numeric', year:'numeric' });
 
 function participantAge(value, now) {
@@ -171,6 +167,9 @@ function equalSecret(actual, expected) {
 }
 
 function makeHandler(env = process.env, request = fetch, clock = Date.now) {
+  const presentationEnabled = env.IMERSAO_PRESENTATION_ENABLED === 'true';
+  const presentationIsOpen = (state, now) =>
+    presentationEnabled && state.status !== 'encerrada' && now >= Date.parse(scheduledPresentation(state));
   const environment = env.IMERSAO_ENVIRONMENT || 'homolog';
   const rosterEnvironment = env.IMERSAO_ROSTER_ENVIRONMENT || environment;
   const workshopEnvironment = env.WORKSHOP_ENVIRONMENT === 'homolog' ? 'homolog' : 'producao';
@@ -382,8 +381,8 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
     const now = clock();
     const presentationOpensAt = scheduledPresentation(state);
     return {
-      role:'admin', environment, hasDraft:Boolean(proposal), presentationOpensAt,
-      presentationOpen:presentationIsOpen(state,now), presentationScheduled:now < Date.parse(presentationOpensAt),
+      role:'admin', environment, hasDraft:Boolean(proposal), presentationEnabled, presentationOpensAt,
+      presentationOpen:presentationIsOpen(state,now), presentationScheduled:presentationEnabled && now < Date.parse(presentationOpensAt),
       missions:missions.map(definition => scheduledMission(state,definition)).map(mission => ({
         ...mission,
         scheduled:now < Date.parse(mission.opensAt),
@@ -512,7 +511,7 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
         return { released:true };
       }
       const now = clock();
-      const open = rehearsal ? (!mission || !scope.videos?.[delivery]) :
+      const open = rehearsal ? (mission ? !scope.videos?.[delivery] : presentationEnabled) :
         mission ? deliveryIsOpen(state,team.id,mission,now) : presentationIsOpen(state,now);
       check(open, 409, 'Esta entrega não está aberta para preenchimento.');
       check(!edit || edit.expiresAt <= now || edit.owner === owner, 409, `${edit?.name} está preenchendo esta entrega.`);
@@ -617,7 +616,7 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
 
   function rehearsalView(state, run) {
     const test = rehearsalScope(state,run);
-    return { ...rehearsalTeamFor(run), presentation:test.presentation || null,
+    return { ...rehearsalTeamFor(run), presentation:presentationEnabled ? test.presentation || null : null,
       videos:missions.map(({ id,closesAt }) => {
         const saved = test.videos?.[id];
         return { id, ...(saved || {}), checklist:confirmedVideoChecklist(saved), open:!saved, closesAt };
@@ -672,7 +671,7 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
       const { state } = await load(rehearsalEvent);
       assertRehearsalEnabled(state);
       const id = rehearsalReviewerId(access);
-      return { missions, criteria, status:'aberta',
+      return { missions, criteria, status:'aberta', presentationEnabled,
         name:access.run?.reviewer || rehearsalReviewerName(id), readOnly:false,
         teams:[{ ...rehearsalView(state,access.run), sheet:rehearsalSheet(state,id,access.run) || null }] };
     }
@@ -704,11 +703,12 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
     if (action === 'rehearsal-status') {
       const { state } = await load(rehearsalEvent);
       assertRehearsalEnabled(state);
-      return { ...rehearsalView(state,run), missions, signedInMemberId:person.id, presentationOpen:true, presentationOpensAt,
+      return { ...rehearsalView(state,run), missions, signedInMemberId:person.id, presentationEnabled, presentationOpen:presentationEnabled, presentationOpensAt,
         driveFolder:teamDriveFolder(rehearsalTeam.id) };
     }
     const presentation = action === 'rehearsal-submit-presentation';
     check(presentation || action === 'rehearsal-submit-video', 400, 'Ação inválida.');
+    check(!presentation || presentationEnabled, 409, 'O envio da apresentação está fechado.');
     const mission = missions.find(item => item.id === body.missionId);
     check(presentation || mission, 400, 'Missão inválida.');
     const fields = presentation ? {} : videoAnswers(body);
@@ -847,7 +847,7 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
             id:team, members:state.teams[team]?.members || [],
             videos:videoViews(state,team), presentation:presentationView(state,team),
           };
-          return send(200, { ...details, driveFolder:teamDriveFolder(team),
+          return send(200, { ...details, presentationEnabled, driveFolder:teamDriveFolder(team),
             missions:isTestTeam ? missions : missions.map(mission => scheduledMission(state,mission)) });
         }
         if (action === 'admin-rehearsal-pair') {
@@ -998,7 +998,7 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
           role:'team', id, members:state.teams[id].members, signedInAs:person.name, signedInMemberId:person.id, serverTime:now,
           missions:availableMissions,
           videos:videos.map((video, index) => availableMissions[index].locked ? null : video),
-          presentation:presentationView(state,id), driveFolder:teamDriveFolder(id),
+          presentationEnabled, presentation:presentationEnabled ? presentationView(state,id) : null, driveFolder:teamDriveFolder(id),
           presentationOpensAt:scheduledPresentation(state),
           presentationOpen:presentationIsOpen(state, now),
         });
@@ -1115,13 +1115,13 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
       }
       if (action === 'observer-status') {
         const { observer } = observerAccess(state, token);
-        return send(200, { role:'observer', readOnly:true, name:observer.name, status:state.status, criteria,
+        return send(200, { role:'observer', readOnly:true, name:observer.name, status:state.status, criteria, presentationEnabled,
           missions:missions.map(({ id,title }) => ({ id,title })),
           teams:teamIds.filter(id => state.teams[id]?.members?.length).map(id => ({
             id, members:state.teams[id].members.map(({ id,name }) => ({ id,name })),
             videos:videoViews(state,id).map(({ id,submittedAt,tools,toolUses,choices,checklist }) =>
               ({ id,submittedAt,tools,toolUses,choices,checklist })),
-            presentation:presentationView(state,id),
+            presentation:presentationEnabled ? presentationView(state,id) : null,
           })),
         });
       }
@@ -1165,10 +1165,10 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
         if (action === 'reviewer-status') {
           const visibleMissions = state.status === 'preparacao' ? releasedMissions(state,clock())
             : missions.map(mission => scheduledMission(state,mission));
-          return send(200, { role:'reviewer', name:state.reviewers[id].name, status:state.status, missions:visibleMissions, criteria,
+          return send(200, { role:'reviewer', name:state.reviewers[id].name, status:state.status, missions:visibleMissions, criteria, presentationEnabled,
             teams:state.status === 'preparacao' ? [] : teamIds.map(team => ({
               id:team, members:state.teams[team].members,
-              videos:videoViews(state, team), presentation:presentationView(state,team),
+              videos:videoViews(state, team), presentation:presentationEnabled ? presentationView(state,team) : null,
               sheet:state.grades[`${id}:${team}`] || null,
             })),
           });

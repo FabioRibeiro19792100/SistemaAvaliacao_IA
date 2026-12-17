@@ -47,7 +47,7 @@ window.ImersaoEntregas = (() => {
       <div class="imersao-drawer-body">
         ${team.driveFolder ? `<a href="${e(team.driveFolder)}" target="_blank" rel="noopener noreferrer">Abrir pasta do trio</a>` : ''}
         ${team.missions.map((mission,i) => deliveryCard(team,mission.title,team.videos[i],i,true)).join('')}
-        ${deliveryCard(team,'Apresentação final',team.presentation,team.missions.length,false)}
+        ${team.presentationEnabled === false ? '' : deliveryCard(team,'Apresentação final',team.presentation,team.missions.length,false)}
       </div>`;
     drawerTrigger = button;
     drawerToken = token;

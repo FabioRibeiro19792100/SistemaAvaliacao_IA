@@ -81,7 +81,8 @@
   ];
   const pitch = [{ key:'link', label:'Link da apresentação final', short:'Link da apresentação', type:'url',
     help:'Suba o arquivo ou os slides na pasta do trio e cole o link. Confira se a banca tem acesso.' }];
-  const isPitch = () => selected === current.missions.length;
+  const showsPresentation = () => current.presentationEnabled !== false;
+  const isPitch = () => showsPresentation() && selected === current.missions.length;
   const fields = () => isPitch() ? pitch : questions;
   const deliveryName = () => isPitch() ? 'apresentacao' : current.missions[selected]?.id;
   const canEdit = () => isPitch() ? current.presentationOpen && (!current.presentation || editingPresentation) : current.videos[selected]?.open;
@@ -309,18 +310,19 @@
     }).join('');
     names.hidden = !current.members.length;
     const presentationScheduled = current.serverTime < Date.parse(current.presentationOpensAt);
-    const labels = [
-      ...current.missions.map((mission,i) => {
-        const openDay = dayFormatter.format(new Date(mission.opensAt));
-        return {
-          title:`Entrega ${i + 1}`, sub:mission.locked ? `Disponível em ${openDay}` : current.videos[i]?.submittedAt ? 'Enviada' :
-            current.videos[i]?.open ? (runId ? 'Disponível' : openDay) : 'Envio fechado',
-          locked:!current.videos[i]?.open && !current.videos[i]?.submittedAt, icon:mission.id,
-        };
-      }),
-      { title:'Apresentação final', sub:current.presentation ? 'Enviada' : presentationScheduled ? `Disponível em ${dayFormatter.format(new Date(current.presentationOpensAt))}` : current.presentationOpen ? 'Disponível' : 'Envio fechado',
-        locked:!current.presentationOpen && !current.presentation, icon:'apresentacao' },
-    ];
+    const labels = current.missions.map((mission,i) => {
+      const openDay = dayFormatter.format(new Date(mission.opensAt));
+      return {
+        title:`Entrega ${i + 1}`, sub:mission.locked ? `Disponível em ${openDay}` : current.videos[i]?.submittedAt ? 'Enviada' :
+          current.videos[i]?.open ? (runId ? 'Disponível' : openDay) : 'Envio fechado',
+        locked:!current.videos[i]?.open && !current.videos[i]?.submittedAt, icon:mission.id,
+      };
+    });
+    if (showsPresentation()) {
+      labels.push({ title:'Apresentação final', sub:current.presentation ? 'Enviada' : presentationScheduled ? `Disponível em ${dayFormatter.format(new Date(current.presentationOpensAt))}` : current.presentationOpen ? 'Disponível' : 'Envio fechado',
+        locked:!current.presentationOpen && !current.presentation, icon:'apresentacao' });
+    }
+    nav.classList.toggle('has-presentation', showsPresentation());
     nav.innerHTML = labels.map((tab,i) => {
       const active = selected === i && !tab.locked;
       const iconName = tab.locked ? 'fechada' : tab.icon;
@@ -465,6 +467,7 @@
             title:`Entrega ${i + 1}`, day:mission.day, opensAt:mission.opensAt, locked:true,
           } : firstMission),
           videos:[{ open:true, closesAt:firstMission.closesAt, materials:data.materials[firstMission.id] }, null, null],
+          presentationEnabled:data.presentationEnabled,
           presentationOpensAt:data.presentationOpensAt,
           presentationOpen:false,
           serverTime:Date.parse(firstMission.opensAt),
@@ -478,20 +481,22 @@
         current = {
           id:team.members.length ? team.id : null, members:team.members, missions:data.missions, driveFolder:team.driveFolder,
           videos:data.missions.map(mission => ({ open:true, materials:data.materials[mission.id] })),
-          presentationOpensAt:data.presentationOpensAt, presentationOpen:true,
+          presentationEnabled:data.presentationEnabled, presentationOpensAt:data.presentationOpensAt,
+          presentationOpen:data.presentationEnabled !== false,
         };
       }
     } else current = data;
-    if (selected === undefined) {
+    const lastStage = current.missions.length - (showsPresentation() ? 0 : 1);
+    if (selected === undefined || selected > lastStage) {
       const active = current.videos.findIndex(video => video?.open);
-      selected = preview && requested >= 0 && requested <= current.missions.length ? requested :
-        active >= 0 ? active : current.presentationOpen ? current.missions.length : 0;
+      selected = preview && requested >= 0 && requested <= lastStage ? requested :
+        active >= 0 ? active : showsPresentation() && current.presentationOpen ? lastStage : 0;
     }
     await openDelivery();
     if (!preview && !rehearsal) {
       const upcoming = Math.min(...[
         ...current.missions.filter(mission => mission.locked).map(mission => mission.opensAt),
-        current.presentationOpensAt,
+        ...(showsPresentation() ? [current.presentationOpensAt] : []),
       ].map(Date.parse).filter(time => time > data.serverTime));
       if (Number.isFinite(upcoming)) {
         const delay = upcoming - data.serverTime + 500;

@@ -53,6 +53,8 @@
     return `${done} de ${total} (${total ? Math.round(100 * done / total) : 0}%)`;
   }
 
+  const showsPresentation = () => current.presentationEnabled !== false;
+
   function preview(index = 0) {
     return `./imersao.html?area=previa&missao=${index + 1}`;
   }
@@ -162,7 +164,7 @@
     }).join('');
     const pitchDates = current.teams.map(team => team.presentation?.submittedAt).filter(Boolean).sort();
     const pitchLatest = pitchDates.at(-1);
-    const pitchRow = `<tr>
+    const pitchRow = showsPresentation() ? `<tr>
       <td data-l="Etapa" class="et"><div><b>Apresentação final</b><span>A partir de ${e(date(current.presentationOpensAt))}</span></div></td>
       <td data-l="Situação"><span class="pill ${current.presentationOpen ? 'on' : 'off'}">${current.presentationOpen ? 'Aberta' : current.presentationScheduled ? 'Programada' : 'Fechada'}</span></td>
       <td data-l="Envios"><div class="env"><span class="v">${countLabel(pitchDates.length,total)}</span><div class="bar"><i style="width:${total ? pitchDates.length / total * 100 : 0}%"></i></div></div></td>
@@ -170,7 +172,7 @@
       <td data-l="Ações"><div class="acts"><a class="alink" href="${preview(current.missions.length)}">Prévia da etapa</a>
         <button class="alink" type="button" data-missing="apresentacao">Ver quem falta (${total - pitchDates.length})</button>
         <button class="alink" type="button" data-instructions="apresentacao">Editar liberação</button></div></td>
-    </tr>`;
+    </tr>` : '';
     return `<section><div class="row"><a class="btn ghost" href="#links">Trios</a><a class="btn ghost" href="#pareceristas">Pareceristas</a><a class="btn ghost" href="#teste-mastertech">Trio de teste</a></div>
       <h2>Liberação das etapas</h2><div class="tbl"><table class="ctl">
       <colgroup><col class="c-et"><col class="c-ch"><col class="c-en"><col class="c-ul"><col class="c-ac"></colgroup>
@@ -211,16 +213,18 @@
       if (filter === 'apresentacao') return !team.presentation?.submittedAt;
       return filter === 'todos' || !team.videos[Number(filter)].submittedAt;
     }).map(team => `<tr><td><b>Trio ${team.id}</b>${membersList(team)}${deliveriesButton(team.id)}</td>
-      ${team.videos.map(video => `<td>${status(video)}</td>`).join('')}<td>${status(team.presentation)}</td></tr>`).join('') ||
-      '<tr><td colspan="5" class="empty">Nenhum trio neste filtro.</td></tr>';
+      ${team.videos.map(video => `<td>${status(video)}</td>`).join('')}${showsPresentation() ? `<td>${status(team.presentation)}</td>` : ''}</tr>`).join('') ||
+      `<tr><td colspan="${1 + current.missions.length + Number(showsPresentation())}" class="empty">Nenhum trio neste filtro.</td></tr>`;
   }
 
   function people() {
-    const filters = [['todos','Todos'],['completo','Completaram as três'],...current.missions.map((mission,i) => [String(i),`Falta ${mission.title}`]),['apresentacao','Falta apresentação final']];
+    const filters = [['todos','Todos'],['completo','Completaram as três'],...current.missions.map((mission,i) => [String(i),`Falta ${mission.title}`])];
+    if (showsPresentation()) filters.push(['apresentacao','Falta apresentação final']);
+    else if (filter === 'apresentacao') filter = 'todos';
     return `<section><h2>Quem respondeu cada etapa</h2>
       <div class="row"><div class="filters">${filters.map(([id,label]) => `<button type="button" class="btn ${filter === id ? '' : 'ghost'} sm" data-filter="${id}">${e(label)}</button>`).join(' ')}</div>
       <input type="search" class="search" id="teamSearch" placeholder="Buscar por nome ou trio" aria-label="Buscar por nome ou trio" value="${e(search)}"></div>
-      <div class="tbl"><table><thead><tr><th>Trio</th>${current.missions.map(m => `<th>${e(m.title)}</th>`).join('')}<th>Apresentação final</th></tr></thead>
+      <div class="tbl"><table><thead><tr><th>Trio</th>${current.missions.map(m => `<th>${e(m.title)}</th>`).join('')}${showsPresentation() ? '<th>Apresentação final</th>' : ''}</tr></thead>
       <tbody id="peopleRows">${peopleRows()}</tbody></table></div></section>`;
   }
 
@@ -239,7 +243,9 @@
   }
 
   function responses() {
-    const names = [...current.missions.map(m => m.title), 'Apresentação final'];
+    const names = current.missions.map(m => m.title);
+    if (showsPresentation()) names.push('Apresentação final');
+    if (stage >= names.length) stage = 0;
     const presentation = stage === current.missions.length;
     const rows = current.teams.filter(team => team.link).map(team => {
       const item = presentation ? team.presentation : team.videos[stage];
@@ -272,7 +278,7 @@
     if (activeReviewers < reviewers) setup.push(`cadastro de pareceristas (${activeReviewers} de ${reviewers})`);
     if (assignedTeams < teams) setup.push(`composição dos trios (${assignedTeams} de ${teams})`);
     const stages = current.missions.map((mission,index) => ({ title:mission.title, received:count(index) }));
-    stages.push({ title:'Apresentação final', received:current.teams.filter(team => team.presentation?.submittedAt).length });
+    if (showsPresentation()) stages.push({ title:'Apresentação final', received:current.teams.filter(team => team.presentation?.submittedAt).length });
     const pending = stages.filter(stage => stage.received < teams).map(({ title, received }) =>
       `${e(title)} (${received} de ${teams} envios)`);
     return `<section><h2>Estatísticas da Imersão</h2><div class="hl">${stages.map(({title,received}) =>
