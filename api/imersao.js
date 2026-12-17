@@ -420,7 +420,10 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
     }));
     return { status:state.status, criteria, reviewerCount:reviewerIds.length,
       teams:includeDraft ? teams : teams.map(team => ({
-        ...team, members:team.members.map(({ name }) => ({ name })),
+        ...team, members:team.members.map(({ id,name }) => {
+          const portrait = finalistPortraits.get(id);
+          return portrait ? { name,portrait } : { name };
+        }),
       })),
     };
   }
@@ -448,6 +451,11 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
 
   const passwordHash = (password, salt) => scryptSync(password,salt,32).toString('hex');
   const resultsSigningKey = state => state.resultsAccess?.digest || (canShareResults ? resultsPassword : null);
+  function requireResultsViewer(state, token) {
+    const signingKey = resultsSigningKey(state);
+    check(signingKey, 503, 'A consulta do resultado está indisponível.');
+    readTicket(token,'results-viewer',signingKey);
+  }
 
   function teamSession(state, token) {
     const data = readTicket(token, 'team-session');
@@ -781,9 +789,7 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
       }
       if (action === 'final-results') {
         const { state } = await load();
-        const signingKey = resultsSigningKey(state);
-        check(signingKey, 503, 'A consulta do resultado está indisponível.');
-        readTicket(token,'results-viewer',signingKey);
+        requireResultsViewer(state,token);
         return send(200, await finalResults(state,false));
       }
       if (typeof action === 'string' && action.startsWith('admin-')) {
@@ -1131,8 +1137,10 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
         return send(200, { profile:await reviewerProfile(person) });
       }
       if (action === 'finalist-portraits') {
+        const resultsViewer = body.role === 'results-viewer';
         if (body.role === 'admin') readTicket(token, 'admin');
         else if (body.role === 'observer') observerAccess(state, token);
+        else if (resultsViewer) requireResultsViewer(state,token);
         else {
           access(state, 'reviewer', token);
           check(state.status !== 'preparacao', 403, 'Os retratos ficam disponíveis quando a banca abrir.');
@@ -1150,7 +1158,7 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
         check(bytes.length <= 2 * 1024 * 1024 && createHash('sha256').update(bytes).digest('hex') === portraitChecksum,
           503, 'A imagem dos retratos não corresponde à versão esperada.');
         const image = bytes.toString('base64');
-        return send(200, { image, width:1600, height:893, crops });
+        return send(200, { image, width:1600, height:893, ...(resultsViewer ? {} : { crops }) });
       }
       if (action === 'reviewer-status' || action === 'save-grade') {
         const id = access(state, 'reviewer', token);

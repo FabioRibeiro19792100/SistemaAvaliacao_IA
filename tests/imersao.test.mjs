@@ -702,6 +702,16 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   row.state.teams['1'].members[0].id = '526';
   await call('finalist-portraits', { role:'reviewer', token:closedTeam }, 401);
   await call('finalist-portraits', { role:'admin', ...refreshedObserver }, 401);
+  await call('finalist-portraits', { role:'results-viewer' }, 401);
+  await call('finalist-portraits', { role:'results-viewer', ...finalViewer }, 401);
+  await call('finalist-portraits', { role:'admin', ...newFinalViewer }, 401);
+  await call('observer-profile', { ...newFinalViewer, team:'1', memberId:'526' }, 401);
+  const resultWithPortrait = await call('final-results',newFinalViewer);
+  const resultMember = resultWithPortrait.teams.find(team => team.id === '1').members[0];
+  assert.deepEqual(resultMember,{ name:roster[0].lider, portrait:[195,200,182] });
+  const resultPortraits = await call('finalist-portraits', { role:'results-viewer', ...newFinalViewer });
+  assert.ok(!('crops' in resultPortraits));
+  assert.deepEqual(Buffer.from(resultPortraits.image,'base64'),portraitFixture);
   for (const credentials of [
     { role:'reviewer', token:reviewers[0].link },
     { role:'observer', ...refreshedObserver },

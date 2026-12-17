@@ -13,6 +13,8 @@
     encerrada:'Apuração encerrada',
   };
   let pending = false;
+  let portraits;
+  let portraitRequest;
   const expandedTeams = new Set();
   let adminTeams = new Map();
 
@@ -29,6 +31,41 @@
         <span class="res-criterion-score">${pointsLabel(entry.criterionPoints[index],weight)}</span>
         <span class="res-criterion-calc" title="Média ÷ 4 × máximo do critério">Média ${score.format(value)} de 4</span></div></td>`;
     }).join('');
+  }
+
+  function resultMember(person) {
+    const name = esc(contactReportTitleCase(person.name).replace(/\s+/g,' '));
+    const photo = imersaoResultsShare && person.portrait
+      ? `<button type="button" class="imersao-portrait-button" data-final-portrait="${esc(person.portrait.join(','))}"
+          data-portrait-name="${name}" aria-label="Ampliar foto de ${name}" aria-haspopup="dialog" hidden><span></span></button>`
+      : '';
+    return `<li class="team-member-line">${photo}<span>${name}</span></li>`;
+  }
+
+  const portraitCrop = button => button.dataset.finalPortrait.split(',').map(Number);
+
+  function renderPortraits() {
+    if (!portraits?.image) return;
+    content.style.setProperty('--portrait-image',portraits.image);
+    for (const button of content.querySelectorAll('[data-final-portrait]')) {
+      Imersao.portraits.paint(button.firstElementChild,portraitCrop(button),portraits);
+      button.parentElement.classList.add('has-portrait');
+      button.hidden = false;
+    }
+  }
+
+  function loadPortraits(token) {
+    if (!imersaoResultsShare || !content.querySelector('[data-final-portrait]')) return;
+    if (portraits) return renderPortraits();
+    if (portraitRequest) return;
+    portraitRequest = request('finalist-portraits',token,{ role:'results-viewer' })
+      .then(data => {
+        if (sessionStorage.getItem(resultsKey) !== token) return;
+        portraits = { ...data, image:data.image ? `url("data:image/png;base64,${data.image}")` : '' };
+        renderPortraits();
+      })
+      .catch(() => { /* Results remain available if the portraits cannot load. */ })
+      .finally(() => { portraitRequest = undefined; });
   }
 
   function results(data, canViewDeliveries) {
@@ -48,7 +85,7 @@
       const reviewerRowsId = testRow ? 'imersaoFinalReviewerRows' : `imersaoFinalReviewerRows-${id}`;
       const toggle = reviews.length ? `data-review-team="${id}" aria-controls="${reviewerRowsId}"` : '';
       const partial = testRow && team.totalPoints != null && team.done < reviewerCount;
-      const people = team.members.map(person => `<li class="team-member-line">${esc(contactReportTitleCase(person.name).replace(/\s+/g,' '))}</li>`).join('');
+      const people = team.members.map(resultMember).join('');
       const actions = canViewDeliveries ? `<div class="res-name-actions">
         ${resultActionButton(`Ver entregas do ${label}`, 'ti-list-details', `data-deliveries="${id}" aria-haspopup="dialog"`)}
         ${resultActionButton(`Ver notas e anotações do ${label}`, 'ti-notes', `data-team-notes="${id}" aria-haspopup="dialog"`)}
@@ -100,6 +137,9 @@
 
   function login(message = '') {
     adminTeams = new Map();
+    portraits = undefined;
+    content.style.removeProperty('--portrait-image');
+    if (imersaoResultsShare) Imersao.portraits.clear();
     status.textContent = '';
     refreshButton.hidden = true;
     content.classList.remove('tbl-card');
@@ -127,6 +167,7 @@
     refreshButton.disabled = true;
     try {
       results(await request(adminToken ? 'admin-final-results' : 'final-results', token), Boolean(adminToken));
+      loadPortraits(token);
     } catch (error) {
       if (error.status === 401) {
         sessionStorage.removeItem(adminToken ? adminKey : resultsKey);
@@ -163,6 +204,10 @@
     }
   });
   view.addEventListener('click', async event => {
+    const portrait = event.target.closest('button[data-final-portrait]');
+    if (portrait && imersaoResultsShare && portraits?.image) {
+      return Imersao.portraits.show(portrait.dataset.portraitName,portraitCrop(portrait),portraits);
+    }
     const deliveries = event.target.closest('button[data-deliveries]');
     if (deliveries) {
       const token = sessionStorage.getItem(adminKey);

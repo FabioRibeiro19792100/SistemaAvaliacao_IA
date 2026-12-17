@@ -87,9 +87,6 @@
   deliveryDialog.className = 'imersao-delivery-dialog';
   deliveryDialog.setAttribute('aria-labelledby','imersaoDeliveryTitle');
   document.body.append(deliveryDialog);
-  const portraitDialog = document.createElement('dialog');
-  portraitDialog.className = 'imersao-delivery-dialog imersao-portrait-dialog';
-  document.body.append(portraitDialog);
   let portraits;
   let portraitRequest;
   let youtubeApi;
@@ -272,12 +269,6 @@
     deliveryDialog.replaceChildren();
   });
 
-  function paintPortrait(element, [centerX, centerY, diameter]) {
-    const { width, height } = portraits;
-    element.style.backgroundSize = `${width / diameter * 100}% ${height / diameter * 100}%`;
-    element.style.backgroundPosition = `${(centerX - diameter / 2) / (width - diameter) * 100}% ${(centerY - diameter / 2) / (height - diameter) * 100}%`;
-  }
-
   function renderPortraits(container) {
     if (!portraits) return;
     const buttons = container.querySelectorAll('button[data-action="portrait"]');
@@ -286,7 +277,7 @@
     for (const button of buttons) {
       const crop = portraits.crops[button.dataset.member];
       if (!crop) continue;
-      paintPortrait(button.firstElementChild, crop);
+      Imersao.portraits.paint(button.firstElementChild,crop,portraits);
       button.hidden = false;
       button.closest('.imersao-member-list li')?.classList.add('has-portrait');
     }
@@ -310,14 +301,7 @@
   function showPortrait(button) {
     const crop = portraits?.crops[button.dataset.member];
     if (!crop) return;
-    const name = button.dataset.portraitName;
-    portraitDialog.setAttribute('aria-label',`Foto ampliada de ${name}`);
-    portraitDialog.innerHTML = `<header class="imersao-delivery-head"><h2>${esc(name)}</h2>
-      <form method="dialog"><button type="submit" class="imersao-media-action" aria-label="Fechar foto" autofocus>×</button></form></header>
-      <div class="imersao-portrait-large" role="img" aria-label="Retrato de ${esc(name)}"></div>`;
-    portraitDialog.style.setProperty('--portrait-image', portraits.image);
-    paintPortrait(portraitDialog.querySelector('.imersao-portrait-large'), crop);
-    portraitDialog.showModal();
+    Imersao.portraits.show(button.dataset.portraitName,crop,portraits);
   }
 
   function portraitButton(teamId, person) {
@@ -586,8 +570,7 @@
         current = null;
         portraits = undefined;
         document.getElementById('reviewerQueueList').style.removeProperty('--portrait-image');
-        if (portraitDialog.open) portraitDialog.close();
-        portraitDialog.style.removeProperty('--portrait-image');
+        Imersao.portraits.clear();
         if (drawer.open) drawer.close();
         drawer.style.removeProperty('--portrait-image');
         if (!observer) notify(error.message);

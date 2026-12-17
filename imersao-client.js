@@ -67,6 +67,38 @@ window.Imersao = {
   },
 };
 
+Imersao.portraits = (() => {
+  let dialog;
+
+  function paint(element, [centerX, centerY, diameter], { width,height }) {
+    element.style.backgroundSize = `${width / diameter * 100}% ${height / diameter * 100}%`;
+    element.style.backgroundPosition = `${(centerX - diameter / 2) / (width - diameter) * 100}% ${(centerY - diameter / 2) / (height - diameter) * 100}%`;
+  }
+
+  function clear() {
+    if (dialog?.open) dialog.close();
+    dialog?.style.removeProperty('--portrait-image');
+  }
+
+  function show(name, crop, sprite) {
+    if (!dialog) {
+      dialog = document.createElement('dialog');
+      dialog.className = 'imersao-delivery-dialog imersao-portrait-dialog';
+      document.body.append(dialog);
+    }
+    const safeName = Imersao.escape(name);
+    dialog.setAttribute('aria-label',`Foto ampliada de ${name}`);
+    dialog.innerHTML = `<header class="imersao-delivery-head"><h2>${safeName}</h2>
+      <form method="dialog"><button type="submit" class="imersao-media-action" aria-label="Fechar foto" autofocus>×</button></form></header>
+      <div class="imersao-portrait-large" role="img" aria-label="Retrato de ${safeName}"></div>`;
+    dialog.style.setProperty('--portrait-image',sprite.image);
+    paint(dialog.querySelector('.imersao-portrait-large'),crop,sprite);
+    dialog.showModal();
+  }
+
+  return { paint,show,clear };
+})();
+
 for (const rays of document.querySelectorAll('.burst g')) {
   const colors = ['#BCFF4D','#8464F3','#D400A8','#B893FD','#0B5A4C'];
   for (let i = 0; i < 36; i++) {
