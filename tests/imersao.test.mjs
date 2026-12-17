@@ -451,6 +451,11 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
     assert.equal(earlyOpening.status, 'aberta');
     assert.equal(earlyOpening.teams[0].videos[0].open, true);
     assert.equal(earlyOpening.teams[0].videos[0].submittedAt, null);
+    const extended = await call('admin-stage-schedule', admin({
+      missionId:'campanha', opensAt:'2026-12-15T10:30', closesAt:'2026-12-15T19:00',
+    }));
+    assert.equal(extended.missions[0].closesAt, '2026-12-15T19:00:00-03:00');
+    assert.equal((await call('team-status',{ token:firstTeam })).videos[0].closesAt, '2026-12-15T19:00:00-03:00');
     const reviewer = { token:reviewers[0].link };
     assert.equal((await call('reviewer-status', reviewer)).status, 'aberta');
     await call('save-grade', { ...reviewer, team:'1', scores:[3,4,3,2,2] });
@@ -663,6 +668,9 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   assert.ok(provisionalResults.teams.every(team => team.done === 6 && team.rank === null));
   const result = await call('admin-banca', admin({ open:false }));
   assert.equal(result.status, 'encerrada');
+  await call('admin-stage-schedule', admin({
+    missionId:'campanha', opensAt:'2026-12-15T10:30', closesAt:'2026-12-15T19:00',
+  }),409);
   assert.deepEqual(result.results.map(r => r.done), [6,6,6,6,6]);
   assert.equal(result.results[0].id, '2');
   assert.equal(result.results[0].total, 3.1);

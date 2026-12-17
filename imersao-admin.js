@@ -355,6 +355,7 @@
   function editMission(id) {
     const mission = current.missions.find(item => item.id === id);
     const opensAt = mission?.opensAt || current.presentationOpensAt;
+    const canEditSchedule = current.status === 'preparacao' || (mission && current.status === 'aberta');
     const material = current.materials[id];
     const scheduleValue = value => scheduleFormatter.format(new Date(value)).replace(' ','T');
     dialog.innerHTML = `<h2 id="detailsTitle">${e(mission?.title || 'Apresentação final')}</h2>
@@ -365,7 +366,7 @@
           <label class="confirm-field">Data e hora de liberação<input type="datetime-local" name="opensAt" value="${scheduleValue(opensAt)}" required></label>
           ${mission ? `<label class="confirm-field">Prazo de entrega<input type="datetime-local" name="closesAt" value="${scheduleValue(mission.closesAt)}" required></label>` : ''}
         </div>
-        <div class="row"><button class="btn" type="submit" ${current.status === 'preparacao' ? '' : 'disabled'}>Salvar horários</button>
+        <div class="row"><button class="btn" type="submit" ${canEditSchedule ? '' : 'disabled'}>Salvar horários</button>
           ${mission ? '' : '<button class="btn ghost" type="button" data-close-dialog>Fechar</button>'}</div>
         <p class="cap" role="status" data-schedule-status></p>
       </form>

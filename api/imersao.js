@@ -948,7 +948,8 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
           check(Date.parse(opensAt) < accessClosesAt && (!closesAt || Date.parse(closesAt) <= accessClosesAt),
             400, 'Escolha horários dentro do período de acesso dos participantes, até 21/12 às 00h.');
           return send(200, await update(state => {
-            check(state.status === 'preparacao', 409, 'Os horários podem ser editados enquanto a banca está em preparação.');
+            check(state.status === 'preparacao' || (mission && state.status === 'aberta'),
+              409, 'A edição dos horários desta etapa está bloqueada.');
             (state.schedule ||= {})[missionId] = closesAt ? { opensAt,closesAt } : { opensAt };
             return adminView(state);
           }));
