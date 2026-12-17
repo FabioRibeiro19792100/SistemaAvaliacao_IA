@@ -96,14 +96,14 @@ function brasiliaScheduleTime(value) {
 
 function deliveryIsOpen(state, team, mission, now) {
   const { opensAt, closesAt } = scheduledMission(state,mission);
-  if (state.status !== 'preparacao' || now < Date.parse(opensAt)) return false;
+  if (state.status === 'encerrada' || now < Date.parse(opensAt)) return false;
   const cell = `${team}:${mission.id}`;
   if (now < Date.parse(state.overrides[cell])) return true;
   return !state.submissions[cell] && now < Date.parse(closesAt);
 }
 
 function presentationIsOpen(state, now) {
-  return state.status === 'preparacao' && now >= Date.parse(scheduledPresentation(state));
+  return state.status !== 'encerrada' && now >= Date.parse(scheduledPresentation(state));
 }
 
 const brazilDate = new Intl.DateTimeFormat('pt-BR', { timeZone:'America/Sao_Paulo', day:'numeric', month:'numeric', year:'numeric' });
@@ -387,7 +387,7 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
       missions:missions.map(definition => scheduledMission(state,definition)).map(mission => ({
         ...mission,
         scheduled:now < Date.parse(mission.opensAt),
-        accepting:state.status === 'preparacao' && now >= Date.parse(mission.opensAt) && now < Date.parse(mission.closesAt),
+        accepting:state.status !== 'encerrada' && now >= Date.parse(mission.opensAt) && now < Date.parse(mission.closesAt),
       })), criteria, status:state.status, materials:state.materials,
       teams:teamIds.map(id => ({
         ...addLink('team', id, state.teams[id] || {}), videos:videoViews(state, id), driveFolder:teamDriveFolder(id),
@@ -924,7 +924,7 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
         if (action === 'admin-reopen-delivery') {
           check(teamIds.includes(team) && mission, 400, 'Trio ou missão inválida.');
           return send(200, await update(state => {
-            check(state.status === 'preparacao' && state.teams[team], 409, 'Envio indisponível durante a banca.');
+            check(state.status !== 'encerrada' && state.teams[team], 409, 'Envio indisponível após o encerramento da banca.');
             check(clock() >= Date.parse(scheduledMission(state,mission).opensAt), 409, 'A missão ainda não foi aberta.');
             state.overrides[`${team}:${mission.id}`] = new Date(clock() + 30 * 60_000).toISOString();
             return adminView(state);
@@ -935,9 +935,9 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
           return send(200, await update(state => {
             if (body.open === true) {
               check(state.status === 'preparacao' && body.rulesConfirmed === true, 409, 'Confirme as regras de apuração antes de abrir a banca.');
-              check(reviewerIds.every(id => state.reviewers[id]) &&
-                teamIds.every(id => state.teams[id] && missions.every(m => state.submissions[`${id}:${m.id}`])),
-                409, 'Cadastre os seis pareceristas e confira as 15 entregas antes de abrir a banca.');
+              check(reviewerIds.every(id => state.reviewers[id]?.version) &&
+                teamIds.every(id => state.teams[id]?.members?.length),
+                409, 'Cadastre os seis pareceristas e monte os cinco trios antes de abrir a banca.');
               state.status = 'aberta';
             } else {
               check(state.status === 'aberta' && tally(state).every(row => row.done === reviewerIds.length), 409, 'A banca só pode ser encerrada após as 30 fichas.');

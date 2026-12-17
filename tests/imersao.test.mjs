@@ -401,7 +401,7 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   assert.deepEqual((await call('reviewer-status', { token:reviewers[0].link })).teams, []);
   await call('reviewer-profile', { token:reviewers[0].link, team:'1', memberId:'1' }, 403);
   assert.equal((await call('admin-preview-profile', admin({ memberId:'1' }))).profile.course, 'Design');
-  await call('admin-banca', admin({ open:true, rulesConfirmed:true }), 409);
+  await call('admin-banca', admin({ open:true }), 409);
   await call('upload-ticket', { token:firstTeam, bytes:2048, missionId:'spin-off' }, 409);
   await call('admin-materials', admin({
     missionId:'spin-off', briefing:'Briefing reservado', asset:'https://example.test/acervo',
@@ -442,6 +442,32 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   await call('submit-presentation', { token:firstTeam, link:'http://example.test/apresentacao' }, 400);
   await call('submit-presentation', { token:firstTeam, link:'https://example.test/apresentacao' }, 409);
   assert.equal((await call('team-status',{ token:secondTeam })).presentation, null);
+  const beforeEarlyOpening = structuredClone(row);
+  try {
+    const earlyOpening = await call('admin-banca', admin({ open:true, rulesConfirmed:true }));
+    assert.equal(earlyOpening.status, 'aberta');
+    assert.equal(earlyOpening.teams[0].videos[0].open, true);
+    assert.equal(earlyOpening.teams[0].videos[0].submittedAt, null);
+    const reviewer = { token:reviewers[0].link };
+    assert.equal((await call('reviewer-status', reviewer)).status, 'aberta');
+    await call('save-grade', { ...reviewer, team:'1', scores:[3,4,3,2,2] });
+    await call('reserve-delivery', { token:firstTeam, delivery:'spin-off', editId:randomUUID() }, 409);
+    const editId = randomUUID();
+    await call('reserve-delivery', { token:firstTeam, delivery:'campanha', editId });
+    await call('submit-video', { token:firstTeam, missionId:'campanha', editId, videoUrl:sample.videoUrl,
+      checklist:true, tools:'Ferramenta de teste', choices:'Decisão de teste' });
+    assert.equal((await call('reviewer-status', reviewer)).teams[0].videos[0].url, sample.videoUrl);
+    assert.equal((await call('team-status', { token:firstTeam })).presentationOpen, false);
+    now = Date.parse('2026-12-18T00:00:00-03:00');
+    const presenter = await login(teams[0]);
+    const presentationEdit = randomUUID();
+    await call('reserve-delivery', { ...presenter, delivery:'apresentacao', editId:presentationEdit });
+    await call('submit-presentation', { ...presenter, editId:presentationEdit, link:'https://example.test/apresentacao' });
+    assert.equal((await call('reviewer-status', reviewer)).teams[0].presentation.url, 'https://example.test/apresentacao');
+  } finally {
+    row = beforeEarlyOpening;
+    now = start;
+  }
   const missions = ['campanha','spin-off','novos-formatos'];
 
   for (const [index, missionId] of missions.entries()) {

@@ -249,7 +249,7 @@
       const heading = expandable
         ? `<button type="button" class="imersao-response-toggle" aria-label="Respostas do ${e(label)}" aria-expanded="false" aria-controls="${detailsId}">${e(label)}</button>`
         : `<b>${e(label)}</b>`;
-      const controls = !presentation && item?.released && current.status === 'preparacao'
+      const controls = !presentation && item?.released && current.status !== 'encerrada'
         ? `<button class="alink imersao-response-reopen" data-reopen="${team.id}" type="button">Liberar por 30 min</button>` : '';
       return `<tr${expandable ? ' data-response-row' : ''}>
         <td>${heading}<div class="imersao-response-deliveries">${deliveriesButton(team.id, stage)}</div>${membersList(team)}</td>
@@ -267,21 +267,23 @@
     const activeReviewers = current.reviewers.filter(reviewer => reviewer.link).length;
     const teams = current.teams.length;
     const totalSheets = reviewers * teams;
-    const pending = [];
-    if (activeReviewers < reviewers) pending.push(`cadastro de pareceristas (${activeReviewers} de ${reviewers})`);
-    current.missions.forEach((mission,index) => {
-      const received = count(index);
-      if (received < teams) pending.push(`${e(mission.title)} (${received} de ${teams} envios)`);
-    });
-    return `<section><h2>Estatísticas da Imersão</h2><div class="hl">${current.missions.map((mission,index) =>
-      `<div><span class="v">${countLabel(count(index),teams)}</span><span class="c">${e(mission.title)}</span></div>`).join('')}
-      <div><span class="v">${countLabel(current.teams.filter(t => t.presentation?.submittedAt).length,teams)}</span><span class="c">Apresentação final</span></div></div></section>
+    const assignedTeams = current.teams.filter(team => team.members?.length).length;
+    const setup = [];
+    if (activeReviewers < reviewers) setup.push(`cadastro de pareceristas (${activeReviewers} de ${reviewers})`);
+    if (assignedTeams < teams) setup.push(`composição dos trios (${assignedTeams} de ${teams})`);
+    const stages = current.missions.map((mission,index) => ({ title:mission.title, received:count(index) }));
+    stages.push({ title:'Apresentação final', received:current.teams.filter(team => team.presentation?.submittedAt).length });
+    const pending = stages.filter(stage => stage.received < teams).map(({ title, received }) =>
+      `${e(title)} (${received} de ${teams} envios)`);
+    return `<section><h2>Estatísticas da Imersão</h2><div class="hl">${stages.map(({title,received}) =>
+      `<div><span class="v">${countLabel(received,teams)}</span><span class="c">${e(title)}</span></div>`).join('')}</div></section>
       <section><h2>Banca final</h2><div class="row"><p class="cap">${countLabel(done,totalSheets)} fichas registradas</p>
       <a class="btn ghost" href="./avaliacao.html?etapa=resultado-final">Ver Resultado Imersão</a></div>
       ${current.status === 'preparacao' ? `<form class="imersao-fields" data-form="open">
         <label class="imersao-open-confirm"><input type="checkbox" required><span>Confirmo a média das seis fichas por trio e o desempate pelo primeiro critério.</span></label>
-        ${pending.length ? `<p class="cap" id="imersaoBancaPendencias">A abertura da banca aguarda ${pending.join(' e ')}.</p>` : ''}
-        <div class="row"><button class="btn" type="submit"${pending.length ? ' disabled aria-describedby="imersaoBancaPendencias"' : ''}>Abrir banca</button>
+        ${setup.length ? `<p class="cap" id="imersaoBancaCadastro">A abertura da banca aguarda ${setup.join(' e ')}.</p>` : ''}
+        ${pending.length ? `<p class="cap" id="imersaoBancaPendencias">Ainda faltam entregas de ${pending.join(' e ')}. Os envios seguem os horários da Imersão.</p>` : ''}
+        <div class="row"><button class="btn" type="submit"${setup.length ? ' disabled aria-describedby="imersaoBancaCadastro"' : pending.length ? ' aria-describedby="imersaoBancaPendencias"' : ''}>Abrir banca</button>
         <button class="btn ghost" type="button" data-action="refresh-banca">Atualizar situação</button></div></form>`
       : current.status === 'aberta' ? `<div><button class="btn" data-action="close" type="button" ${done === totalSheets ? '' : 'disabled'}>Encerrar apuração</button></div>`
       : '<p class="cap">Apuração encerrada.</p>'}</section>`;
@@ -497,8 +499,13 @@
         dialog.close();
         notify('Parecerista salvo. O link individual está no Controle.');
       }
-      if (form.dataset.form === 'open' && confirm('Abrir as fichas para os seis pareceristas?')) {
+      if (form.dataset.form === 'open') {
+        const message = form.querySelector('#imersaoBancaPendencias')
+          ? 'Liberar as notas para os seis pareceristas mesmo com entregas pendentes? Os trios ainda poderão enviar nos horários previstos.'
+          : 'Liberar as notas para os seis pareceristas?';
+        if (!confirm(message)) return;
         current = await api('admin-banca', { open:true, rulesConfirmed:true });
+        notify('Banca aberta. As notas estão liberadas.');
       }
       render();
       if (form.dataset.form === 'login') scrollToSection();
