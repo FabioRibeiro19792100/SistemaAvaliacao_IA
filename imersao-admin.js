@@ -264,15 +264,25 @@
   function statistics() {
     const done = current.results.reduce((sum,row) => sum + row.done, 0);
     const reviewers = current.reviewers.length;
-    const totalSheets = reviewers * current.teams.length;
+    const activeReviewers = current.reviewers.filter(reviewer => reviewer.link).length;
+    const teams = current.teams.length;
+    const totalSheets = reviewers * teams;
+    const pending = [];
+    if (activeReviewers < reviewers) pending.push(`cadastro de pareceristas (${activeReviewers} de ${reviewers})`);
+    current.missions.forEach((mission,index) => {
+      const received = count(index);
+      if (received < teams) pending.push(`${e(mission.title)} (${received} de ${teams} envios)`);
+    });
     return `<section><h2>Estatísticas da Imersão</h2><div class="hl">${current.missions.map((mission,index) =>
-      `<div><span class="v">${countLabel(count(index),current.teams.length)}</span><span class="c">${e(mission.title)}</span></div>`).join('')}
-      <div><span class="v">${countLabel(current.teams.filter(t => t.presentation?.submittedAt).length,current.teams.length)}</span><span class="c">Apresentação final</span></div></div></section>
+      `<div><span class="v">${countLabel(count(index),teams)}</span><span class="c">${e(mission.title)}</span></div>`).join('')}
+      <div><span class="v">${countLabel(current.teams.filter(t => t.presentation?.submittedAt).length,teams)}</span><span class="c">Apresentação final</span></div></div></section>
       <section><h2>Banca final</h2><div class="row"><p class="cap">${countLabel(done,totalSheets)} fichas registradas</p>
       <a class="btn ghost" href="./avaliacao.html?etapa=resultado-final">Ver Resultado Imersão</a></div>
       ${current.status === 'preparacao' ? `<form class="imersao-fields" data-form="open">
         <label class="imersao-open-confirm"><input type="checkbox" required><span>Confirmo a média das seis fichas por trio e o desempate pelo primeiro critério.</span></label>
-        <div><button class="btn" type="submit" ${current.reviewers.every(r => r.link) && current.teams.every(team => team.videos.every(v => v.submittedAt)) ? '' : 'disabled'}>Abrir banca</button></div></form>`
+        ${pending.length ? `<p class="cap" id="imersaoBancaPendencias">A abertura da banca aguarda ${pending.join(' e ')}.</p>` : ''}
+        <div class="row"><button class="btn" type="submit"${pending.length ? ' disabled aria-describedby="imersaoBancaPendencias"' : ''}>Abrir banca</button>
+        <button class="btn ghost" type="button" data-action="refresh-banca">Atualizar situação</button></div></form>`
       : current.status === 'aberta' ? `<div><button class="btn" data-action="close" type="button" ${done === totalSheets ? '' : 'disabled'}>Encerrar apuração</button></div>`
       : '<p class="cap">Apuração encerrada.</p>'}</section>`;
   }
@@ -416,6 +426,12 @@
         return view.querySelector('[data-form=teams] select')?.focus();
       }
       if (action === 'confirm-teams') return saveTeams(draftGroups);
+      if (action === 'refresh-banca') {
+        current = await api('admin-status');
+        render();
+        view.querySelector('[data-action="refresh-banca"]')?.focus({ preventScroll:true });
+        return notify('Situação da banca atualizada.');
+      }
       if (action === 'close') { current = await api('admin-banca', { open:false }); return render(); }
       if (copyTeam !== undefined || copyReviewer || copyTestReviewer) {
         const input = button.parentElement.querySelector('input');
