@@ -6,7 +6,8 @@
   const preview = rehearsal || search.get('previa') === '1';
   const observer = !preview && search.get('observador') === '1';
   const visitorCode = observer ? search.get('convite') : null;
-  const compactObserver = observer ? matchMedia('(max-width: 900px)') : null;
+  const compactLayout = matchMedia('(max-width: 900px)');
+  const compactObserver = observer ? compactLayout : null;
   const params = new URLSearchParams(location.hash.slice(1));
   const app = document.getElementById('view-avaliacao');
   const testReviewerId = search.get('parecerista');
@@ -57,6 +58,8 @@
   saveButton.type = 'submit';
   saveButton.setAttribute('form', 'imersaoGradeForm');
   const nextButton = document.getElementById('btnProximaPendente');
+  const trioPicker = document.getElementById('imersaoReviewerTrio');
+  trioPicker.addEventListener('change', () => selectTeam(trioPicker.value));
   const resultsButton = document.getElementById('imersaoReviewerResults');
   const resultsLink = resultsButton.querySelector('a');
   const resultsLock = resultsLink.querySelector('i');
@@ -76,7 +79,7 @@
       completionDialog.showModal();
     });
     completionDialog.addEventListener('close', () => {
-      if (completionDialog.returnValue === 'results' && !resultsButton.hidden) resultsLink.click();
+      if (completionDialog.returnValue === 'results' && !resultsButton.hidden && !compactLayout.matches) resultsLink.click();
     });
   }
   if (typeof resultsDialog.showModal === 'function') {
@@ -84,7 +87,7 @@
     resultsLink.addEventListener('click', event => {
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       event.preventDefault();
-      if (resultsButton.hidden || resultsDialog.open) return;
+      if (resultsButton.hidden || resultsDialog.open || compactLayout.matches) return;
       const frame = document.createElement('iframe');
       frame.title = 'Tabela de resultados da Imersão';
       frame.src = resultsLink.href;
@@ -512,11 +515,18 @@
       ? observer ? `${assignments.length} TRIOS em consulta` : `${completed} de ${assignments.length} avaliados (${percentage}%)`
       : '';
     const queue = document.getElementById('reviewerQueueList');
+    const queueLabel = item => `${item.label ? item.label.replace(/^Trio\b/i,'TRIO') : `TRIO ${item.id}`}${item.sheet ? ' · Avaliado' : ''}`;
+    if (!observer) {
+      trioPicker.parentElement.hidden = !team;
+      trioPicker.disabled = saving;
+      trioPicker.innerHTML = teams.map(item => `<option value="${esc(item.id)}">${esc(queueLabel(item))}</option>`).join('');
+      if (team) trioPicker.value = team.id;
+    }
     queue.innerHTML = teams.map(item => `<div class="imersao-queue-trio"><button type="button"
       class="reviewer-queue-item${item.id === team.id ? ' active' : ''}${item.sheet ? ' completed' : ''}"
       data-action="select-team" data-team="${item.id}" aria-expanded="${item.id === team.id}">
       <span class="reviewer-queue-status" aria-hidden="true">${item.sheet ? '✓' : ''}</span>
-      <span class="reviewer-queue-name">${item.label ? esc(item.label.replace(/^Trio\b/i,'TRIO')) : `TRIO ${item.id}`}${item.sheet ? ' · Avaliado' : ''}</span>
+      <span class="reviewer-queue-name">${esc(queueLabel(item))}</span>
     </button>${item.id === team.id ? memberList(item) : ''}</div>`).join('');
     loadPortraits(queue);
     document.getElementById('footerBar').style.display = team && !locked ? 'flex' : 'none';
@@ -580,9 +590,10 @@
     if (saving || currentTeam === id) return;
     currentTeam = id;
     reviewerPage();
-    app.querySelector(`[data-action="select-team"][data-team="${id}"]`)?.focus();
+    if (compactLayout.matches && !observer) trioPicker.focus({ preventScroll:true });
+    else app.querySelector(`[data-action="select-team"][data-team="${id}"]`)?.focus();
     app.querySelectorAll('.aval-side-scroll, .aval-main-scroll').forEach(panel => { panel.scrollTop = 0; });
-    if (matchMedia('(max-width: 900px)').matches) document.getElementById('appScroll').scrollTop = 0;
+    if (compactLayout.matches) document.getElementById('appScroll').scrollTop = 0;
   }
 
   function refresh() {
@@ -693,7 +704,7 @@
     event.preventDefault();
     if (observer || saving || current?.readOnly || current?.status !== 'aberta') return;
     saving = true;
-    saveButton.disabled = nextButton.disabled = form.inert = true;
+    saveButton.disabled = nextButton.disabled = trioPicker.disabled = form.inert = true;
     const fields = new FormData(form);
     const team = form.dataset.team;
     let reload = false;
@@ -721,6 +732,7 @@
       const activeForm = document.getElementById('imersaoGradeForm');
       if (activeForm) activeForm.inert = false;
       saveButton.disabled = !activeForm || activeForm.dataset.locked === 'true';
+      trioPicker.disabled = false;
       nextButton.disabled = !current?.teams.some(item => !item.sheet && item.id !== currentTeam);
       showCompletionNotice();
     }

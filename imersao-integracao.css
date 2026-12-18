@@ -256,6 +256,7 @@ body:has(#view-avaliacao.imersao-reviewer.active),.imersao-portrait-dialog{
 #view-avaliacao.imersao-reviewer.reviewer-direct-mode .fila .reviewer-queue-item{min-height:46px}
 #view-avaliacao.imersao-reviewer.reviewer-direct-mode .fila .reviewer-queue-item.active:not(.completed){border-left-color:var(--review-key);background:#ece6fe;color:var(--review-ink)}
 .imersao-reviewer-results{flex:none;padding:10px var(--review-inset) 8px;border-top:var(--review-divider)}
+.imersao-reviewer-picker{display:none}
 .imersao-reviewer-results-link{display:flex;align-items:center;justify-content:center;gap:6px;min-height:48px;padding:7px 8px;border:1px solid var(--review-key);background:var(--review-key);color:#fff;text-decoration:none;font:600 13px/1.25 "IBM Plex Sans",system-ui,sans-serif;text-align:center;cursor:pointer}
 .imersao-reviewer-results-link.is-preview{border-color:var(--review-secondary);color:var(--review-secondary);background:var(--review-assessment-bg)}
 .imersao-reviewer-results-link i[hidden]{display:none}
@@ -396,6 +397,29 @@ body:has(#view-avaliacao.imersao-reviewer.active) #footerBar :is(#btnSalvarAvali
   #view-avaliacao.imersao-reviewer.imersao-observer .imersao-member-list .has-portrait { width:100%;padding-inline:0 }
   #view-avaliacao.imersao-reviewer .imersao-portrait-button { --portrait-size:32px }
   #view-avaliacao.imersao-reviewer.imersao-observer .avaliacao-panel .aval-main-scroll { padding-bottom:24px }
+  #view-avaliacao.imersao-reviewer.reviewer-direct-mode:not(.imersao-observer) {padding-top:0}
+  #view-avaliacao.imersao-reviewer.reviewer-direct-mode:not(.imersao-observer) .reviewer-eval-topbar {
+    position:relative;height:auto;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto;gap:6px;padding-block:14px;
+  }
+  #view-avaliacao.imersao-reviewer.reviewer-direct-mode:not(.imersao-observer) #reviewerEvalIdentity {
+    grid-area:3/1;justify-self:start;max-width:100%;
+  }
+  #view-avaliacao.imersao-reviewer.reviewer-direct-mode:not(.imersao-observer) .imersao-reviewer-picker:not([hidden]) {
+    display:grid;gap:6px;margin:0 var(--review-inset) 8px;color:var(--review-secondary);font-size:13px;font-weight:600;
+  }
+  #view-avaliacao.imersao-reviewer.reviewer-direct-mode:not(.imersao-observer) .imersao-reviewer-picker select {
+    width:100%;min-height:44px;padding:6px 10px;border:1px solid var(--review-secondary);border-radius:0;
+    background:var(--review-card,#fff);color:var(--review-ink);font-size:16px;
+  }
+  #view-avaliacao.imersao-reviewer.reviewer-direct-mode:not(.imersao-observer) .reviewer-queue-list {display:block;overflow:visible}
+  #view-avaliacao.imersao-reviewer.reviewer-direct-mode:not(.imersao-observer) .imersao-queue-trio {max-width:none;border:0;background:transparent}
+  #view-avaliacao.imersao-reviewer.reviewer-direct-mode:not(.imersao-observer) .imersao-queue-trio:has(.active:not(.completed)) {background:transparent}
+  #view-avaliacao.imersao-reviewer.reviewer-direct-mode:not(.imersao-observer) .fila :is(.reviewer-queue-item,.imersao-portrait-button,.imersao-reviewer-results) {display:none}
+  #view-avaliacao.imersao-reviewer.reviewer-direct-mode:not(.imersao-observer) .imersao-member-list {padding:0 var(--review-inset)}
+  #view-avaliacao.imersao-reviewer.reviewer-direct-mode:not(.imersao-observer) .imersao-member-list li {padding:0}
+  #view-avaliacao.imersao-reviewer.reviewer-direct-mode:not(.imersao-observer) .imersao-member-name {min-height:38px;padding:6px 0}
+  #view-avaliacao.imersao-reviewer.reviewer-direct-mode:not(.imersao-observer) .imersao-member-name span {white-space:normal;overflow-wrap:anywhere}
+  .imersao-reviewer-completion :is(.imersao-reviewer-completion-result,.imersao-reviewer-completion-open) {display:none}
 }
 @media(max-width:600px){
   #view-avaliacao.imersao-reviewer.reviewer-direct-mode .reviewer-eval-topbar{grid-template-columns:minmax(0,1fr) minmax(0,34%);padding-inline:var(--review-inset);gap:6px 12px}
