@@ -4,7 +4,7 @@
   const status = document.getElementById('imersaoFinalStatus');
   const refreshButton = document.getElementById('imersaoFinalRefresh');
   const { adminKey, escape:esc, request } = Imersao;
-  const { open:showDeliveries } = ImersaoEntregas;
+  const { open:showDeliveries, mountPlayer } = ImersaoEntregas;
   const mirror = imersaoResultsShare;
   const params = new URLSearchParams(location.search);
   const fromReviewer = mirror && params.get('origem') === 'parecerista';
@@ -28,6 +28,7 @@
   let renderedResults;
   let portraitRequest;
   let photoDialog;
+  let videoDialog;
   let photoTeams = new Map();
   const expandedTeams = new Set();
   const openNotes = new Map();
@@ -196,6 +197,59 @@
     }
   }
 
+  async function showTeamVideos(team, token, trigger) {
+    if (videoDialog?.open) return;
+    if (!videoDialog) {
+      videoDialog = document.createElement('dialog');
+      videoDialog.className = 'imersao-team-videos';
+      videoDialog.setAttribute('aria-labelledby','imersaoTeamVideosTitle');
+      document.body.append(videoDialog);
+    }
+    videoDialog.innerHTML = `<header class="imersao-photos-head">
+      <h2 id="imersaoTeamVideosTitle">Vídeos do ${esc(teamLabel(team))}</h2>
+      <form method="dialog"><button type="submit" class="imersao-photos-close" aria-label="Fechar vídeos" autofocus>×</button></form>
+    </header><div class="imersao-video-queue"><p role="status">Carregando a fila de vídeos…</p></div>`;
+    const queue = videoDialog.querySelector('.imersao-video-queue');
+    const role = adminPreview ? 'admin' : 'results-viewer';
+    videoDialog.onclose = () => {
+      if (videoDialog.open) return;
+      videoDialog.querySelector('video')?.pause();
+      videoDialog.replaceChildren();
+      const button = trigger.isConnected ? trigger : content.querySelector(`[data-team-videos="${CSS.escape(team.id)}"]`);
+      button?.focus({ preventScroll:true });
+    };
+    videoDialog.showModal();
+    try {
+      const { videos } = await request('final-results-videos',token,{ team:team.id, role });
+      if (!videoDialog.open || !queue.isConnected) return;
+      queue.innerHTML = `<ol class="imersao-video-queue-list" aria-label="Fila de vídeos">${videos.map(({ id,title,available }) => `<li>
+        <button type="button" data-queue-video="${esc(id)}" aria-pressed="false"${available ? '' : ' disabled'}>
+          <span>${esc(title)}</span><span class="imersao-video-queue-action">${available ? 'Assistir' : 'Pendente'}</span>
+        </button></li>`).join('')}</ol><div class="imersao-video-queue-player"></div>`;
+    } catch (error) {
+      if (queue.isConnected) queue.querySelector('[role="status"]').textContent = error.message;
+      return;
+    }
+    const slot = queue.querySelector('.imersao-video-queue-player');
+    queue.onclick = async event => {
+      const button = event.target.closest('[data-queue-video]');
+      if (!button) return;
+      queue.querySelector('[aria-pressed="true"]')?.setAttribute('aria-pressed','false');
+      button.setAttribute('aria-pressed','true');
+      slot.querySelector('video')?.pause();
+      slot.innerHTML = '<p role="status">Carregando vídeo…</p>';
+      const notice = slot.firstElementChild;
+      const missionId = button.dataset.queueVideo;
+      slot.classList.toggle('is-landscape',missionId === 'campanha');
+      try {
+        const { url } = await request('play-video',token,{ team:team.id, role, missionId, inline:true });
+        if (videoDialog.open && notice.isConnected) mountPlayer(slot,notice,url,button.firstElementChild.textContent);
+      } catch (error) {
+        if (notice.isConnected) notice.textContent = error.message;
+      }
+    };
+  }
+
   function resultsHeader(criteria) {
     const criterionHeaders = criteria.map(({ label, shortLabel, weight }, index) => {
       const text = `<span>${esc(shortLabel || label)}</span>${weight == null ? '' : `<span class="peso">Até ${weight} pts</span>`}`;
@@ -252,7 +306,7 @@
     status.textContent = `${label} · ${completed} de ${total} ${mirror ? 'avaliações' : 'fichas'} concluídas`;
     refreshButton.hidden = mirror;
     const places = mirror ? criterionPlaces(teams,criteria) : undefined;
-    const mirrorNotes = mirror && (!fromReviewer || adminPreview);
+    const sharedMirror = mirror && (!fromReviewer || adminPreview);
     const rows = rehearsalTeam ? [...teams, { ...rehearsalTeam, ...rehearsal, reviews:rehearsalReviewers }] : teams;
     adminTeams = new Map(canViewDeliveries ? rows.map(team => [team.id,team]) : []);
     photoTeams = new Map(mirror ? teams.map(team => [team.id,team]) : []);
@@ -275,11 +329,14 @@
       const noteState = openNotes.get(team.id);
       const notePanelId = `imersaoFinalNotes-${id}`;
       const noteLabel = `Observações da banca do ${esc(label)}`;
-      const noteButton = mirrorNotes ? `<button type="button" class="note-toggle" data-mirror-note-toggle="${id}"
+      const noteButton = sharedMirror ? `<button type="button" class="note-toggle" data-mirror-note-toggle="${id}"
         aria-expanded="${Boolean(noteState)}" aria-controls="${notePanelId}" aria-label="${noteLabel}" title="${noteLabel}">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="6" width="16" height="14" rx="2"/><path d="M8 10h8m-8 3h8m-8 3h5"/></svg></button>` : '';
-      const teamActions = photos || noteButton ? `<div class="res-team-actions">${photos}${noteButton}</div>` : '';
-      const notePanel = mirrorNotes ? `<div class="res-note-list" id="${notePanelId}"${noteState ? '' : ' hidden'}>${noteState ? notePanels(noteState) : ''}</div>` : '';
+      const videoButton = sharedMirror ? `<button type="button" data-team-videos="${id}" aria-haspopup="dialog"
+        aria-label="Ver vídeos do ${esc(label)}" title="Ver vídeos do ${esc(label)}">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="6" width="16" height="14" rx="2"/><path d="m10 10 5 3-5 3z"/></svg></button>` : '';
+      const teamActions = photos || noteButton || videoButton ? `<div class="res-team-actions">${photos}${noteButton}${videoButton}</div>` : '';
+      const notePanel = sharedMirror ? `<div class="res-note-list" id="${notePanelId}"${noteState ? '' : ' hidden'}>${noteState ? notePanels(noteState) : ''}</div>` : '';
       const actions = canViewDeliveries ? `<div class="res-name-actions">
         ${resultActionButton(`Ver entregas do ${label}`, 'ti-list-details', `data-deliveries="${id}" aria-haspopup="dialog"`)}
         ${resultActionButton(`Ver notas e anotações do ${label}`, 'ti-notes', `data-team-notes="${id}" aria-haspopup="dialog"`)}
@@ -324,7 +381,7 @@
     }).join('');
     const scrollLeft = content.querySelector('.tbl-scroll')?.scrollLeft || 0;
     const active = document.activeElement;
-    const focusAttribute = content.contains(active) && ['data-review-team','data-team-photos','data-mirror-note-toggle'].find(attribute => active.hasAttribute(attribute));
+    const focusAttribute = content.contains(active) && ['data-review-team','data-team-photos','data-mirror-note-toggle','data-team-videos'].find(attribute => active.hasAttribute(attribute));
     const focusValue = focusAttribute && active.getAttribute(focusAttribute);
     content.classList.add('tbl-card');
     content.innerHTML = `
@@ -348,6 +405,7 @@
     portraitRequest = undefined;
     photoDialog?.close();
     photoDialog?.replaceChildren();
+    videoDialog?.close();
     status.textContent = '';
     refreshButton.hidden = true;
     content.classList.remove('tbl-card');
@@ -433,6 +491,12 @@
       const team = photoTeams.get(photos.dataset.teamPhotos);
       if (token && team) return showTeamPhotos(team,token);
     }
+    const videos = event.target.closest('button[data-team-videos]');
+    if (videos) {
+      const token = sessionStorage.getItem(resultsKey);
+      const team = photoTeams.get(videos.dataset.teamVideos);
+      if (token && team) return showTeamVideos(team,token,videos);
+    }
     const deliveries = event.target.closest('button[data-deliveries]');
     if (deliveries) {
       const token = sessionStorage.getItem(adminKey);
@@ -501,7 +565,7 @@
   });
   function refreshVisibleResults() {
     const hasSession = sessionStorage.getItem(resultsKey) || (!mirror && sessionStorage.getItem(adminKey));
-    if (hasSession && !document.hidden && !photoDialog?.open && view.classList.contains('active')) load();
+    if (hasSession && !document.hidden && !photoDialog?.open && !videoDialog?.open && view.classList.contains('active')) load();
   }
   window.addEventListener('focus',refreshVisibleResults);
   if (mirror) {

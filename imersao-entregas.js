@@ -8,6 +8,27 @@ window.ImersaoEntregas = (() => {
   let drawerToken;
   let activePlay;
 
+  function mountPlayer(slot, notice, url, title, onError) {
+    const youtube = imersaoYoutubeVideoId(url);
+    const player = document.createElement(youtube ? 'iframe' : 'video');
+    if (youtube) Object.assign(player,{
+      src:`https://www.youtube-nocookie.com/embed/${youtube}?autoplay=1&playsinline=1`,
+      title, allow:'autoplay; fullscreen', allowFullscreen:true,
+    });
+    else {
+      Object.assign(player,{ src:url, controls:true, playsInline:true, preload:'metadata' });
+      player.setAttribute('aria-label',title);
+      player.addEventListener('error', () => {
+        player.remove();
+        notice.textContent = 'Não foi possível reproduzir o vídeo.';
+        onError?.();
+      }, { once:true });
+    }
+    slot.prepend(player);
+    notice.textContent = '';
+    if (!youtube) void startPlayback(player,notice);
+  }
+
   function deliveriesButton(id, index = 0, iconOnly = false) {
     const label = id === 'mastertech' ? 'Ver entregas do Trio de teste · Mastertech' : `Ver entregas do Trio ${id}`;
     return `<button class="${iconOnly ? 'icon-btn' : 'imersao-deliveries-trigger'}" type="button" data-deliveries="${e(id)}"
@@ -83,23 +104,7 @@ window.ImersaoEntregas = (() => {
         team:button.dataset.team, role:'admin', missionId:button.dataset.playDelivery, inline:true,
       });
       if (!deliveriesDrawer.open || !slot.isConnected || activePlay !== button) return;
-      const youtube = imersaoYoutubeVideoId(url);
-      const player = document.createElement(youtube ? 'iframe' : 'video');
-      if (youtube) Object.assign(player,{
-        src:`https://www.youtube-nocookie.com/embed/${youtube}?autoplay=1&playsinline=1`,
-        title:'Vídeo da entrega', allow:'autoplay; fullscreen', allowFullscreen:true,
-      });
-      else {
-        Object.assign(player,{ src:url, controls:true, playsInline:true, preload:'metadata' });
-        player.addEventListener('error', () => {
-          player.remove();
-          notice.textContent = 'Não foi possível reproduzir o vídeo.';
-          button.disabled = false;
-        }, { once:true });
-      }
-      slot.prepend(player);
-      notice.textContent = '';
-      if (!youtube) void startPlayback(player,notice);
+      mountPlayer(slot,notice,url,'Vídeo da entrega',() => { button.disabled = false; });
     } catch (error) {
       if (!slot.isConnected || activePlay !== button) return;
       notice.textContent = error.message;
@@ -116,5 +121,5 @@ window.ImersaoEntregas = (() => {
     drawerTrigger?.focus({ preventScroll:true });
   });
 
-  return { button:deliveriesButton, open:showDeliveries };
+  return { button:deliveriesButton, open:showDeliveries, mountPlayer };
 })();

@@ -124,7 +124,7 @@
 #view-resultado-final.results-layout .res .res-team-actions button {display:grid;place-items:center;width:24px;height:24px;flex:none;border:0;color:var(--results-secondary);background:transparent;padding:0;cursor:pointer}
 #view-resultado-final.results-layout .res .res-team-actions svg {width:16px;height:16px}
 #view-resultado-final.results-layout .res .res-team-actions .cam:not(:only-child) {padding-inline-start:4px}
-#view-resultado-final.results-layout .res .res-team-actions .note-toggle:not(:only-child) {padding-inline-end:4px}
+#view-resultado-final.results-layout .res .res-team-actions button:last-child:not(:only-child) {padding-inline-end:4px}
 #view-resultado-final.results-layout .res .res-team-actions .note-toggle[aria-expanded="true"] {color:var(--results-key)}
 
 #view-resultado-final.results-layout .res table {font-size:13px}
@@ -318,9 +318,10 @@
     box-shadow: 1px 0 var(--results-rule);
   }
   #view-resultado-final.results-layout .res .res-team-cell {background: var(--results-card)}
+  #view-resultado-final.results-layout .res .trio {gap: 2px}
 }
 
-dialog.imersao-team-photos {
+dialog:is(.imersao-team-photos,.imersao-team-videos) {
   --photos-key: #6a48f0;
   --photos-rule: #e6e2f2;
   --photos-ink: #170944;
@@ -342,7 +343,7 @@ dialog.imersao-team-photos {
   box-shadow: 0 16px 48px rgba(21, 12, 39, .2);
 }
 
-dialog.imersao-team-photos::backdrop {background: rgba(18, 8, 46, .6)}
+dialog:is(.imersao-team-photos,.imersao-team-videos)::backdrop {background: rgba(18, 8, 46, .6)}
 .imersao-photos-head {display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; padding: 20px 24px 16px; border-bottom: 1px solid var(--photos-rule)}
 .imersao-photos-head h2 {margin: 0; font-size: 22px; font-weight: 600; line-height: 1.2; letter-spacing: -.01em}
 .imersao-photos-close {display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 1px solid var(--photos-secondary); background: transparent; color: var(--photos-ink); cursor: pointer}
@@ -354,6 +355,30 @@ dialog.imersao-team-photos .imersao-portrait-button span {display: block; width:
 dialog.imersao-team-photos .imersao-team-photo-detail {padding: 24px}
 dialog.imersao-team-photos .imersao-portrait-large {border-radius: 0}
 dialog.imersao-team-photos .imersao-team-photo-status {margin: 0 24px 16px}
+
+dialog.imersao-team-videos {inset-block-start: 4vh; width: min(720px, calc(100% - 32px)); max-height: 92dvh}
+.imersao-team-videos .imersao-photos-head {position: sticky; top: 0; z-index: 1; background: #fff}
+.imersao-video-queue {padding: 12px clamp(16px, 4vw, 24px) 20px}
+.imersao-video-queue-list {list-style: none; margin: 0; padding: 0}
+.imersao-video-queue-list li {border-bottom: 1px solid var(--photos-rule)}
+.imersao-video-queue-list button {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  width: 100%; min-height: 44px; padding: 8px 10px; border: 0; background: transparent;
+  color: inherit; font: inherit; font-weight: 600; text-align: start; cursor: pointer;
+}
+.imersao-video-queue-list button:is(:hover,:focus-visible,[aria-pressed="true"]):not(:disabled) {background: var(--photos-tint)}
+.imersao-video-queue-action {color: var(--photos-key); font-size: 13px}
+.imersao-video-queue-list button:disabled {cursor: default; color: var(--photos-secondary)}
+.imersao-video-queue-list button:disabled .imersao-video-queue-action {color: inherit}
+.imersao-video-queue-player:not(:empty) {margin-top: 12px}
+.imersao-video-queue-player :is(video,iframe) {
+  display: block; width: min(100%, 292px, 32.625dvh); aspect-ratio: 9 / 16; max-height: 58dvh;
+  margin-inline: auto; border: 0; background: #160c31; object-fit: contain;
+}
+.imersao-video-queue-player.is-landscape :is(video,iframe) {width: min(100%, 103dvh); aspect-ratio: 16 / 9}
+.imersao-video-queue [role="status"] {margin: 0; color: var(--photos-secondary)}
+.imersao-video-queue [role="status"]:empty {display: none}
+.imersao-video-queue-player :is(video,iframe) + [role="status"] {margin-top: 8px}
 
 @media (max-width: 640px) {
   #appShell:has(.results-layout.active) .topnav-brand-title {font-size: 26px}

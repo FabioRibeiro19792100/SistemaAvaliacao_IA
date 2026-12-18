@@ -482,6 +482,11 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
     readTicket(token,'results-viewer',signingKey);
   }
 
+  function requireResultsVideoAccess(state, token) {
+    requireResultsViewer(state,token);
+    check(state.status !== 'preparacao', 403, 'Os vídeos ficarão disponíveis quando a banca abrir.');
+  }
+
   function teamSession(state, token) {
     const data = readTicket(token, 'team-session');
     const team = state.teams[data.id];
@@ -837,6 +842,15 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
         const { state } = await load();
         requireResultsViewer(state,token);
         return send(200, { reviews:finalNotes(state,team) });
+      }
+      if (action === 'final-results-videos') {
+        const { state } = await load();
+        if (body.role === 'admin') readTicket(token,'admin');
+        else requireResultsVideoAccess(state,token);
+        check(teamIds.includes(team), 400, 'Trio inválido.');
+        return send(200, { videos:missions.map(({ id,title }) => ({
+          id, title, available:Boolean(state.submissions[`${team}:${id}`]),
+        })) });
       }
       if (typeof action === 'string' && action.startsWith('admin-')) {
         readTicket(token, 'admin');
@@ -1231,6 +1245,7 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
         const isTestTeam = team === rehearsalTeam.id;
         check((isTestTeam || teamIds.includes(team)) && mission, 400, 'Trio ou missão inválida.');
         if (isTestTeam || body.role === 'admin') readTicket(token, 'admin');
+        else if (body.role === 'results-viewer') requireResultsVideoAccess(state,token);
         else if (body.role === 'team') {
           check(teamSession(state, token).id === team, 403, 'Acesso restrito ao seu trio.');
           check(state.submissions[`${team}:${mission.id}`] || clock() >= Date.parse(scheduledMission(state,mission).opensAt),
@@ -1251,7 +1266,9 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
           video = rehearsalScope(test).videos?.[mission.id];
         }
         check(video, 404, 'O vídeo ainda não foi enviado.');
-        if ((body.inline || body.role === 'observer') && driveFileUrl(video.url)) return send(200, await prepareDrivePlayback(req,video,team));
+        if ((body.inline || ['observer','results-viewer'].includes(body.role)) && driveFileUrl(video.url)) {
+          return send(200, await prepareDrivePlayback(req,video,team));
+        }
         if (video.url) return send(200, { url:video.url });
         const signed = await upstream(`/storage/v1/object/sign/${bucket}/${video.path}`, {
           method:'POST', body:JSON.stringify({ expiresIn:1800 }),

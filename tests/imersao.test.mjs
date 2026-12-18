@@ -163,6 +163,8 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   await call('admin-final-results', viewer, 401);
   await call('admin-team-deliveries', { ...viewer, team:'1' },401);
   await call('play-video', { ...viewer, team:'1', missionId:'campanha', role:'admin' },401);
+  await call('final-results-videos', { ...viewer, team:'1' },403);
+  await call('play-video', { ...viewer, team:'1', missionId:'campanha', role:'results-viewer' },403);
   const resultsForViewer = await call('final-results', viewer);
   assert.equal(resultsForViewer.teams.length,5);
   assert.ok(resultsForViewer.teams.every(team => !team.members.length && !team.proposed));
@@ -664,6 +666,21 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   await call('save-grade', { token:reviewers[1].link, team:'2', scores:[2,1,4,3,2] });
   await call('save-grade', { token:reviewers[0].link, team:'4', scores:[2,2,2,2,2] });
   const partialAccess = await call('final-results-login', { password:resultsPassword, shared:true });
+  const queue = await call('final-results-videos', { ...partialAccess, team:'2' });
+  assert.deepEqual(queue.videos, [
+    { id:'campanha', title:'Campanha', available:true },
+    { id:'spin-off', title:'Spin-off', available:true },
+    { id:'novos-formatos', title:'Novos formatos', available:true },
+  ]);
+  assert.deepEqual(await call('final-results-videos', admin({ team:'2', role:'admin' })),queue);
+  await call('final-results-videos', { ...partialAccess, team:'mastertech' },400);
+  await call('final-results-videos', { ...partialAccess, team:'2', role:'admin' },401);
+  await call('final-results-videos', { ...refreshedObserver, team:'2' },401);
+  const mirrorPlayback = { ...partialAccess, role:'results-viewer', team:'2' };
+  assert.equal((await call('play-video', { ...mirrorPlayback, missionId:'campanha' })).url,youtube.url);
+  assert.match((await call('play-video', { ...mirrorPlayback, missionId:'spin-off' })).url,/^\.\/api\/imersao\?media=/);
+  await call('play-video', { ...mirrorPlayback, missionId:'apresentacao' },400);
+  await call('play-video', { ...mirrorPlayback, token:reviewers[0].link, missionId:'spin-off' },401);
   const partialViewer = await call('final-results',partialAccess);
   assert.deepEqual(await call('admin-final-results', admin({ shared:true })),partialViewer);
   await call('admin-final-results', { ...partialAccess, shared:true },401);
