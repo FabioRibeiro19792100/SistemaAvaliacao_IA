@@ -88,12 +88,14 @@
 #view-resultado-final .res-leader-name{font-weight:600}
 #view-resultado-final .imersao-final-members{margin:4px 0 0;padding:0;list-style:none}
 #view-resultado-final .team-member-line{color:#4B5563;white-space:normal;overflow-wrap:anywhere}
-#view-resultado-final .res-leader-name:has([data-team-photos]){display:flex;align-items:center;gap:8px}
-#view-resultado-final .res-leader-name [data-team-photos]{flex:none;margin:0}
-.imersao-final-roster{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));max-width:244px;gap:6px;margin:4px 0 0;padding:0;list-style:none}
-.imersao-final-roster li{display:grid;justify-items:center;align-content:start;gap:2px;text-align:center;font-size:12px;line-height:1.25;overflow-wrap:anywhere}
-.imersao-final-roster li small{font-size:11px;color:#4b5563}
-.imersao-inline-photo{--portrait-size:40px;display:grid;place-items:center;position:relative;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:none;color:#5f6368}
+#view-resultado-final .res-leader-head:has(.imersao-inline-trio){display:block}
+.imersao-inline-trio{display:grid;grid-template-columns:max-content minmax(0,1fr);align-items:center;gap:8px}
+.imersao-inline-trio .res-leader-name{white-space:nowrap}
+.imersao-final-roster{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin:0;padding:0;list-style:none}
+.imersao-final-roster li{display:grid;min-width:0;justify-items:center;align-content:start;gap:4px}
+.imersao-roster-caption{display:flex;align-items:baseline;gap:2px;min-width:0;max-width:100%;color:#4b5563;font-size:11px;line-height:1.25;white-space:nowrap}
+.imersao-roster-caption strong{overflow:hidden;text-overflow:ellipsis;color:#202124;font-weight:600}
+.imersao-inline-photo{--portrait-size:64px;display:grid;place-items:center;width:var(--portrait-size);height:var(--portrait-size);padding:0;border:0;border-radius:50%;background:none;color:#5f6368}
 button.imersao-inline-photo{cursor:zoom-in}
 .imersao-inline-photo i{display:grid;place-items:center;width:var(--portrait-size);height:var(--portrait-size);border-radius:50%;background:#f1f3f4;font-size:20px}
 .imersao-inline-photo:not(.has-photo) span,.imersao-inline-photo.has-photo i{display:none}

@@ -116,15 +116,16 @@
 
   function compactMember(person, index, teamId) {
     const name = contactReportTitleCase(person.name).trim();
-    const firstName = esc(name.split(/\s+/,1)[0]);
-    const summary = [person.age == null ? '' : `${person.age} anos`, person.uf].filter(Boolean).map(esc).join(' · ');
+    const firstName = name.split(/\s+/,1)[0];
+    const details = [person.age,person.uf].filter(value => value != null && value !== '');
+    const caption = [firstName,...details].join(' · ');
     const placeholder = '<i class="ti ti-user" aria-hidden="true"></i>';
     const portrait = person.portrait
       ? `<button type="button" class="imersao-portrait-button imersao-inline-photo" data-team-photos="${teamId}"
           data-member-index="${index}" data-final-portrait="${esc(person.portrait.join(','))}"
           aria-label="Ampliar foto de ${esc(name)}" aria-haspopup="dialog"><span></span>${placeholder}</button>`
       : `<div class="imersao-inline-photo">${placeholder}</div>`;
-    return `<li>${portrait}<strong>${firstName}</strong>${summary ? `<small>${summary}</small>` : ''}</li>`;
+    return `<li>${portrait}<span class="imersao-roster-caption" title="${esc(caption)}"><strong>${esc(firstName)}</strong>${details.length ? `<span>· ${esc(details.join(' · '))}</span>` : ''}</span></li>`;
   }
 
   async function renderInlinePortraits(token) {
@@ -161,9 +162,7 @@
       const people = team.members.map((person,index) => imersaoResultsShare
         ? compactMember(person,index,id)
         : `<li class="team-member-line">${resultMember(person)}</li>`).join('');
-      const photos = imersaoResultsShare && people
-        ? resultActionButton(`Ver fotos e nomes do ${label}`, 'ti-camera', `data-team-photos="${id}" aria-haspopup="dialog"`)
-        : '';
+      const hasRoster = imersaoResultsShare && Boolean(people);
       const actions = canViewDeliveries ? `<div class="res-name-actions">
         ${resultActionButton(`Ver entregas do ${label}`, 'ti-list-details', `data-deliveries="${id}" aria-haspopup="dialog"`)}
         ${resultActionButton(`Ver notas e anotações do ${label}`, 'ti-notes', `data-team-notes="${id}" aria-haspopup="dialog"`)}
@@ -179,9 +178,9 @@
       </tr>`).join('');
       return `<tbody><tr${testRow ? ' data-final-test-team' : ''}>
         <td class="sticky s0"><div class="res-rank-line"><span class="res-primary-rank">${team.rank ?? '—'}</span></div></td>
-        <td class="sticky s5"><div class="res-leader-head"><div class="res-leader-identity">
-          <div class="res-leader-name">${photos}${esc(label)}${team.proposed ? ' <span class="badge b-pend">Em revisão</span>' : ''}</div>
-          ${people ? `<ul class="${imersaoResultsShare ? 'imersao-final-roster' : 'team-members imersao-final-members'}">${people}</ul>` : '<div class="team-members team-member-line">Aguardando composição</div>'}
+        <td class="sticky s5"><div class="res-leader-head"><div class="res-leader-identity${hasRoster ? ' imersao-inline-trio' : ''}">
+          <div class="res-leader-name">${esc(label)}${team.proposed ? ' <span class="badge b-pend">Em revisão</span>' : ''}</div>
+          ${people ? `<ul class="${hasRoster ? 'imersao-final-roster' : 'team-members imersao-final-members'}">${people}</ul>` : '<div class="team-members team-member-line">Aguardando composição</div>'}
         </div>${actions}</div></td>
         <td>${count}<div class="imersao-final-progress">${resultReviewerProgressHTML(team.done, reviewerCount, `${count} fichas concluídas`, toggle, expanded)}</div></td>
         <td class="s7"><div class="nota-cell"><div class="nota-main">${team.totalPoints == null ? '<span class="res-faint">—</span>' : pointsLabel(team.totalPoints,100)}</div>
