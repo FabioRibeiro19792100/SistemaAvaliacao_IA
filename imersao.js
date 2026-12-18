@@ -60,6 +60,10 @@
   const resultsButton = document.getElementById('imersaoReviewerResults');
   const resultsLink = resultsButton.querySelector('a');
   const resultsLock = resultsButton.querySelector('details');
+  if (preview && !rehearsal) {
+    document.getElementById('imersaoResultsReleaseHint').textContent =
+      'Prévia do botão. No link individual, o resultado abre quando todos os pareceristas concluírem as avaliações dos cinco TRIOS.';
+  }
   const resultsDialog = document.getElementById('imersaoReviewerResultsDialog');
   const resultsContent = resultsDialog.querySelector('.imersao-reviewer-results-content');
   if (typeof resultsDialog.showModal === 'function') {
@@ -478,9 +482,12 @@
     const identity = document.getElementById('reviewerEvalIdentity');
     identity.querySelector('b').textContent = current?.name || '';
     identity.hidden = !current?.name;
-    resultsButton.hidden = preview || observer || current?.role !== 'reviewer';
-    resultsLink.hidden = !current?.resultsAvailable;
-    resultsLock.hidden = Boolean(current?.resultsAvailable);
+    const officialReviewer = !preview && !observer && current?.role === 'reviewer';
+    const reviewerPreview = preview && !rehearsal && Boolean(current?.name);
+    const resultsAvailable = officialReviewer && Boolean(current.resultsAvailable);
+    resultsButton.hidden = !officialReviewer && !reviewerPreview;
+    resultsLink.hidden = !resultsAvailable;
+    resultsLock.hidden = resultsAvailable;
     const assignments = rehearsal ? teams : teams.filter(item => item.id !== 'mastertech');
     const completed = assignments.filter(item => item.sheet).length;
     const percentage = assignments.length ? Math.round(100 * completed / assignments.length) : 0;
