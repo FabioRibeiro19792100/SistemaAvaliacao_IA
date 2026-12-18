@@ -278,6 +278,7 @@
       const noteButton = mirrorNotes ? `<button type="button" class="note-toggle" data-mirror-note-toggle="${id}"
         aria-expanded="${Boolean(noteState)}" aria-controls="${notePanelId}" aria-label="${noteLabel}" title="${noteLabel}">
         <i class="ti ti-notes" aria-hidden="true"></i></button>` : '';
+      const rankActions = photos || noteButton ? `<div class="res-rank-actions">${photos}${noteButton}</div>` : '';
       const notePanel = mirrorNotes ? `<div class="res-note-list" id="${notePanelId}"${noteState ? '' : ' hidden'}>${noteState ? notePanels(noteState) : ''}</div>` : '';
       const actions = canViewDeliveries ? `<div class="res-name-actions">
         ${resultActionButton(`Ver entregas do ${label}`, 'ti-list-details', `data-deliveries="${id}" aria-haspopup="dialog"`)}
@@ -302,8 +303,8 @@
       const people = team.members.map(person => `<li class="team-member-line">${resultMember(person)}</li>`).join('');
       const members = people ? `<ul class="team-members imersao-final-members">${people}</ul>` : '<div class="team-members team-member-line">Aguardando composição</div>';
       if (mirror) return `<tbody role="rowgroup"${expanded ? ' class="open"' : ''}><tr class="res-team-row" role="row">
-        <td class="res-rank-cell" role="cell">${mobileLabel('Ranking')}<div class="rank">${team.rank ?? '—'}</div></td>
-        <td class="res-team-cell" role="cell"><div class="trio">${esc(label)}${photos}${noteButton}</div>${notePanel}${members}</td>
+        <td class="res-rank-cell" role="cell">${mobileLabel('Ranking')}<div class="rank">${team.rank ?? '—'}</div>${rankActions}</td>
+        <td class="res-team-cell" role="cell"><div class="trio">${esc(label)}</div>${notePanel}${members}</td>
         <td class="fichas" role="cell">${mobileLabel('Avaliações')}<div class="n"><span class="fi">${count} (${Math.round(100 * team.done / reviewerCount)}%)${toggle}</span></div></td>
         <td class="tot" role="cell">${mobileLabel('Pontuação total')}<div class="n">${team.totalPoints == null ? '<span class="dash">—</span>' : `${pointsLabel(team.totalPoints,100)}${pointsBar(team.totalPoints,100)}`}</div></td>
         ${gradeCells(team,criteria,{ places })}
