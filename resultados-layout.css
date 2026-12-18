@@ -10,18 +10,12 @@
   --results-total: #ece6fe;
   --results-total-head: #e4dcfd;
   --results-sans: "IBM Plex Sans", -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
-  padding: 28px 16px 80px !important;
   background: var(--results-paper);
   color: var(--results-ink);
   font: 15px/1.5 var(--results-sans);
 }
 
-#appShell:has(.results-layout.active) #mainTopnav {
-  padding-inline: max(16px, calc((100% - 1248px) / 2));
-  font-family: "IBM Plex Sans", system-ui, sans-serif;
-}
-
-#appShell:has(.results-layout.active) #mainTopnav {padding-block: 26px 30px}
+#appShell:has(.results-layout.active) #mainTopnav {padding-block: 26px 30px; font-family: "IBM Plex Sans", system-ui, sans-serif}
 #appShell:has(.results-layout.active) #mainTopnav::before {
   top: -30px;
   right: -30px;
@@ -38,7 +32,6 @@
 #appShell:has(.results-layout.active) .topnav-brand-meta strong {font-size: 15px; font-weight: 600}
 #appShell:has(.results-layout.active) .topnav-brand-title {font-size: 32px; line-height: 1.12; letter-spacing: -.015em}
 
-#view-resultado-final.results-layout > div {max-width: 1248px !important}
 #view-resultado-final.results-layout .admin-grid-head {
   align-items: flex-start;
   min-height: 0;
@@ -83,100 +76,118 @@
 
 #view-resultado-final.results-layout .tbl-scroll {overflow: auto}
 
-.imersao-mirror-table {
+/* Table rules from the approved results mockup, scoped to the shared mirror. */
+#view-resultado-final.results-layout .res table {
   border-collapse: separate;
   border-spacing: 0;
   width: 100%;
-  min-width: 940px;
+  min-width: 1200px;
   table-layout: fixed;
-  font: 13px/1.5 var(--results-sans);
 }
-
-.imersao-mirror-table th {
-  padding: 0;
-  background: var(--results-soft);
+#view-resultado-final.results-layout .res th {
+  border: 0;
   border-bottom: 1px solid var(--results-secondary);
   color: var(--results-secondary);
-  text-align: start;
-  vertical-align: top;
-  font: 600 12px/1.35 var(--results-sans);
+  text-align: left;
+  font: 600 13px/1.35 var(--results-sans);
   letter-spacing: normal;
   text-transform: none;
   white-space: normal;
 }
-
-.imersao-header-box {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 6px;
-  padding: 9px 12px;
-  box-sizing: border-box;
-}
-
-.imersao-mirror-table .imersao-align-end {text-align: right}
-.imersao-header-box.imersao-align-end {align-items: flex-end}
-.imersao-mirror-table th[rowspan] .imersao-header-box {height: 109px}
-.imersao-mirror-table thead tr:last-child .imersao-header-box {height: 76px}
-.imersao-mirror-table .imersao-group .imersao-header-box {height: 32px; justify-content: center; border-bottom: 1px solid var(--results-rule)}
-.imersao-mirror-table .peso {margin: 0; color: var(--results-muted); font: 400 11px/1.35 var(--results-sans)}
-
-.imersao-mirror-table td {
-  padding: 11px 12px;
+#view-resultado-final.results-layout .res td {
+  border: 0;
   border-bottom: 1px solid var(--results-rule);
-  background: var(--results-card);
   color: var(--results-ink);
-  vertical-align: top;
 }
+#view-resultado-final.results-layout .res .r {text-align:right}
+#view-resultado-final.results-layout .res .trio {display:flex;align-items:center;gap:8px}
+#view-resultado-final.results-layout .res .cam {display:grid;place-items:center;border:1px solid var(--results-rule);color:var(--results-secondary);background:transparent;padding:0;cursor:pointer}
 
-.imersao-mirror-table td.imersao-criterion,
-.imersao-mirror-table th.imersao-criterion {border-left: 1px solid var(--results-rule)}
-.imersao-mirror-table .imersao-total {background: var(--results-total); border-left: 2px solid var(--results-key)}
-.imersao-mirror-table th.imersao-total {background: var(--results-total-head); color: var(--results-ink)}
-.imersao-mirror-table tbody tr:last-child td {border-bottom: 1px solid var(--results-rule)}
-.imersao-mirror-table :is(tbody:last-child,tbody:has(+ tbody:last-child[hidden])) tr:last-child td {border-bottom: 0}
-.imersao-mirror-table tbody:has(.imersao-review-row) tr:last-child td {border-bottom: 1px solid var(--results-secondary)}
-.imersao-mirror-table .imersao-rank,
-.imersao-team-label {font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums}
-.imersao-team-label {display: flex; align-items: center; gap: 8px}
+#view-resultado-final.results-layout .res table {font-size:13px}
 
-.imersao-mirror-table :is([data-team-photos],.imersao-review-toggle) {
-  display: grid;
-  place-items: center;
-  margin: 0;
-  padding: 0;
-  border: 1px solid var(--results-rule);
-  border-radius: 0;
-  background: var(--results-card);
-  color: var(--results-secondary);
-  cursor: pointer;
-}
+#view-resultado-final.results-layout .res th {padding:0;vertical-align:top;background:var(--results-soft)}
 
-.imersao-mirror-table [data-team-photos] {width: 24px; height: 24px; font-size: 14px}
-.imersao-mirror-table .imersao-review-toggle {width: 22px; height: 22px}
-.imersao-review-toggle[aria-expanded="true"] svg {transform: rotate(180deg)}
-.imersao-sheets {display: inline-flex; align-items: center; gap: 6px; color: var(--results-muted); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap}
-.imersao-score {display: grid; justify-items: end; gap: 1px; font-variant-numeric: tabular-nums}
-.imersao-score b {color: var(--results-ink); font-size: 14px; font-weight: 500}
-.imersao-score b small {margin-left: 3px; color: var(--results-muted); font-size: 11px; font-weight: 400}
-.imersao-score > span {color: var(--results-muted); font-size: 11px}
-.imersao-score-calculation {white-space: nowrap}
-.imersao-total .imersao-score b {font-size: 17px; font-weight: 600}
-.imersao-criterion-bar {display: block; justify-self: stretch; height: 3px; margin: 3px 0 2px; background: var(--results-total)}
-.imersao-criterion-bar > span {display: block; height: 100%; background: #b893fd}
+#view-resultado-final.results-layout .res th .h {display:flex;flex-direction:column;justify-content:space-between;gap:6px;padding:9px 12px;font-size:12px;font-weight:600;color:var(--results-secondary)}
 
-.imersao-mirror-table .imersao-review-row td {
-  padding-block: 7px;
-  color: var(--results-secondary);
-  background: var(--results-paper);
-  font-size: 13px;
-  vertical-align: baseline;
-}
+#view-resultado-final.results-layout .res th .h.r {align-items:flex-end;text-align:right}
 
-.imersao-mirror-table .imersao-review-row td.imersao-total {background: #f3effe}
-.imersao-review-row .imersao-score b {color: var(--results-secondary); font-size: 13px; font-weight: 400}
-.imersao-review-state > span {color: var(--results-muted); font-size: 12px}
-.imersao-review-state .imersao-review-complete {color: #0b7a5c}
+#view-resultado-final.results-layout .res thead tr:first-child th[rowspan] .h {height:109px}
+
+#view-resultado-final.results-layout .res thead tr:last-child th .h {height:76px}
+
+#view-resultado-final.results-layout .res th.grp .h {height:32px;justify-content:center;border-bottom:1px solid var(--results-rule)}
+
+#view-resultado-final.results-layout .res .peso {font-size:11px;font-weight:400;color:var(--results-muted);margin:0}
+
+#view-resultado-final.results-layout .res td {padding:11px 12px;vertical-align:top}
+
+#view-resultado-final.results-layout .res .rank {font-size:14px;font-weight:600}
+
+#view-resultado-final.results-layout .res .trio {font-size:14px;font-weight:600}
+
+#view-resultado-final.results-layout .res .cam {width:24px;height:24px}
+
+#view-resultado-final.results-layout .res .n .fi {display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:400;color:var(--results-muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+
+#view-resultado-final.results-layout .res .tg {display:grid;place-items:center;width:22px;height:22px;border:1px solid var(--results-rule);background:var(--results-card);color:var(--results-secondary);padding:0;cursor:pointer}
+
+#view-resultado-final.results-layout .res .tot {background:var(--results-total);border-left:2px solid var(--results-key)}
+
+#view-resultado-final.results-layout .res th.tot {background:#e4dcfd}
+
+#view-resultado-final.results-layout .res th.tot .h {color:var(--results-ink)}
+
+#view-resultado-final.results-layout .res .cr {border-left:1px solid var(--results-rule)}
+
+#view-resultado-final.results-layout .res .n {display:grid;justify-items:end;gap:1px;font-variant-numeric:tabular-nums}
+#view-resultado-final.results-layout .res .fichas .n {justify-items:start}
+
+#view-resultado-final.results-layout .res .n b {font-size:14px;font-weight:500;color:var(--results-ink)}
+
+#view-resultado-final.results-layout .res .n b small {font-size:11px;font-weight:400;color:var(--results-muted);margin-left:3px}
+
+#view-resultado-final.results-layout .res .n span {font-size:11px;color:var(--results-muted)}
+
+#view-resultado-final.results-layout .res .tot .n b {font-size:17px;font-weight:600}
+
+#view-resultado-final.results-layout .res tr.sub td {background:var(--results-paper);padding-top:7px;padding-bottom:7px;font-size:13px;color:var(--results-secondary);vertical-align:baseline}
+
+#view-resultado-final.results-layout .res tr.sub td.tot {background:var(--results-total)}
+
+#view-resultado-final.results-layout .res tr.sub .pn {padding-left:12px;font-size:13px;color:var(--results-secondary);text-align:left}
+#view-resultado-final.results-layout .res tr.sub .st-col {text-align:left}
+
+#view-resultado-final.results-layout .res tr.sub .n b {font-size:13px;font-weight:400;color:var(--results-secondary)}
+
+#view-resultado-final.results-layout .res tr.sub .tot .n b {font-size:13px}
+
+#view-resultado-final.results-layout .res .st {font-size:12px}
+
+#view-resultado-final.results-layout .res .st.ok {color:#0b7a5c}
+
+#view-resultado-final.results-layout .res .st.pe {color:var(--results-muted)}
+
+#view-resultado-final.results-layout .res .dash {color:var(--results-muted)}
+
+#view-resultado-final.results-layout .res .n span.calc {font-size:11px;color:var(--results-muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+
+#view-resultado-final.results-layout .res .n .pb {display:block;justify-self:stretch;height:3px;background:var(--results-total);margin:3px 0 2px}
+
+#view-resultado-final.results-layout .res .n .pb i {display:block;height:100%;background:#b893fd}
+
+#view-resultado-final.results-layout .res tbody tr:last-child td {border-bottom:1px solid var(--results-rule)}
+
+#view-resultado-final.results-layout .res tbody:last-child tr:last-child td {border-bottom:0}
+
+#view-resultado-final.results-layout .res tr.sub:last-child td {border-bottom:1px solid var(--results-secondary)}
+
+#view-resultado-final.results-layout .res tr.sub {display:none}
+
+#view-resultado-final.results-layout .res tbody.open tr.sub {display:table-row}
+
+#view-resultado-final.results-layout .res tbody.open .tg svg {transform:rotate(180deg)}
+
+#view-resultado-final.results-layout .res .tot .n b small {font-size:12px}
 
 dialog.imersao-team-photos {
   --photos-key: #6a48f0;

@@ -36,10 +36,10 @@
       const value = entry.scores?.[index];
       if (mirror) {
         const points = entry.criterionPoints?.[index];
-        const cell = value == null ? '<span class="imersao-score-dash">—</span>' : !weighted ? `<b>${value}</b>`
-          : `${pointsLabel(points,weight)}<span class="imersao-criterion-bar" aria-hidden="true"><span style="width:${points / weight * 100}%"></span></span>
-            <span class="imersao-score-calculation" title="Média ÷ 4 × máximo do critério">Média ${score.format(value)} de 4</span>`;
-        return `<td class="imersao-criterion"><div class="imersao-score">${cell}</div></td>`;
+        const cell = value == null ? '<span class="dash">—</span>' : !weighted ? `<b>${value}</b>`
+          : `${pointsLabel(points,weight)}<span class="pb" aria-hidden="true"><i style="width:${points / weight * 100}%"></i></span>
+            <span class="calc" title="Média ÷ 4 × máximo do critério">Média ${score.format(value)} de 4</span>`;
+        return `<td class="cr"><div class="n">${cell}</div></td>`;
       }
       if (value == null) return '<td class="crit-td"><span class="res-faint">—</span></td>';
       if (!weighted) return `<td class="crit-td"><span class="res-criterion-score">${value}</span></td>`;
@@ -135,7 +135,7 @@
     const criterionHeaders = criteria.map(({ label, shortLabel, weight }) => {
       const text = `<span>${esc(shortLabel || label)}</span><span class="peso">Até ${weight} pts</span>`;
       return mirror
-        ? `<th scope="col" class="imersao-criterion" title="${esc(label)}"><div class="imersao-header-box imersao-align-end">${text}</div></th>`
+        ? `<th scope="col" class="cr" title="${esc(label)}"><div class="h r">${text}</div></th>`
         : `<th scope="col" class="crit" title="${esc(label)}" aria-label="${esc(label)}, até ${weight} pontos"><span class="results-header-label">${esc(shortLabel || label)}</span><span class="peso">Até ${weight} pts</span></th>`;
     }).join('');
     if (!mirror) return `<tr>
@@ -145,11 +145,11 @@
       <th scope="col" class="s7" style="text-align:center"><span class="results-header-label">Pontuação total</span></th>
       ${criterionHeaders}</tr>`;
     return `<tr>
-      <th scope="col" rowspan="2"><div class="imersao-header-box"><span>Ranking</span></div></th>
-      <th scope="col" rowspan="2"><div class="imersao-header-box"><span>TRIO</span></div></th>
-      <th scope="col" rowspan="2"><div class="imersao-header-box imersao-align-end"><span>Fichas</span></div></th>
-      <th scope="col" rowspan="2" class="imersao-total"><div class="imersao-header-box imersao-align-end"><span>Pontuação total</span><span class="peso">Até 100 pts</span></div></th>
-      <th scope="colgroup" colspan="${criteria.length}" class="imersao-group imersao-criterion"><div class="imersao-header-box">Critérios da Imersão</div></th>
+      <th scope="col" rowspan="2"><div class="h"><span>Ranking</span></div></th>
+      <th scope="col" rowspan="2"><div class="h"><span>Trio</span></div></th>
+      <th scope="col" rowspan="2"><div class="h"><span>Fichas</span></div></th>
+      <th scope="col" rowspan="2" class="tot"><div class="h r"><span>Pontuação total</span><span class="peso">Até 100 pts</span></div></th>
+      <th scope="colgroup" colspan="${criteria.length}" class="grp cr"><div class="h">Critérios da Imersão</div></th>
     </tr><tr>${criterionHeaders}</tr>`;
   }
 
@@ -164,18 +164,18 @@
     const tableRows = rows.map(team => {
       const testRow = team.id === rehearsalTeam?.id;
       const id = esc(team.id);
-      const label = team.label || `TRIO ${team.id}`;
+      const label = team.label || `${mirror ? 'Trio' : 'TRIO'} ${team.id}`;
       const count = `${team.done} de ${reviewerCount}`;
       const reviews = team.reviews || [];
       const expanded = expandedTeams.has(team.id);
       const reviewerRowsId = testRow ? 'imersaoFinalReviewerRows' : `imersaoFinalReviewerRows-${id}`;
       const toggleAttrs = reviews.length ? `data-review-team="${id}" aria-controls="${reviewerRowsId}"` : '';
-      const toggle = reviews.length ? `<button type="button" class="imersao-review-toggle" ${toggleAttrs}
+      const toggle = reviews.length ? `<button type="button" class="tg" data-review-team="${id}"
         aria-expanded="${expanded}" aria-label="Notas de cada parecerista do ${esc(label)}">
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>` : '';
-      const photos = mirror && team.members.some(person => person.portrait)
-        ? resultActionButton(`Ver fotos do ${label}`, 'ti-camera', `data-team-photos="${id}" aria-haspopup="dialog"`)
-        : '';
+      const photos = mirror && team.members.some(person => person.portrait) ? `<button type="button" class="cam" data-team-photos="${id}"
+        aria-haspopup="dialog" aria-label="Ver fotos do ${esc(label)}" title="Ver fotos do ${esc(label)}">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 8h3l2-2h6l2 2h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>` : '';
       const actions = canViewDeliveries ? `<div class="res-name-actions">
         ${resultActionButton(`Ver entregas do ${label}`, 'ti-list-details', `data-deliveries="${id}" aria-haspopup="dialog"`)}
         ${resultActionButton(`Ver notas e anotações do ${label}`, 'ti-notes', `data-team-notes="${id}" aria-haspopup="dialog"`)}
@@ -186,23 +186,23 @@
         const state = reviewer.scores ? 'Avaliada' : 'Pendente';
         const total = reviewer.totalPoints == null ? '' : pointsLabel(reviewer.totalPoints,100);
         const cells = gradeCells(reviewer,criteria,false);
-        if (mirror) return `<tr class="imersao-review-row">
-          <td></td><td><span class="imersao-final-reviewer">${esc(reviewer.name)}</span></td>
-          <td class="imersao-review-state imersao-align-end"><span class="${reviewer.scores ? 'imersao-review-complete' : ''}">${state}</span></td>
-          <td class="imersao-total"><div class="imersao-score">${total || '<span class="imersao-score-dash">—</span>'}</div></td>
+        if (mirror) return `<tr class="sub">
+          <td></td><td class="pn">${esc(reviewer.name)}</td>
+          <td class="st-col"><span class="st ${reviewer.scores ? 'ok' : 'pe'}">${state}</span></td>
+          <td class="tot"><div class="n">${total || '<span class="dash">—</span>'}</div></td>
           ${cells}</tr>`;
         return `<tr class="sub-row open"><td class="sticky s0"></td>
           <td class="sticky s5"><span class="imersao-final-reviewer">${esc(reviewer.name)}</span></td>
           <td>${state}</td><td class="s7">${total}</td>${cells}</tr>`;
       }).join('');
       const reviewBody = reviewerRows ? `<tbody id="${reviewerRowsId}" ${expanded ? '' : 'hidden'}>${reviewerRows}</tbody>` : '';
-      if (mirror) return `<tbody><tr>
-        <td class="imersao-rank">${team.rank ?? '—'}</td>
-        <td><div class="imersao-team-label">${photos}<span>${esc(label)}</span></div></td>
-        <td class="imersao-align-end"><span class="imersao-sheets">${count} (${Math.round(100 * team.done / reviewerCount)}%)${toggle}</span></td>
-        <td class="imersao-total"><div class="imersao-score">${team.totalPoints == null ? '<span class="imersao-score-dash">—</span>' : pointsLabel(team.totalPoints,100)}</div></td>
+      if (mirror) return `<tbody${expanded ? ' class="open"' : ''}><tr>
+        <td><div class="rank">${team.rank ?? '—'}</div></td>
+        <td><div class="trio">${esc(label)}${photos}</div></td>
+        <td class="fichas"><div class="n"><span class="fi">${count} (${Math.round(100 * team.done / reviewerCount)}%)${toggle}</span></div></td>
+        <td class="tot"><div class="n">${team.totalPoints == null ? '<span class="dash">—</span>' : pointsLabel(team.totalPoints,100)}</div></td>
         ${gradeCells(team,criteria)}
-      </tr></tbody>${reviewBody}`;
+      </tr>${reviewerRows}</tbody>`;
       const people = team.members.map(person => `<li class="team-member-line">${resultMember(person)}</li>`).join('');
       const partial = team.totalPoints != null && team.done < reviewerCount;
       return `<tbody><tr${testRow ? ' data-final-test-team' : ''}>
@@ -220,9 +220,9 @@
     const scrollLeft = content.querySelector('.tbl-scroll')?.scrollLeft || 0;
     content.classList.add('tbl-card');
     content.innerHTML = `
-      <div class="tbl-scroll" tabindex="0" role="region" aria-label="Tabela da banca final">
+      <div class="tbl-scroll${mirror ? ' res' : ''}" tabindex="0" role="region" aria-label="Tabela da banca final">
         ${mirror ? '' : '<div class="results-criteria-floating-label"><span>Critérios da Imersão</span></div>'}
-        <table class="${mirror ? 'imersao-mirror-table' : 'results-table'}">
+        <table${mirror ? '' : ' class="results-table"'}>
           <colgroup>${(mirror ? [6,20,10,11] : [5.5,24.5,10,10]).map(width => `<col style="width:${width}%">`).join('')}
             <col span="${criteria.length}" style="width:${mirror ? 53 / criteria.length : 10}%"></colgroup>
           <thead>${resultsHeader(criteria)}</thead>
@@ -342,7 +342,8 @@
       if (expanded) expandedTeams.add(id);
       else expandedTeams.delete(id);
       toggle.setAttribute('aria-expanded', String(expanded));
-      document.getElementById(toggle.getAttribute('aria-controls')).hidden = !expanded;
+      if (mirror) toggle.closest('tbody').classList.toggle('open',expanded);
+      else document.getElementById(toggle.getAttribute('aria-controls')).hidden = !expanded;
     }
   });
   window.addEventListener('focus', () => {
