@@ -171,10 +171,10 @@
 
 #view-resultado-final.results-layout .res .n span.calc {font-size:11px;color:var(--results-muted);font-variant-numeric:tabular-nums;white-space:nowrap}
 
-#view-resultado-final.results-layout .res .n .pb {display:block;justify-self:stretch;height:3px;background:var(--results-total);margin:3px 0 2px}
+#view-resultado-final.results-layout .res .n .pb {display:block;justify-self:stretch;height:2px;background:var(--results-total);margin:3px 0 2px}
 
-#view-resultado-final.results-layout .res .n .pb i {display:block;height:100%;background:var(--results-key)}
-#view-resultado-final.results-layout .res .cr .pb i {opacity:.48}
+#view-resultado-final.results-layout .res .n .pb i {display:block;height:100%;background:linear-gradient(90deg,#8a70f3,var(--results-key))}
+#view-resultado-final.results-layout .res .cr .pb i {opacity:.58}
 #view-resultado-final.results-layout .res tbody tr:not(.sub) :is(.tot,.cr) .n b {line-height:25.5px}
 #view-resultado-final.results-layout .res tbody tr:not(.sub) :is(.tot,.cr) .n b small {line-height:1}
 
