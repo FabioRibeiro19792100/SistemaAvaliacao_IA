@@ -60,6 +60,34 @@
   const resultsButton = document.getElementById('imersaoReviewerResults');
   const resultsLink = resultsButton.querySelector('a');
   const resultsLock = resultsButton.querySelector('details');
+  const resultsDialog = document.getElementById('imersaoReviewerResultsDialog');
+  const resultsContent = resultsDialog.querySelector('.imersao-reviewer-results-content');
+  if (typeof resultsDialog.showModal === 'function') {
+    resultsLink.setAttribute('aria-haspopup','dialog');
+    resultsLink.addEventListener('click', event => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      if (resultsButton.hidden || resultsLink.hidden || resultsDialog.open) return;
+      const frame = document.createElement('iframe');
+      frame.title = 'Tabela de resultados da Imersão';
+      frame.src = resultsLink.href;
+      frame.addEventListener('load', () => {
+        const page = frame.contentDocument;
+        page?.addEventListener('keydown', key => {
+          if (key.key === 'Escape' && !key.defaultPrevented && !page.querySelector('dialog[open]')) {
+            key.preventDefault();
+            resultsDialog.close();
+          }
+        });
+      });
+      resultsContent.replaceChildren(frame);
+      resultsDialog.showModal();
+    });
+    resultsDialog.addEventListener('close', () => {
+      resultsContent.replaceChildren();
+      if (!resultsButton.hidden && !resultsLink.hidden) resultsLink.focus({ preventScroll:true });
+    });
+  }
   nextButton.removeAttribute('onclick');
   nextButton.addEventListener('click', () => {
     const pending = current?.teams.find(item => !item.sheet && item.id !== currentTeam);

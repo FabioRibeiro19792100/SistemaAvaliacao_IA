@@ -7,9 +7,11 @@
   const { open:showDeliveries } = ImersaoEntregas;
   const mirror = imersaoResultsShare;
   const fromReviewer = mirror && new URLSearchParams(location.search).get('origem') === 'parecerista';
+  const embedded = fromReviewer && window.parent !== window;
   const resultsKey = fromReviewer ? 'imersao_2026_reviewer' : 'imersao_2026_results_viewer';
   if (mirror) {
     view.classList.add('results-layout');
+    view.classList.toggle('results-embedded',embedded);
     view.querySelector('.page-title').textContent = 'Resultado da Imersão';
     document.querySelector('#mainTopnav .topnav-brand-meta span:last-child').textContent = 'Imersão · 14 a 18 de dezembro de 2026';
   }
@@ -258,7 +260,7 @@
     content.classList.remove('tbl-card');
     if (fromReviewer) {
       content.innerHTML = `<p role="status">${esc(message || 'Abra o resultado pelo seu link individual de parecerista.')}</p>
-        <a class="btn btn-secondary" href="./avaliacao.html?etapa=imersao-parecerista">Voltar à ficha</a>`;
+        ${embedded ? '' : '<a class="btn btn-secondary" href="./avaliacao.html?etapa=imersao-parecerista">Voltar à ficha</a>'}`;
       return;
     }
     content.innerHTML = `<form class="imersao-final-access admin-access-card">

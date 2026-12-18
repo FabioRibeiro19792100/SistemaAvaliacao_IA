@@ -264,6 +264,35 @@ body:has(#view-avaliacao.imersao-reviewer.active),.imersao-portrait-dialog{
 .imersao-reviewer-results :is(a,details)[hidden],.imersao-reviewer-results p{display:none}
 .imersao-reviewer-results p{margin:8px 0 0;color:var(--review-secondary);font-size:12px;line-height:1.4}
 .imersao-reviewer-results details:not([hidden]):is([open],:hover,:focus-within)+p{display:block}
+.imersao-reviewer-results-dialog {
+  inset: 0;
+  width: 95vw;
+  height: 95vh;
+  height: 95dvh;
+  max-width: none;
+  max-height: none;
+  margin: auto;
+  padding: 0;
+  border: 0;
+  border-top: 4px solid var(--review-key);
+  overflow: hidden;
+  background: var(--review-paper);
+  color: var(--review-ink);
+  font-family: "IBM Plex Sans", system-ui, sans-serif;
+}
+.imersao-reviewer-results-dialog[open] {display: grid; grid-template-rows: auto minmax(0, 1fr)}
+.imersao-reviewer-results-dialog::backdrop {background: rgba(21, 12, 39, .54)}
+.imersao-reviewer-results-dialog > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px clamp(12px, 2vw, 24px);
+  border-bottom: var(--review-divider);
+}
+.imersao-reviewer-results-dialog h2 {font-size: clamp(18px, 2.4vw, 24px); font-weight: 600}
+.imersao-reviewer-results-dialog button {width: 44px; height: 44px; font-size: 22px}
+.imersao-reviewer-results-content iframe {display: block; width: 100%; height: 100%; border: 0}
 #view-avaliacao.imersao-reviewer.reviewer-direct-mode .aval-side-panel{padding:24px var(--review-inset) 0}
 #view-avaliacao.imersao-reviewer.reviewer-direct-mode .aval-side-scroll{padding:0 0 40px;scrollbar-gutter:auto}
 #view-avaliacao.imersao-reviewer.reviewer-direct-mode .avaliacao-panel .aval-main-scroll{padding-inline:var(--review-inset);scrollbar-gutter:auto}

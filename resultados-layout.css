@@ -35,6 +35,9 @@
 #appShell:has(.results-layout.active) .topnav-brand-meta strong {font-size: 15px; font-weight: 600}
 #appShell:has(.results-layout.active) .topnav-brand-title {font: 600 32px/1.12 var(--results-sans); letter-spacing: -.015em}
 
+#appShell:has(.results-embedded.active) #mainTopnav,
+.results-layout.results-embedded .admin-grid-head .page-title {display: none}
+
 #view-resultado-final.results-layout .admin-grid-head {
   align-items: flex-start;
   min-height: 0;

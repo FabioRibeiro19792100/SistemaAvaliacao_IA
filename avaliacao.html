@@ -25,15 +25,15 @@
 <script src="./vendor/xlsx.full.min.js"></script>
 <script src="./vendor/jszip.min.js"></script>
 <script src="./vendor/supabase.js"></script>
-<link rel="stylesheet" href="./imersao-integracao.css?v=20261218.7">
+<link rel="stylesheet" href="./imersao-integracao.css?v=20261218.8">
 <link rel="stylesheet" href="./admin-access.css?v=20261213.2">
 <link rel="stylesheet" href="./imersao-entregas.css?v=20261213.2">
 <script defer src="./imersao-drive.js"></script>
 <script defer src="./imersao-client.js?v=20261217.1"></script>
 <script defer src="./imersao-youtube.js"></script>
-<script defer src="./imersao.js?v=20261218.2"></script>
+<script defer src="./imersao.js?v=20261218.3"></script>
 <script defer src="./imersao-entregas.js?v=20261217.1"></script>
-<script defer src="./imersao-resultado-final.js?v=20261218.15"></script>
+<script defer src="./imersao-resultado-final.js?v=20261218.16"></script>
 <style>
 /* ══════════════════════════════════════════════
    TEMAS — CSS CUSTOM PROPERTIES
@@ -5035,7 +5035,7 @@ body:has(#view-avaliacao.reviewer-direct-mode.active) #btnProximaPendente{displa
 }
 
 </style>
-<link rel="stylesheet" href="./resultados-layout.css?v=20261218.10">
+<link rel="stylesheet" href="./resultados-layout.css?v=20261218.11">
 </head>
 <body>
 <div id="appShell">
@@ -5933,6 +5933,13 @@ body:has(#view-avaliacao.reviewer-direct-mode.active) #btnProximaPendente{displa
   </div>
 
 </div>
+<dialog class="imersao-reviewer-results-dialog" id="imersaoReviewerResultsDialog" aria-labelledby="imersaoReviewerResultsTitle">
+  <header>
+    <h2 id="imersaoReviewerResultsTitle">Resultado da Imersão</h2>
+    <form method="dialog"><button class="imersao-media-action" type="submit" aria-label="Fechar resultado" autofocus>×</button></form>
+  </header>
+  <div class="imersao-reviewer-results-content"></div>
+</dialog>
 </div>
 
 <!-- ═══════════════════════════════════════════════
