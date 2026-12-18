@@ -450,7 +450,7 @@
     const identity = document.getElementById('reviewerEvalIdentity');
     identity.querySelector('b').textContent = current?.name || '';
     identity.hidden = !current?.name;
-    resultsButton.hidden = preview || observer || !current || !team;
+    resultsButton.hidden = preview || observer || current?.role !== 'reviewer';
     resultsLink.hidden = !current?.resultsAvailable;
     resultsLock.hidden = Boolean(current?.resultsAvailable);
     const assignments = rehearsal ? teams : teams.filter(item => item.id !== 'mastertech');

@@ -9,13 +9,16 @@
   --results-key: #6a48f0;
   --results-total: #ece6fe;
   --results-total-head: #e4dcfd;
-  --results-sans: "IBM Plex Sans", -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
   background: var(--results-paper);
   color: var(--results-ink);
   font: 15px/1.5 var(--results-sans);
 }
 
-#appShell:has(.results-layout.active) #mainTopnav {padding-block: 26px 30px; font-family: "IBM Plex Sans", system-ui, sans-serif}
+#appShell:has(.results-layout.active) {
+  --results-sans: "IBM Plex Sans", -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+#appShell:has(.results-layout.active) #mainTopnav {padding-block: 26px 30px; font: 15px/1.5 var(--results-sans)}
 #appShell:has(.results-layout.active) #mainTopnav::before {
   top: -30px;
   right: -30px;
@@ -30,7 +33,7 @@
 #appShell:has(.results-layout.active) .topnav-brand {gap: 12px}
 #appShell:has(.results-layout.active) .topnav-brand-meta {font-size: 14px; font-weight: 400}
 #appShell:has(.results-layout.active) .topnav-brand-meta strong {font-size: 15px; font-weight: 600}
-#appShell:has(.results-layout.active) .topnav-brand-title {font-size: 32px; line-height: 1.12; letter-spacing: -.015em}
+#appShell:has(.results-layout.active) .topnav-brand-title {font: 600 32px/1.12 var(--results-sans); letter-spacing: -.015em}
 
 #view-resultado-final.results-layout .admin-grid-head {
   align-items: flex-start;
@@ -123,7 +126,6 @@
 
 #view-resultado-final.results-layout .res .rank {font-size:14px;font-weight:600}
 
-#view-resultado-final.results-layout .res .trio {font-size:14px;font-weight:600}
 
 #view-resultado-final.results-layout .res .cam {width:24px;height:24px}
 
@@ -148,7 +150,7 @@
 
 #view-resultado-final.results-layout .res .n span {font-size:11px;color:var(--results-muted)}
 
-#view-resultado-final.results-layout .res .tot .n b {font-size:17px;font-weight:600}
+#view-resultado-final.results-layout .res :is(.trio,.tot .n b) {font:600 17px/1.5 var(--results-sans);font-variant-numeric:tabular-nums}
 
 #view-resultado-final.results-layout .res tr.sub td {background:var(--results-paper);padding-top:7px;padding-bottom:7px;font-size:13px;color:var(--results-secondary);vertical-align:baseline}
 

@@ -256,6 +256,7 @@ body:has(#view-avaliacao.imersao-reviewer.active),.imersao-portrait-dialog{
 #view-avaliacao.imersao-reviewer.reviewer-direct-mode .fila .reviewer-queue-item{min-height:46px}
 #view-avaliacao.imersao-reviewer.reviewer-direct-mode .fila .reviewer-queue-item.active:not(.completed){border-left-color:var(--review-key);background:#ece6fe;color:var(--review-ink)}
 .imersao-reviewer-results{flex:none;padding:12px var(--review-inset) 0;border-top:var(--review-divider)}
+#view-avaliacao .fila:has(.imersao-reviewer-results:not([hidden])) .reviewer-queue-list{flex:0 1 auto;min-height:0}
 .imersao-reviewer-results :is(a,summary){display:flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:7px 8px;border:1px solid var(--review-secondary);font:600 13px/1.25 "IBM Plex Sans",system-ui,sans-serif;text-align:center;cursor:pointer}
 .imersao-reviewer-results a{border-color:var(--review-key);background:var(--review-key);color:#fff;text-decoration:none}
 .imersao-reviewer-results summary{color:var(--review-secondary);background:var(--review-assessment-bg);list-style:none}
