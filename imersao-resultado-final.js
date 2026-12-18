@@ -196,20 +196,21 @@
           <td>${state}</td><td class="s7">${total}</td>${cells}</tr>`;
       }).join('');
       const reviewBody = reviewerRows ? `<tbody id="${reviewerRowsId}" ${expanded ? '' : 'hidden'}>${reviewerRows}</tbody>` : '';
+      const people = team.members.map(person => `<li class="team-member-line">${resultMember(person)}</li>`).join('');
+      const members = people ? `<ul class="team-members imersao-final-members">${people}</ul>` : '<div class="team-members team-member-line">Aguardando composição</div>';
       if (mirror) return `<tbody${expanded ? ' class="open"' : ''}><tr>
         <td><div class="rank">${team.rank ?? '—'}</div></td>
-        <td><div class="trio">${esc(label)}${photos}</div></td>
+        <td><div class="trio">${esc(label)}${photos}</div>${members}</td>
         <td class="fichas"><div class="n"><span class="fi">${count} (${Math.round(100 * team.done / reviewerCount)}%)${toggle}</span></div></td>
         <td class="tot"><div class="n">${team.totalPoints == null ? '<span class="dash">—</span>' : pointsLabel(team.totalPoints,100)}</div></td>
         ${gradeCells(team,criteria)}
       </tr>${reviewerRows}</tbody>`;
-      const people = team.members.map(person => `<li class="team-member-line">${resultMember(person)}</li>`).join('');
       const partial = team.totalPoints != null && team.done < reviewerCount;
       return `<tbody><tr${testRow ? ' data-final-test-team' : ''}>
         <td class="sticky s0"><div class="res-rank-line"><span class="res-primary-rank">${team.rank ?? '—'}</span></div></td>
         <td class="sticky s5"><div class="res-leader-head"><div class="res-leader-identity">
           <div class="res-leader-name">${esc(label)}${team.proposed ? ' <span class="badge b-pend">Em revisão</span>' : ''}</div>
-          ${people ? `<ul class="team-members imersao-final-members">${people}</ul>` : '<div class="team-members team-member-line">Aguardando composição</div>'}
+          ${members}
         </div>${actions}</div></td>
         <td>${count}<div class="imersao-final-progress">${resultReviewerProgressHTML(team.done,reviewerCount,`${count} fichas concluídas`,toggleAttrs,expanded)}</div></td>
         <td class="s7"><div class="nota-cell"><div class="nota-main">${team.totalPoints == null ? '<span class="res-faint">—</span>' : pointsLabel(team.totalPoints,100)}</div>
