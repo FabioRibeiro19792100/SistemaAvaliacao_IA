@@ -293,9 +293,9 @@
 #view-resultado-final.results-layout .res tbody:not(:last-child):not(.open) .res-team-row > td,
 #view-resultado-final.results-layout .res tbody:not(:last-child).open tr.sub:last-child > td {
   border-bottom-color: transparent;
-  background-image: linear-gradient(to bottom, #e9e1f3, #cdc2df);
+  background-image: linear-gradient(to bottom, #f1ecf8, #ded5ec);
   background-position: left bottom;
-  background-size: 100% 2px;
+  background-size: 100% 1px;
   background-repeat: no-repeat;
 }
 
