@@ -151,14 +151,13 @@ function averageScores(sheets) {
 }
 
 function tally(state, includePartial = false) {
-  const teams = teamIds.map(id => {
+  return teamIds.map(id => {
     const sheets = reviewerIds.map(reviewer => state.grades[`${reviewer}:${id}`]).filter(Boolean);
     const done = sheets.length;
     return { id, done, ...(done === reviewerIds.length || (includePartial && done > 0) ? averageScores(sheets) : {
       scores:null, total:null, criterionPoints:null, totalPoints:null,
     }) };
-  });
-  return includePartial ? teams : teams.sort((a, b) => (b.total ?? -1) - (a.total ?? -1) || (b.scores?.[0] ?? -1) - (a.scores?.[0] ?? -1));
+  }).sort((a, b) => (b.total ?? -1) - (a.total ?? -1) || (b.scores?.[0] ?? -1) - (a.scores?.[0] ?? -1));
 }
 
 function equalSecret(actual, expected) {
@@ -401,17 +400,19 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
 
   async function finalResults(state, includeDraft) {
     const draft = includeDraft ? await proposedMembers(state) : {};
+    const showRanking = state.status === 'aberta' || state.status === 'encerrada';
     let rank = null;
     const result = tally(state, state.status === 'aberta');
     const teams = await expandResultNames(result.map((entry,i) => {
-      if (state.status === 'encerrada' && entry.total != null) {
+      const ranked = showRanking && entry.total != null;
+      if (ranked) {
         const previous = result[i - 1];
         if (!previous || previous.total !== entry.total || previous.scores?.[0] !== entry.scores?.[0]) rank = i + 1;
       }
       const members = state.teams[entry.id]?.members;
       const proposed = !members?.length && Boolean(draft[entry.id]);
       return {
-        ...entry, rank, proposed, members:proposed ? draft[entry.id] : members || [],
+        ...entry, rank:ranked ? rank : null, proposed, members:proposed ? draft[entry.id] : members || [],
         ...(includeDraft ? {
           hasVideo:missions.some(({ id }) => Boolean(state.submissions[`${entry.id}:${id}`])),
           reviews:reviewerIds.map(id => resultReview(id, state.reviewers[id]?.name || `Parecerista ${id}`, state.grades[`${id}:${entry.id}`])),

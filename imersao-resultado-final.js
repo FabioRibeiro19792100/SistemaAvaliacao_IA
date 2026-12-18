@@ -9,7 +9,7 @@
   const score = new Intl.NumberFormat('pt-BR', { minimumFractionDigits:2, maximumFractionDigits:2 });
   const stageLabels = {
     preparacao:'Banca em preparação',
-    aberta:'Apuração em andamento',
+    aberta:'Ranking parcial',
     encerrada:'Apuração encerrada',
   };
   let pending = false;

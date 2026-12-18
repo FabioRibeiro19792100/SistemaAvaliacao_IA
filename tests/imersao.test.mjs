@@ -656,14 +656,15 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   assert.equal(youtube.url, 'https://www.youtube.com/watch?v=abcdef12345');
   await call('save-grade', { token:reviewers[0].link, team:'2', scores:[4,3,2,1,4] });
   const partialAdmin = await call('admin-final-results', admin());
-  assert.equal(partialAdmin.teams[0].totalPoints,null);
-  assert.deepEqual(partialAdmin.teams[1].criterionPoints,[55,15,7.5,1.25,5]);
-  assert.equal(partialAdmin.teams[1].totalPoints,83.75);
+  assert.deepEqual(partialAdmin.teams[0].criterionPoints,[55,15,7.5,1.25,5]);
+  assert.equal(partialAdmin.teams[0].totalPoints,83.75);
+  assert.equal(partialAdmin.teams[1].totalPoints,null);
   await call('save-grade', { token:reviewers[1].link, team:'2', scores:[2,1,4,3,2] });
+  await call('save-grade', { token:reviewers[0].link, team:'4', scores:[2,2,2,2,2] });
   const partialAccess = await call('final-results-login', { password:resultsPassword, shared:true });
   const partialViewer = await call('final-results',partialAccess);
   assert.deepEqual(partialViewer.teams.map(({ id,done,totalPoints,rank }) => [id,done,totalPoints,rank]), [
-    ['1',0,null,null],['2',2,68.75,null],['3',0,null,null],['4',0,null,null],['5',0,null,null],
+    ['2',2,68.75,1],['4',1,50,2],['1',0,null,null],['3',0,null,null],['5',0,null,null],
   ]);
   await call('admin-banca', admin({ open:false }), 409);
   for (const team of teams) {
@@ -676,7 +677,8 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   assert.deepEqual(previousScores,[4,2,2,2,2]);
   row.state.grades['1:2'] = { ...legacyGrade, points:[55,10,7.5,2.5,2.5] };
   const provisionalResults = await call('admin-final-results', admin());
-  assert.ok(provisionalResults.teams.every(team => team.done === 6 && team.rank === null));
+  assert.ok(provisionalResults.teams.every(team => team.done === 6));
+  assert.deepEqual(provisionalResults.teams.map(({ id,rank }) => [id,rank]), [['2',1],['1',2],['3',3],['4',3],['5',3]]);
   const result = await call('admin-banca', admin({ open:false }));
   assert.equal(result.status, 'encerrada');
   await call('admin-stage-schedule', admin({
