@@ -25,7 +25,7 @@
 <script src="./vendor/xlsx.full.min.js"></script>
 <script src="./vendor/jszip.min.js"></script>
 <script src="./vendor/supabase.js"></script>
-<link rel="stylesheet" href="./imersao-integracao.css?v=20261218.1">
+<link rel="stylesheet" href="./imersao-integracao.css?v=20261218.2">
 <link rel="stylesheet" href="./admin-access.css?v=20261213.2">
 <link rel="stylesheet" href="./imersao-entregas.css?v=20261213.2">
 <script defer src="./imersao-drive.js"></script>
@@ -33,7 +33,7 @@
 <script defer src="./imersao-youtube.js"></script>
 <script defer src="./imersao.js?v=20261217.2"></script>
 <script defer src="./imersao-entregas.js?v=20261217.1"></script>
-<script defer src="./imersao-resultado-final.js?v=20261218.3"></script>
+<script defer src="./imersao-resultado-final.js?v=20261218.4"></script>
 <style>
 /* ══════════════════════════════════════════════
    TEMAS — CSS CUSTOM PROPERTIES
@@ -1993,7 +1993,7 @@ tr:hover td.sticky{background:#FAFAFA}
 .overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.38);z-index:200;align-items:center;justify-content:center;padding:28px 16px}
 .overlay.open{display:flex}
 .modal{background:#fff;border:1px solid #E0E0E0;border-radius:10px;width:100%;max-width:680px;max-height:90vh;overflow-y:auto;display:flex;flex-direction:column}
-.overlay .modal{
+:is(.overlay .modal, .modal.imersao-team-photos){
   border:1px solid #E2E8F0;
   border-radius:14px;
   box-shadow:0 24px 64px rgba(15,23,42,.16);
@@ -2015,7 +2015,7 @@ tr:hover td.sticky{background:#FAFAFA}
 .mh-title{font-size:17px;font-weight:600;color:#202124;line-height:1.25}
 .mh-sub{font-size:12px;color:#9AA0A6;margin-top:3px}
 .mh-sub:empty{display:none}
-.overlay .mh{
+:is(.overlay, .imersao-team-photos) .mh{
   padding:18px 22px 16px;
   border-bottom:1px solid #ECEFF3;
 }
@@ -2026,7 +2026,7 @@ tr:hover td.sticky{background:#FAFAFA}
   color:#6B7280;
   margin-bottom:5px;
 }
-.overlay .mh-title{
+:is(.overlay, .imersao-team-photos) .mh-title{
   font-size:20px;
   font-weight:600;
   color:#111827;
@@ -2047,7 +2047,7 @@ tr:hover td.sticky{background:#FAFAFA}
 #overlay .close-btn{width:36px;height:36px;border-radius:999px;background:#111827;color:#fff;box-shadow:0 8px 18px rgba(17,24,39,.18)}
 #overlay .close-btn:hover{background:#000;color:#fff}
 .mb{padding:18px 20px;display:flex;flex-direction:column}
-.overlay .mb{
+:is(.overlay, .imersao-team-photos) .mb{
   padding:20px 22px 22px;
 }
 .modal-copy{

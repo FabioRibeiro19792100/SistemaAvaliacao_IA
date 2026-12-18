@@ -56,35 +56,55 @@
   async function showTeamPhotos(team, token) {
     if (!photoDialog) {
       photoDialog = document.createElement('dialog');
-      photoDialog.className = 'imersao-delivery-dialog imersao-team-photos';
+      photoDialog.className = 'modal imersao-team-photos';
       photoDialog.setAttribute('aria-labelledby','imersaoTeamPhotosTitle');
       document.body.append(photoDialog);
-      photoDialog.addEventListener('click', event => {
-        const portrait = event.target.closest('[data-final-portrait]');
-        if (portrait && portraits?.image) Imersao.portraits.show(portrait.dataset.portraitName,portraitCrop(portrait),portraits);
-      });
     }
-    photoDialog.innerHTML = `<header class="imersao-delivery-head"><h2 id="imersaoTeamPhotosTitle">${esc(team.label || `TRIO ${team.id}`)}</h2>
-      <form method="dialog"><button type="submit" class="imersao-media-action" aria-label="Fechar fotos" autofocus>×</button></form></header>
-      <ul class="imersao-team-photo-list">${team.members.map(person => {
-        const name = resultMember(person);
-        const photo = person.portrait ? `<button type="button" class="imersao-portrait-button" data-final-portrait="${esc(person.portrait.join(','))}"
-          data-portrait-name="${name}" aria-label="Ampliar foto de ${name}" aria-haspopup="dialog" hidden><span></span></button>` : '';
-        return `<li>${photo}<span>${name}</span></li>`;
-      }).join('')}</ul><p class="imersao-team-photo-status" role="status"></p>`;
-    const list = photoDialog.querySelector('.imersao-team-photo-list');
+    photoDialog.innerHTML = `<header class="mh"><h2 class="mh-title" id="imersaoTeamPhotosTitle">${esc(team.label || `TRIO ${team.id}`)}</h2>
+      <form method="dialog" class="mh-right"><button type="submit" class="close-btn" aria-label="Fechar fotos" autofocus><i class="ti ti-x" aria-hidden="true"></i></button></form></header>
+      <div class="mb"><div class="imersao-team-gallery">
+        <ul class="imersao-team-photo-list">${team.members.map(person => {
+          const name = resultMember(person);
+          const photo = person.portrait ? `<button type="button" class="imersao-portrait-button" data-final-portrait="${esc(person.portrait.join(','))}"
+            aria-label="Ampliar foto de ${name}" hidden><span></span></button>` : '';
+          return `<li>${photo}<span>${name}</span></li>`;
+        }).join('')}</ul><p class="imersao-team-photo-status" role="status"></p>
+      </div><div class="imersao-team-photo-detail" hidden>
+        <button class="btn btn-secondary btn-sm" type="button"><i class="ti ti-arrow-left" aria-hidden="true"></i>Voltar às fotos</button>
+        <figure><div class="imersao-portrait-large" role="img"></div><figcaption></figcaption></figure>
+      </div></div>`;
+    const gallery = photoDialog.querySelector('.imersao-team-gallery');
+    const detail = photoDialog.querySelector('.imersao-team-photo-detail');
+    const back = detail.querySelector('button');
+    const image = detail.querySelector('[role="img"]');
+    const caption = detail.querySelector('figcaption');
     const message = photoDialog.querySelector('[role="status"]');
-    const buttons = list.querySelectorAll('[data-final-portrait]');
+    const buttons = gallery.querySelectorAll('[data-final-portrait]');
     photoDialog.showModal();
     if (!buttons.length) return;
     message.textContent = 'Carregando fotos…';
     try {
       const sprite = await loadPortraits(token);
       if (!sprite?.image) throw new Error('Fotos indisponíveis');
-      list.style.setProperty('--portrait-image',sprite.image);
+      gallery.style.setProperty('--portrait-image',sprite.image);
+      detail.style.setProperty('--portrait-image',sprite.image);
       for (const button of buttons) {
         Imersao.portraits.paint(button.firstElementChild,portraitCrop(button),sprite);
         button.hidden = false;
+        button.addEventListener('click', () => {
+          const name = button.nextElementSibling.textContent;
+          caption.textContent = name;
+          image.setAttribute('aria-label',`Retrato de ${name}`);
+          Imersao.portraits.paint(image,portraitCrop(button),sprite);
+          gallery.hidden = true;
+          detail.hidden = false;
+          back.focus();
+          back.onclick = () => {
+            detail.hidden = true;
+            gallery.hidden = false;
+            button.focus();
+          };
+        });
       }
       message.textContent = '';
     } catch {
@@ -131,7 +151,7 @@
         <td class="sticky s0"><div class="res-rank-line"><span class="res-primary-rank">${team.rank ?? '—'}</span></div></td>
         <td class="sticky s5"><div class="res-leader-head"><div class="res-leader-identity">
           <div class="res-leader-name">${photos}${esc(label)}${team.proposed ? ' <span class="badge b-pend">Em revisão</span>' : ''}</div>
-          ${people ? imersaoResultsShare ? '' : `<ul class="team-members imersao-final-members">${people}</ul>` : '<div class="team-members team-member-line">Aguardando composição</div>'}
+          ${people ? `<ul class="team-members imersao-final-members">${people}</ul>` : '<div class="team-members team-member-line">Aguardando composição</div>'}
         </div>${actions}</div></td>
         <td>${count}<div class="imersao-final-progress">${resultReviewerProgressHTML(team.done, reviewerCount, `${count} fichas concluídas`, toggle, expanded)}</div></td>
         <td class="s7"><div class="nota-cell"><div class="nota-main">${team.totalPoints == null ? '<span class="res-faint">—</span>' : pointsLabel(team.totalPoints,100)}</div>
@@ -168,7 +188,6 @@
     photoTeams = new Map();
     portraits = undefined;
     if (imersaoResultsShare) {
-      Imersao.portraits.clear();
       photoDialog?.close();
       photoDialog?.replaceChildren();
     }
