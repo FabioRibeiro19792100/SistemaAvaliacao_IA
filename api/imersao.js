@@ -183,6 +183,24 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
   const driveMedia = makeDriveMedia(env, request, check, clock);
   const portraitChecksum = env.IMERSAO_FINALIST_PORTRAITS_SHA256 || portraitFileChecksum;
   const oidcToken = req => req.headers?.['x-vercel-oidc-token'] || env.VERCEL_OIDC_TOKEN;
+  let portraitImage;
+  function loadPortraitImage(req) {
+    portraitImage ??= (async () => {
+      const identity = oidcToken(req);
+      const file = await driveMedia.findSharedImage(identity, portraitFileName, portraitChecksum);
+      const source = await driveMedia.stream(identity, file);
+      check(source.ok && source.headers.get('content-type')?.split(';')[0] === 'image/png',
+        503, 'Os retratos estão indisponíveis.');
+      const bytes = Buffer.from(await source.arrayBuffer());
+      check(bytes.length <= 2 * 1024 * 1024 && createHash('sha256').update(bytes).digest('hex') === portraitChecksum,
+        503, 'A imagem dos retratos não corresponde à versão esperada.');
+      return bytes.toString('base64');
+    })().catch(error => {
+      portraitImage = undefined;
+      throw error;
+    });
+    return portraitImage;
+  }
   const url = (env.SUPABASE_URL || env.VITE_SUPABASE_URL || '').replace(/\/$/, '');
   const key = env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_ROLE_KEY || '';
   const secret = env.IMERSAO_SESSION_SECRET || '';
@@ -310,17 +328,17 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
   }
 
   async function expandResultNames(teams) {
-    const hasInitial = name => /(?:^|\s)\p{L}\.(?=\s|$)/u.test(name);
+    const needsFullName = name => !/\s/u.test(name.trim()) || /(?:^|\s)\p{L}\.(?=\s|$)/u.test(name);
     const abbreviated = teams.flatMap(team => team.members).filter(person =>
-      /^[a-z0-9_]+$/i.test(person.id) && hasInitial(person.name));
+      /^[a-z0-9_]+$/i.test(person.id) && needsFullName(person.name));
     const ids = [...new Set(abbreviated.map(person => person.id))];
     if (!ids.length) return teams;
     const externalIds = ids.flatMap(id => [id,`MARATONA-${id}`]).join(',');
     const roster = await upstream(`/rest/v1/workshop_participantes?environment=eq.${workshopEnvironment}&ativo=eq.true&inscricao_id_externo=in.(${externalIds})&select=inscricao_id_externo,nome`).catch(() => []);
-    const fullNames = new Map(roster.filter(person => person.nome?.trim() && !hasInitial(person.nome))
+    const fullNames = new Map(roster.filter(person => person.nome?.trim() && !needsFullName(person.nome))
       .map(person => [person.inscricao_id_externo.replace(/^MARATONA-/i,''),person.nome]));
     return teams.map(team => ({ ...team, members:team.members.map(person => {
-      const name = hasInitial(person.name) && fullNames.get(person.id);
+      const name = needsFullName(person.name) && fullNames.get(person.id);
       return name ? { ...person, name } : person;
     }) }));
   }
@@ -420,11 +438,13 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
       };
     }));
     return { status:state.status, criteria, reviewerCount:reviewerIds.length,
-      teams:includeDraft ? teams : teams.map(team => ({
-        ...team, reviews:team.reviews.map(({ name,scores,totalPoints }) => ({ name,scores,totalPoints })),
-        members:team.members.map(({ id,name }) => {
+      teams:teams.map(team => ({
+        ...team, reviews:includeDraft ? team.reviews : team.reviews.map(({ name,scores,totalPoints }) => ({ name,scores,totalPoints })),
+        members:team.members.map(member => {
+          const { id,name } = member;
           const portrait = finalistPortraits.get(id);
-          return portrait ? { name,portrait } : { name };
+          const identity = includeDraft ? member : { name };
+          return portrait ? { ...identity,portrait } : identity;
         }),
       })),
     };
@@ -1154,15 +1174,7 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
           .filter(member => finalistPortraits.has(member.id))
           .map(member => [member.id, finalistPortraits.get(member.id)])));
         if (!Object.keys(crops).length || !driveMedia) return send(200, { crops:{} });
-        const identity = oidcToken(req);
-        const file = await driveMedia.findSharedImage(identity, portraitFileName, portraitChecksum);
-        const source = await driveMedia.stream(identity, file);
-        check(source.ok && source.headers.get('content-type')?.split(';')[0] === 'image/png',
-          503, 'Os retratos estão indisponíveis.');
-        const bytes = Buffer.from(await source.arrayBuffer());
-        check(bytes.length <= 2 * 1024 * 1024 && createHash('sha256').update(bytes).digest('hex') === portraitChecksum,
-          503, 'A imagem dos retratos não corresponde à versão esperada.');
-        const image = bytes.toString('base64');
+        const image = await loadPortraitImage(req);
         return send(200, { image, width:1600, height:893, ...(resultsViewer ? {} : { crops }) });
       }
       if (action === 'reviewer-status' || action === 'save-grade') {

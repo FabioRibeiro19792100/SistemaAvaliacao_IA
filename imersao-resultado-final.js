@@ -13,7 +13,6 @@
     encerrada:'Apuração encerrada',
   };
   let pending = false;
-  let portraits;
   let portraitRequest;
   let photoDialog;
   let photoTeams = new Map();
@@ -29,8 +28,10 @@
       const value = entry.scores?.[index];
       if (value == null) return '<td class="crit-td"><span class="res-faint">—</span></td>';
       if (!weighted) return `<td class="crit-td"><span class="res-criterion-score">${value}</span></td>`;
+      const points = entry.criterionPoints[index];
       return `<td class="crit-td"><div class="res-criterion-result">
-        <span class="res-criterion-score">${pointsLabel(entry.criterionPoints[index],weight)}</span>
+        <span class="res-criterion-score">${pointsLabel(points,weight)}</span>
+        <span class="imersao-criterion-bar" aria-hidden="true"><span style="width:${points / weight * 100}%"></span></span>
         <span class="res-criterion-calc" title="Média ÷ 4 × máximo do critério">Média ${score.format(value)} de 4</span></div></td>`;
     }).join('');
   }
@@ -41,19 +42,24 @@
 
   const portraitCrop = button => button.dataset.finalPortrait.split(',').map(Number);
 
-  function loadPortraits(token) {
-    if (portraits) return portraits;
-    portraitRequest ??= request('finalist-portraits',token,{ role:'results-viewer' })
-      .then(data => {
-        if (sessionStorage.getItem(resultsKey) !== token) return;
-        portraits = { ...data, image:data.image ? `url("data:image/png;base64,${data.image}")` : '' };
-        return portraits;
-      })
-      .finally(() => { portraitRequest = undefined; });
-    return portraitRequest;
+  function loadPortraits(token, canViewDeliveries) {
+    if (portraitRequest?.token === token) return portraitRequest.promise;
+    const role = canViewDeliveries ? 'admin' : 'results-viewer';
+    const promise = request('finalist-portraits',token,{ role }).then(async data => {
+      if (!data.image) return null;
+      const image = new Image();
+      image.src = `data:image/png;base64,${data.image}`;
+      await image.decode();
+      return { width:data.width, height:data.height, image:`url("${image.src}")` };
+    }).catch(error => {
+      if (portraitRequest?.token === token) portraitRequest = undefined;
+      throw error;
+    });
+    portraitRequest = { token,promise };
+    return promise;
   }
 
-  async function showTeamPhotos(team, token) {
+  async function showTeamPhotos(team, token, canViewDeliveries) {
     if (!photoDialog) {
       photoDialog = document.createElement('dialog');
       photoDialog.className = 'modal imersao-team-photos';
@@ -84,7 +90,8 @@
     if (!buttons.length) return;
     message.textContent = 'Carregando fotos…';
     try {
-      const sprite = await loadPortraits(token);
+      const sprite = await loadPortraits(token,canViewDeliveries);
+      if (sessionStorage.getItem(canViewDeliveries ? adminKey : resultsKey) !== token || !gallery.isConnected) return;
       if (!sprite?.image) throw new Error('Fotos indisponíveis');
       gallery.style.setProperty('--portrait-image',sprite.image);
       detail.style.setProperty('--portrait-image',sprite.image);
@@ -119,19 +126,19 @@
     refreshButton.hidden = false;
     const rows = rehearsalTeam ? [...teams, { ...rehearsalTeam, ...rehearsal, reviews:rehearsalReviewers }] : teams;
     adminTeams = new Map(canViewDeliveries ? rows.map(team => [team.id,team]) : []);
-    photoTeams = new Map(imersaoResultsShare ? teams.map(team => [team.id,team]) : []);
+    photoTeams = new Map(teams.map(team => [team.id,team]));
     const tableRows = rows.map(team => {
       const testRow = team.id === rehearsalTeam?.id;
       const id = esc(team.id);
       const label = team.label || `TRIO ${team.id}`;
-      const count = `${team.done} de ${reviewerCount}`;
+      const count = `${team.done} de ${reviewerCount} (${Math.round(100 * team.done / reviewerCount)}%)`;
       const reviews = team.reviews || [];
       const expanded = expandedTeams.has(team.id);
       const reviewerRowsId = testRow ? 'imersaoFinalReviewerRows' : `imersaoFinalReviewerRows-${id}`;
-      const toggle = reviews.length ? `data-review-team="${id}" aria-controls="${reviewerRowsId}"` : '';
-      const partial = team.totalPoints != null && team.done < reviewerCount;
-      const people = team.members.map(person => `<li class="team-member-line">${resultMember(person)}</li>`).join('');
-      const photos = imersaoResultsShare && people
+      const toggle = reviews.length ? `<button type="button" class="nota-progress-btn" data-review-team="${id}" aria-controls="${reviewerRowsId}"
+        aria-expanded="${expanded}" aria-label="Notas de cada parecerista do ${esc(label)}">
+        <span class="nota-progress-expand" aria-hidden="true">+</span><span class="nota-progress-collapse" aria-hidden="true">−</span></button>` : '';
+      const photos = team.members.some(person => person.portrait)
         ? resultActionButton(`Ver fotos do ${label}`, 'ti-camera', `data-team-photos="${id}" aria-haspopup="dialog"`)
         : '';
       const actions = canViewDeliveries ? `<div class="res-name-actions">
@@ -143,19 +150,18 @@
       const reviewerRows = reviews.map(reviewer => `<tr class="sub-row open">
         <td class="sticky s0"></td>
         <td class="sticky s5"><span class="imersao-final-reviewer">${esc(reviewer.name)}</span></td>
-        <td>${reviewer.scores ? 'Avaliada' : 'Pendente'}</td>
-        <td class="s7">${reviewer.totalPoints == null ? '' : pointsLabel(reviewer.totalPoints,100)}</td>
+        <td class="imersao-review-state ${reviewer.scores ? 'imersao-review-complete' : ''}">${reviewer.scores ? 'Avaliada' : 'Pendente'}</td>
+        <td class="s7">${reviewer.totalPoints == null ? '<span class="res-faint">—</span>' : pointsLabel(reviewer.totalPoints,100)}</td>
         ${gradeCells(reviewer, criteria, false)}
       </tr>`).join('');
       return `<tbody><tr${testRow ? ' data-final-test-team' : ''}>
         <td class="sticky s0"><div class="res-rank-line"><span class="res-primary-rank">${team.rank ?? '—'}</span></div></td>
         <td class="sticky s5"><div class="res-leader-head"><div class="res-leader-identity">
           <div class="res-leader-name">${esc(label)}${photos}${team.proposed ? ' <span class="badge b-pend">Em revisão</span>' : ''}</div>
-          ${people ? `<ul class="team-members imersao-final-members">${people}</ul>` : '<div class="team-members team-member-line">Aguardando composição</div>'}
+          ${team.members.length ? '' : '<div class="team-members team-member-line">Aguardando composição</div>'}
         </div>${actions}</div></td>
-        <td>${count}<div class="imersao-final-progress">${resultReviewerProgressHTML(team.done, reviewerCount, `${count} fichas concluídas`, toggle, expanded)}</div></td>
-        <td class="s7"><div class="nota-cell"><div class="nota-main">${team.totalPoints == null ? '<span class="res-faint">—</span>' : pointsLabel(team.totalPoints,100)}</div>
-          ${partial ? '<span class="imersao-final-partial">Pontuação parcial</span>' : ''}</div></td>
+        <td><div class="imersao-final-progress">${count}${toggle}</div></td>
+        <td class="s7"><div class="nota-cell"><div class="nota-main">${team.totalPoints == null ? '<span class="res-faint">—</span>' : pointsLabel(team.totalPoints,100)}</div></div></td>
         ${gradeCells(team, criteria)}
       </tr></tbody>${reviewerRows ? `<tbody id="${reviewerRowsId}" ${expanded ? '' : 'hidden'}>${reviewerRows}</tbody>` : ''}`;
     }).join('');
@@ -163,16 +169,17 @@
     content.classList.add('tbl-card');
     content.innerHTML = `
       <div class="tbl-scroll" tabindex="0" role="region" aria-label="Tabela da banca final">
-        <div class="results-criteria-floating-label"><span>Critérios da Imersão</span></div>
         <table class="results-table">
-          <colgroup><col style="width:5.5%"><col style="width:24.5%"><col style="width:10%"><col style="width:10%">
-            <col span="${criteria.length}" style="width:10%">
+          <colgroup><col style="width:6%"><col style="width:20%"><col style="width:10%"><col style="width:11%">
+            <col span="${criteria.length}" style="width:${53 / criteria.length}%">
           </colgroup>
           <thead><tr>
-            <th scope="col" class="sticky s0 rank-col-head"><span class="results-header-label">Ranking</span></th>
-            <th scope="col" class="sticky s5"><span class="results-header-label">TRIO</span></th>
-            <th scope="col"><span class="results-header-label">Fichas</span></th>
-            <th scope="col" class="s7" style="text-align:center"><span class="results-header-label">Pontuação total</span></th>
+            <th scope="col" class="sticky s0 rank-col-head" rowspan="2"><span class="results-header-label">Ranking</span></th>
+            <th scope="col" class="sticky s5" rowspan="2"><span class="results-header-label">TRIO</span></th>
+            <th scope="col" class="imersao-sheets-col" rowspan="2"><span class="results-header-label">Fichas</span></th>
+            <th scope="col" class="s7" rowspan="2"><span class="results-header-label">Pontuação total</span><span class="peso">Até 100 pts</span></th>
+            <th scope="colgroup" colspan="${criteria.length}" class="results-criteria-group">Critérios da Imersão</th>
+          </tr><tr>
             ${criteria.map(({ label, shortLabel, weight }) => `<th scope="col" class="crit" title="${esc(label)}" aria-label="${esc(label)}, até ${weight} pontos">
               <span class="results-header-label">${esc(shortLabel || label)}</span><span class="peso">Até ${weight} pts</span>
             </th>`).join('')}
@@ -186,11 +193,9 @@
   function login(message = '') {
     adminTeams = new Map();
     photoTeams = new Map();
-    portraits = undefined;
-    if (imersaoResultsShare) {
-      photoDialog?.close();
-      photoDialog?.replaceChildren();
-    }
+    portraitRequest = undefined;
+    photoDialog?.close();
+    photoDialog?.replaceChildren();
     status.textContent = '';
     refreshButton.hidden = true;
     content.classList.remove('tbl-card');
@@ -217,6 +222,7 @@
     if (refreshButton.hidden) status.textContent = 'Carregando a apuração…';
     refreshButton.disabled = true;
     try {
+      if (!photoTeams.size) void loadPortraits(token,Boolean(adminToken)).catch(() => {});
       results(await request(adminToken ? 'admin-final-results' : 'final-results', token), Boolean(adminToken));
     } catch (error) {
       if (error.status === 401) {
@@ -256,9 +262,10 @@
   view.addEventListener('click', async event => {
     const photos = event.target.closest('button[data-team-photos]');
     if (photos) {
-      const token = sessionStorage.getItem(resultsKey);
+      const adminToken = !imersaoResultsShare && sessionStorage.getItem(adminKey);
+      const token = adminToken || sessionStorage.getItem(resultsKey);
       const team = photoTeams.get(photos.dataset.teamPhotos);
-      if (token && team) return showTeamPhotos(team,token);
+      if (token && team) return showTeamPhotos(team,token,Boolean(adminToken));
     }
     const deliveries = event.target.closest('button[data-deliveries]');
     if (deliveries) {

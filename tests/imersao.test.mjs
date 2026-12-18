@@ -38,6 +38,7 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   const portraitFileId = 'ArquivoDeRetratos-Teste';
   const portraitFixture = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLttAAAAABJRU5ErkJggg==','base64');
   const portraitChecksum = createHash('sha256').update(portraitFixture).digest('hex');
+  let portraitDownloads = 0;
   const expandedName = 'Finalista Alice de Teste';
   const roster = Array.from({ length:15 }, (_, i) => ({
     id_curto:String(i + 1), lider:i === 0 ? 'Finalista A. de Teste' : `Finalista de teste ${i + 1}`, instituicao:'Universidade fictícia',
@@ -64,6 +65,7 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
       }
       if (url.pathname === `/drive/v3/files/${portraitFileId}`) {
         assert.equal(url.searchParams.get('alt'),'media');
+        portraitDownloads++;
         return new Response(portraitFixture, { headers:{ 'Content-Type':'image/png' } });
       }
       assert.equal(url.pathname,'/drive/v3/files/ArquivoDeTeste-1');
@@ -750,6 +752,10 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   await call('save-grade', { token:reviewers[0].link, team:'1', scores:[2,2,2,2,2] }, 409);
   const { token:closedTeam } = await login(teams[0]);
   await call('submit-presentation', { token:closedTeam, link:'https://example.test/nova' }, 409);
+  row.state.teams['1'].members[0].name = 'Finalista';
+  const expandedResults = await call('final-results',newFinalViewer);
+  assert.equal(expandedResults.teams.find(team => team.id === '1').members[0].name,expandedName);
+  row.state.teams['1'].members[0].name = roster[0].lider;
   row.state.teams['1'].members[0].id = '526';
   await call('finalist-portraits', { role:'reviewer', token:closedTeam }, 401);
   await call('finalist-portraits', { role:'admin', ...refreshedObserver }, 401);
@@ -760,6 +766,8 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   const resultWithPortrait = await call('final-results',newFinalViewer);
   const resultMember = resultWithPortrait.teams.find(team => team.id === '1').members[0];
   assert.deepEqual(resultMember,{ name:roster[0].lider, portrait:[195,200,182] });
+  const adminWithPortrait = await call('admin-final-results',admin());
+  assert.deepEqual(adminWithPortrait.teams.find(team => team.id === '1').members[0].portrait,resultMember.portrait);
   const resultPortraits = await call('finalist-portraits', { role:'results-viewer', ...newFinalViewer });
   assert.ok(!('crops' in resultPortraits));
   assert.deepEqual(Buffer.from(resultPortraits.image,'base64'),portraitFixture);
@@ -772,4 +780,5 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
     assert.deepEqual(portraits.crops, { '526':[195,200,182] });
     assert.deepEqual(Buffer.from(portraits.image,'base64'),portraitFixture);
   }
+  assert.equal(portraitDownloads,1);
 });
