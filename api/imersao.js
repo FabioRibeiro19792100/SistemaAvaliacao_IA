@@ -150,14 +150,15 @@ function averageScores(sheets) {
   };
 }
 
-function tally(state) {
-  return teamIds.map(id => {
+function tally(state, includePartial = false) {
+  const teams = teamIds.map(id => {
     const sheets = reviewerIds.map(reviewer => state.grades[`${reviewer}:${id}`]).filter(Boolean);
     const done = sheets.length;
-    return { id, done, ...(done === reviewerIds.length ? averageScores(sheets) : {
+    return { id, done, ...(done === reviewerIds.length || (includePartial && done > 0) ? averageScores(sheets) : {
       scores:null, total:null, criterionPoints:null, totalPoints:null,
     }) };
-  }).sort((a, b) => (b.total ?? -1) - (a.total ?? -1) || (b.scores?.[0] ?? -1) - (a.scores?.[0] ?? -1));
+  });
+  return includePartial ? teams : teams.sort((a, b) => (b.total ?? -1) - (a.total ?? -1) || (b.scores?.[0] ?? -1) - (a.scores?.[0] ?? -1));
 }
 
 function equalSecret(actual, expected) {
@@ -401,7 +402,7 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
   async function finalResults(state, includeDraft) {
     const draft = includeDraft ? await proposedMembers(state) : {};
     let rank = null;
-    const result = tally(state);
+    const result = tally(state, state.status === 'aberta');
     const teams = await expandResultNames(result.map((entry,i) => {
       if (state.status === 'encerrada' && entry.total != null) {
         const previous = result[i - 1];

@@ -654,6 +654,18 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   row.state.submissions['2:campanha'].url = 'https://www.youtube.com/watch?v=abcdef12345';
   const youtube = await call('play-video', { token:reviewers[0].link, role:'reviewer', team:'2', missionId:'campanha' });
   assert.equal(youtube.url, 'https://www.youtube.com/watch?v=abcdef12345');
+  await call('save-grade', { token:reviewers[0].link, team:'2', scores:[4,3,2,1,4] });
+  const partialAdmin = await call('admin-final-results', admin());
+  assert.equal(partialAdmin.teams[0].totalPoints,null);
+  assert.deepEqual(partialAdmin.teams[1].criterionPoints,[55,15,7.5,1.25,5]);
+  assert.equal(partialAdmin.teams[1].totalPoints,83.75);
+  await call('save-grade', { token:reviewers[1].link, team:'2', scores:[2,1,4,3,2] });
+  const partialAccess = await call('final-results-login', { password:resultsPassword, shared:true });
+  const partialViewer = await call('final-results',partialAccess);
+  assert.deepEqual(partialViewer.teams.map(({ id,done,totalPoints,rank }) => [id,done,totalPoints,rank]), [
+    ['1',0,null,null],['2',2,68.75,null],['3',0,null,null],['4',0,null,null],['5',0,null,null],
+  ]);
+  await call('admin-banca', admin({ open:false }), 409);
   for (const team of teams) {
     const scores = team.id === '1' ? [3,4,3,2,2] : team.id === '2' ? [4,2,2,2,2] : [2,2,2,2,2];
     await Promise.all(reviewers.map(reviewer => call('save-grade', {

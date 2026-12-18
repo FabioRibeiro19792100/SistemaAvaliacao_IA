@@ -84,7 +84,7 @@
       const expanded = expandedTeams.has(team.id);
       const reviewerRowsId = testRow ? 'imersaoFinalReviewerRows' : `imersaoFinalReviewerRows-${id}`;
       const toggle = reviews.length ? `data-review-team="${id}" aria-controls="${reviewerRowsId}"` : '';
-      const partial = testRow && team.totalPoints != null && team.done < reviewerCount;
+      const partial = team.totalPoints != null && team.done < reviewerCount;
       const people = team.members.map(resultMember).join('');
       const actions = canViewDeliveries ? `<div class="res-name-actions">
         ${resultActionButton(`Ver entregas do ${label}`, 'ti-list-details', `data-deliveries="${id}" aria-haspopup="dialog"`)}
