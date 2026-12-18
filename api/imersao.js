@@ -118,10 +118,6 @@ function participantAge(value, now) {
   return age > 0 && age < 120 ? age : null;
 }
 
-function registrationAge(raw, now) {
-  return participantAge(raw?.['Data Nascimento'] || raw?.['Data de nascimento'] || raw?.Nascimento, now);
-}
-
 function youtubeVideoUrl(value) {
   const id = youtubeVideoId(value);
   return id ? `https://www.youtube.com/watch?v=${id}` : null;
@@ -329,18 +325,6 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
     }) }));
   }
 
-  async function resultMemberDetails(teams) {
-    const ids = [...new Set(teams.flatMap(team => team.members.map(person => person.id)))].filter(id => /^[a-z0-9_]+$/i.test(id));
-    if (!ids.length) return new Map();
-    const rows = await upstream(`/rest/v1/inscricoes?environment=eq.${rosterEnvironment}&ativo=eq.true&id_curto=in.(${ids.join(',')})&select=id_curto,uf,raw_json`).catch(() => []);
-    const now = clock();
-    return new Map(rows.map(row => {
-      const uf = String(row.uf || row.raw_json?.UF || '').trim().toUpperCase();
-      const age = registrationAge(row.raw_json,now);
-      return [row.id_curto, { ...(/^[A-Z]{2}$/.test(uf) ? { uf } : {}), ...(age != null ? { age } : {}) }];
-    }));
-  }
-
   async function reviewerProfile(person) {
     const { id,name } = person;
     check(/^[a-z0-9_]+$/i.test(id), 400, 'Integrante inválido.');
@@ -363,7 +347,7 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
     return {
       name, institution:row.instituicao, course:row.curso || raw['Curso de graduação que você cursa'],
       gender:String(raw['Como você se identifica?'] || raw['Gênero'] || raw['Genero'] || raw.genero || '').trim(),
-      age:registrationAge(raw,clock()),
+      age:participantAge(raw['Data Nascimento'] || raw['Data de nascimento'] || raw.Nascimento, clock()),
       tools:row.ia_descricao, introduction:row.defesa_conceitual,
       period:raw['Qual período do curso você está cursando?'] || raw['Período do curso'] || raw.periodo || '',
       materials:materials.filter(item => {
@@ -419,7 +403,7 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
     const showRanking = state.status === 'aberta' || state.status === 'encerrada';
     let rank = null;
     const result = tally(state, state.status === 'aberta');
-    const rankedTeams = result.map((entry,i) => {
+    const teams = await expandResultNames(result.map((entry,i) => {
       const ranked = showRanking && entry.total != null;
       if (ranked) {
         const previous = result[i - 1];
@@ -434,17 +418,13 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
           hasVideo:missions.some(({ id }) => Boolean(state.submissions[`${entry.id}:${id}`])),
         } : {}),
       };
-    });
-    const [teams, details] = await Promise.all([
-      expandResultNames(rankedTeams),
-      includeDraft ? new Map() : resultMemberDetails(rankedTeams),
-    ]);
+    }));
     return { status:state.status, criteria, reviewerCount:reviewerIds.length,
       teams:includeDraft ? teams : teams.map(team => ({
         ...team, reviews:team.reviews.map(({ name,scores,totalPoints }) => ({ name,scores,totalPoints })),
         members:team.members.map(({ id,name }) => {
           const portrait = finalistPortraits.get(id);
-          return { name, ...details.get(id), ...(portrait ? { portrait } : {}) };
+          return portrait ? { name,portrait } : { name };
         }),
       })),
     };

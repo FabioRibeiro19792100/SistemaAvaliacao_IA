@@ -25,7 +25,7 @@
 <script src="./vendor/xlsx.full.min.js"></script>
 <script src="./vendor/jszip.min.js"></script>
 <script src="./vendor/supabase.js"></script>
-<link rel="stylesheet" href="./imersao-integracao.css?v=20261218.4">
+<link rel="stylesheet" href="./imersao-integracao.css?v=20261218.5">
 <link rel="stylesheet" href="./admin-access.css?v=20261213.2">
 <link rel="stylesheet" href="./imersao-entregas.css?v=20261213.2">
 <script defer src="./imersao-drive.js"></script>
@@ -33,7 +33,7 @@
 <script defer src="./imersao-youtube.js"></script>
 <script defer src="./imersao.js?v=20261217.2"></script>
 <script defer src="./imersao-entregas.js?v=20261217.1"></script>
-<script defer src="./imersao-resultado-final.js?v=20261218.7"></script>
+<script defer src="./imersao-resultado-final.js?v=20261218.8"></script>
 <style>
 /* ══════════════════════════════════════════════
    TEMAS — CSS CUSTOM PROPERTIES
@@ -1471,11 +1471,6 @@ tr:hover td.sticky{background:#FAFAFA}
 :is(#view-resultados,#view-banca,#view-resultado-final):not(.results-summary-open) .results-table .crit-td{width:10%;min-width:0;max-width:none}
 :is(#view-banca,#view-resultado-final) .results-table th,
 :is(#view-banca,#view-resultado-final) .results-table td{border-right:1px solid #DDE3EA}
-#view-resultado-final .imersao-results-with-portraits{--imersao-trio-width:31%;--imersao-sheets-width:9.5%;--imersao-points-width:9%;--imersao-criterion-width:9%}
-#view-resultado-final:not(.results-summary-open) .imersao-results-with-portraits .s5{width:var(--imersao-trio-width)}
-#view-resultado-final:not(.results-summary-open) .imersao-results-with-portraits .s7{width:var(--imersao-points-width)}
-#view-resultado-final:not(.results-summary-open) .imersao-results-with-portraits :is(.crit,.crit-td){width:var(--imersao-criterion-width)}
-#view-resultado-final .imersao-results-with-portraits .imersao-final-progress{gap:4px}
 :is(#view-banca,#view-resultado-final) .results-table thead th{vertical-align:top;padding-left:8px;padding-right:8px;font-size:9.5px;font-weight:600;font-style:normal;line-height:1.25;letter-spacing:.04em;text-transform:uppercase;color:#3C4043}
 :is(#view-banca,#view-resultado-final) .results-table thead th .peso{font-size:9.5px;font-weight:600;font-style:normal;line-height:1.2;letter-spacing:.04em;text-transform:uppercase;color:#3C4043}
 :is(#view-banca,#view-resultado-final) .results-table th.rank-col-head{font-size:9.5px;padding-left:6px;padding-right:6px}

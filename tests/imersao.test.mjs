@@ -41,7 +41,7 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   const expandedName = 'Finalista Alice de Teste';
   const roster = Array.from({ length:15 }, (_, i) => ({
     id_curto:String(i + 1), lider:i === 0 ? 'Finalista A. de Teste' : `Finalista de teste ${i + 1}`, instituicao:'Universidade fictícia',
-    curso:'Design', uf:'sp', video_url:'https://example.test/inscricao.mp4', roteiro_30_url:'https://example.test/comprovante.pdf',
+    curso:'Design', video_url:'https://example.test/inscricao.mp4', roteiro_30_url:'https://example.test/comprovante.pdf',
     campanha_url:'https://example.test/roteiro.pdf', raw_json:{ periodo:'4º', 'Comprovante de vínculo estudantil (matrícula ou declaração escolar)':'https://example.test/comprovante.pdf',
       'Data Nascimento':'31/12/2000', 'Como você se identifica?':'Feminino' },
   }));
@@ -351,8 +351,7 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   assert.equal(officialDeliveries.members.length,3);
   assert.equal(officialDeliveries.presentation,null);
   const officialForViewer = await call('final-results',viewer);
-  assert.deepEqual(officialForViewer.teams[0].members.map(({ age,uf }) => [age,uf]), [[25,'SP'],[25,'SP'],[25,'SP']]);
-  assert.ok(officialForViewer.teams[0].members.every(person => Object.keys(person).length === 3));
+  assert.deepEqual(officialForViewer.teams[0].members.map(person => Object.keys(person)), [['name'],['name'],['name']]);
   assert.equal(sharedMembers.every(member => !ids.includes(member.id)), true);
   const publicChoice = id => sharedMembers.find(member => member.name === roster[Number(id)-1].lider).id;
   await call('team-login', { memberId:'4', birthYear:2001 }, 400);
