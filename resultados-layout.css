@@ -158,6 +158,27 @@
 
 #view-resultado-final.results-layout .res .cam {width:24px;height:24px}
 
+#view-resultado-final.results-layout .res-team-notes {margin: 5px 0; font-size: 12px}
+#view-resultado-final.results-layout .res-team-notes summary {
+  width: fit-content;
+  min-height: 26px;
+  padding: 3px 0;
+  color: var(--results-secondary);
+  font-weight: 600;
+  cursor: pointer;
+}
+#view-resultado-final.results-layout .res-team-notes summary i {margin-inline: 3px; color: var(--results-key)}
+#view-resultado-final.results-layout .res-note-list {display: grid; gap: 6px; margin: 5px 0 9px}
+#view-resultado-final.results-layout .res-note-entry {
+  padding: 7px 9px;
+  border-inline-start: 2px solid var(--results-key);
+  background: var(--results-soft);
+  overflow-wrap: anywhere;
+}
+#view-resultado-final.results-layout .res-note-entry strong {display: block; font-size: 12px; font-weight: 600}
+#view-resultado-final.results-layout .res-note-entry p {margin: 3px 0 0; white-space: pre-wrap}
+#view-resultado-final.results-layout .res-note-message {margin: 0; color: var(--results-secondary)}
+
 #view-resultado-final.results-layout .res .n .fi {display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:400;color:var(--results-muted);font-variant-numeric:tabular-nums;white-space:nowrap}
 
 #view-resultado-final.results-layout .res .tg {display:grid;place-items:center;width:22px;height:22px;border:1px solid var(--results-rule);background:var(--results-card);color:var(--results-secondary);padding:0;cursor:pointer}

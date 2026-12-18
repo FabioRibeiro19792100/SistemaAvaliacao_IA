@@ -30,6 +30,7 @@
   let photoDialog;
   let photoTeams = new Map();
   const expandedTeams = new Set();
+  const openNotes = new Map();
   let adminTeams = new Map();
 
   function pointsLabel(points, max) {
@@ -105,6 +106,15 @@
 
   function teamLabel(team) {
     return (team.label || `TRIO ${team.id}`).replace(/^trio\b/i,'TRIO');
+  }
+
+  function notePanels(state) {
+    if (state?.error) return `<p class="res-note-message" role="status">${esc(state.error)}</p>`;
+    if (!state?.reviews) return '<p class="res-note-message" role="status">Carregando observações…</p>';
+    if (!state.reviews.length) return '<p class="res-note-message">Nenhuma observação registrada.</p>';
+    return state.reviews.map(({ name, comment }) => `<div class="res-note-entry">
+      <strong>${esc(name)}</strong><p>${esc(comment)}</p>
+    </div>`).join('');
   }
 
   const portraitCrop = button => button.dataset.finalPortrait.split(',').map(Number);
@@ -242,6 +252,7 @@
     status.textContent = `${label} · ${completed} de ${total} ${mirror ? 'avaliações' : 'fichas'} concluídas`;
     refreshButton.hidden = mirror;
     const places = mirror ? criterionPlaces(teams,criteria) : undefined;
+    const mirrorNotes = mirror && (!fromReviewer || adminPreview);
     const rows = rehearsalTeam ? [...teams, { ...rehearsalTeam, ...rehearsal, reviews:rehearsalReviewers }] : teams;
     adminTeams = new Map(canViewDeliveries ? rows.map(team => [team.id,team]) : []);
     photoTeams = new Map(mirror ? teams.map(team => [team.id,team]) : []);
@@ -261,6 +272,10 @@
       const photos = mirror && team.members.some(person => person.portrait) ? `<button type="button" class="cam" data-team-photos="${id}"
         aria-haspopup="dialog" aria-label="Ver fotos do ${esc(label)}" title="Ver fotos do ${esc(label)}">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 8h3l2-2h6l2 2h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>` : '';
+      const notes = mirrorNotes ? `<details class="res-team-notes" data-mirror-notes="${id}"${openNotes.has(team.id) ? ' open' : ''}>
+        <summary data-mirror-note-toggle="${id}" aria-label="Observações da banca do ${esc(label)}"><i class="ti ti-notes" aria-hidden="true"></i> Observações da banca</summary>
+        <div class="res-note-list">${notePanels(openNotes.get(team.id))}</div>
+      </details>` : '';
       const actions = canViewDeliveries ? `<div class="res-name-actions">
         ${resultActionButton(`Ver entregas do ${label}`, 'ti-list-details', `data-deliveries="${id}" aria-haspopup="dialog"`)}
         ${resultActionButton(`Ver notas e anotações do ${label}`, 'ti-notes', `data-team-notes="${id}" aria-haspopup="dialog"`)}
@@ -285,7 +300,7 @@
       const members = people ? `<ul class="team-members imersao-final-members">${people}</ul>` : '<div class="team-members team-member-line">Aguardando composição</div>';
       if (mirror) return `<tbody role="rowgroup"${expanded ? ' class="open"' : ''}><tr class="res-team-row" role="row">
         <td class="res-rank-cell" role="cell">${mobileLabel('Ranking')}<div class="rank">${team.rank ?? '—'}</div></td>
-        <td class="res-team-cell" role="cell"><div class="trio">${esc(label)}${photos}</div>${members}</td>
+        <td class="res-team-cell" role="cell"><div class="trio">${esc(label)}${photos}</div>${notes}${members}</td>
         <td class="fichas" role="cell">${mobileLabel('Avaliações')}<div class="n"><span class="fi">${count} (${Math.round(100 * team.done / reviewerCount)}%)${toggle}</span></div></td>
         <td class="tot" role="cell">${mobileLabel('Pontuação total')}<div class="n">${team.totalPoints == null ? '<span class="dash">—</span>' : `${pointsLabel(team.totalPoints,100)}${pointsBar(team.totalPoints,100)}`}</div></td>
         ${gradeCells(team,criteria,{ places })}
@@ -305,7 +320,7 @@
     }).join('');
     const scrollLeft = content.querySelector('.tbl-scroll')?.scrollLeft || 0;
     const active = document.activeElement;
-    const focusAttribute = content.contains(active) && ['data-review-team','data-team-photos'].find(attribute => active.hasAttribute(attribute));
+    const focusAttribute = content.contains(active) && ['data-review-team','data-team-photos','data-mirror-note-toggle'].find(attribute => active.hasAttribute(attribute));
     const focusValue = focusAttribute && active.getAttribute(focusAttribute);
     content.classList.add('tbl-card');
     content.innerHTML = `
@@ -323,6 +338,7 @@
 
   function login(message = '') {
     renderedResults = undefined;
+    openNotes.clear();
     adminTeams = new Map();
     photoTeams = new Map();
     portraitRequest = undefined;
@@ -451,6 +467,30 @@
       else document.getElementById(toggle.getAttribute('aria-controls')).hidden = !expanded;
     }
   });
+  content.addEventListener('toggle', async event => {
+    const details = event.target;
+    if (!details.matches('details[data-mirror-notes]') || !details.isConnected) return;
+    const team = details.dataset.mirrorNotes;
+    if (!details.open) {
+      openNotes.delete(team);
+      details.querySelector('.res-note-list').replaceChildren();
+      return;
+    }
+    if (openNotes.has(team)) return;
+    const state = {};
+    openNotes.set(team,state);
+    details.querySelector('.res-note-list').innerHTML = notePanels(state);
+    try {
+      const action = adminPreview ? 'admin-final-notes' : 'final-results-notes';
+      ({ reviews:state.reviews } = await request(action,sessionStorage.getItem(resultsKey),{ team }));
+    } catch (error) {
+      state.error = error.message;
+    }
+    if (openNotes.get(team) === state) {
+      const panel = content.querySelector(`[data-mirror-notes="${CSS.escape(team)}"] .res-note-list`);
+      if (panel) panel.innerHTML = notePanels(state);
+    }
+  },true);
   function refreshVisibleResults() {
     const hasSession = sessionStorage.getItem(resultsKey) || (!mirror && sessionStorage.getItem(adminKey));
     if (hasSession && !document.hidden && !photoDialog?.open && view.classList.contains('active')) load();

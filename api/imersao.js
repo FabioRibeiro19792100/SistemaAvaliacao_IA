@@ -641,6 +641,14 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
       totalPoints:average?.totalPoints ?? null, comment:sheet?.comment || '' };
   }
 
+  function finalNotes(state, team) {
+    check(teamIds.includes(team), 400, 'Trio inválido.');
+    return reviewerIds.flatMap(id => {
+      const comment = state.grades[`${id}:${team}`]?.comment?.trim();
+      return comment ? [{ name:state.reviewers[id]?.name || `Parecerista ${id}`, comment }] : [];
+    });
+  }
+
   function rehearsalView(state, run) {
     const test = rehearsalScope(state,run);
     return { ...rehearsalTeamFor(run), presentation:presentationEnabled ? test.presentation || null : null,
@@ -825,6 +833,11 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
         } else requireResultsViewer(state,token);
         return send(200, await finalResults(state,false));
       }
+      if (action === 'final-results-notes') {
+        const { state } = await load();
+        requireResultsViewer(state,token);
+        return send(200, { reviews:finalNotes(state,team) });
+      }
       if (typeof action === 'string' && action.startsWith('admin-')) {
         readTicket(token, 'admin');
         if (action === 'admin-status') {
@@ -919,6 +932,10 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
             rehearsalTeam:testEnabled ? { ...rehearsalTeam, done:testSheets.length, reviewerCount:reviewerIds.length, hasVideo:hasTestVideo } : null,
             rehearsalReviewers:testReviewers,
           });
+        }
+        if (action === 'admin-final-notes') {
+          const { state } = await load();
+          return send(200, { reviews:finalNotes(state,team) });
         }
         if (action === 'admin-finalists') {
           const roster = await finalists();

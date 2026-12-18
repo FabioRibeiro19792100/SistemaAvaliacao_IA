@@ -691,6 +691,14 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   const lastGrade = await call('save-grade', { token:reviewers.at(-1).link, team:'5', scores:[2,2,2,2,2] });
   assert.equal(lastGrade.resultsAvailable,true);
   assert.equal((await call('reviewer-status',reviewerAccess)).resultsAvailable,true);
+  await call('admin-final-notes', { ...reviewerAccess, team:'1' },401);
+  await call('admin-final-notes', { ...partialAccess, team:'1' },401);
+  const adminNotes = await call('admin-final-notes', admin({ team:'1' }));
+  assert.equal(adminNotes.reviews.length,reviewers.length);
+  assert.ok(adminNotes.reviews.every(review => review.comment === 'Observação restrita à administração'));
+  assert.deepEqual(await call('final-results-notes', { ...partialAccess, team:'1' }),adminNotes);
+  await call('final-results-notes', { ...reviewerAccess, team:'1' },401);
+  await call('final-results-notes', { ...refreshedObserver, team:'1' },401);
   const reviewerResults = await call('reviewer-final-results',reviewerAccess);
   assert.deepEqual(reviewerResults,await call('final-results',partialAccess));
   assert.doesNotMatch(JSON.stringify(reviewerResults), /Observação restrita à administração/);
