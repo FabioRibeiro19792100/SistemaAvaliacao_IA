@@ -271,14 +271,14 @@
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>` : '';
       const photos = mirror && team.members.some(person => person.portrait) ? `<button type="button" class="cam" data-team-photos="${id}"
         aria-haspopup="dialog" aria-label="Ver fotos do ${esc(label)}" title="Ver fotos do ${esc(label)}">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 8h3l2-2h6l2 2h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>` : '';
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-2h6l2 2h3v12H4z"/><circle cx="12" cy="14" r="3.5"/></svg></button>` : '';
       const noteState = openNotes.get(team.id);
       const notePanelId = `imersaoFinalNotes-${id}`;
       const noteLabel = `Observações da banca do ${esc(label)}`;
       const noteButton = mirrorNotes ? `<button type="button" class="note-toggle" data-mirror-note-toggle="${id}"
         aria-expanded="${Boolean(noteState)}" aria-controls="${notePanelId}" aria-label="${noteLabel}" title="${noteLabel}">
-        <i class="ti ti-notes" aria-hidden="true"></i></button>` : '';
-      const rankActions = photos || noteButton ? `<div class="res-rank-actions">${photos}${noteButton}</div>` : '';
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="6" width="16" height="14" rx="2"/><path d="M8 10h8m-8 3h8m-8 3h5"/></svg></button>` : '';
+      const teamActions = photos || noteButton ? `<div class="res-team-actions">${photos}${noteButton}</div>` : '';
       const notePanel = mirrorNotes ? `<div class="res-note-list" id="${notePanelId}"${noteState ? '' : ' hidden'}>${noteState ? notePanels(noteState) : ''}</div>` : '';
       const actions = canViewDeliveries ? `<div class="res-name-actions">
         ${resultActionButton(`Ver entregas do ${label}`, 'ti-list-details', `data-deliveries="${id}" aria-haspopup="dialog"`)}
@@ -303,8 +303,8 @@
       const people = team.members.map(person => `<li class="team-member-line">${resultMember(person)}</li>`).join('');
       const members = people ? `<ul class="team-members imersao-final-members">${people}</ul>` : '<div class="team-members team-member-line">Aguardando composição</div>';
       if (mirror) return `<tbody role="rowgroup"${expanded ? ' class="open"' : ''}><tr class="res-team-row" role="row">
-        <td class="res-rank-cell" role="cell">${mobileLabel('Ranking')}<div class="rank">${team.rank ?? '—'}</div>${rankActions}</td>
-        <td class="res-team-cell" role="cell"><div class="trio">${esc(label)}</div>${notePanel}${members}</td>
+        <td class="res-rank-cell" role="cell">${mobileLabel('Ranking')}<div class="rank">${team.rank ?? '—'}</div></td>
+        <td class="res-team-cell" role="cell"><div class="trio">${esc(label)}${teamActions}</div>${notePanel}${members}</td>
         <td class="fichas" role="cell">${mobileLabel('Avaliações')}<div class="n"><span class="fi">${count} (${Math.round(100 * team.done / reviewerCount)}%)${toggle}</span></div></td>
         <td class="tot" role="cell">${mobileLabel('Pontuação total')}<div class="n">${team.totalPoints == null ? '<span class="dash">—</span>' : `${pointsLabel(team.totalPoints,100)}${pointsBar(team.totalPoints,100)}`}</div></td>
         ${gradeCells(team,criteria,{ places })}

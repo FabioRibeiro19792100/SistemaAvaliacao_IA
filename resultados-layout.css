@@ -119,11 +119,12 @@
   color: var(--results-ink);
 }
 #view-resultado-final.results-layout .res .r {text-align:right}
-#view-resultado-final.results-layout .res .trio {display:flex;align-items:center;min-height:24px}
-#view-resultado-final.results-layout .res .res-rank-actions {display:flex;gap:4px;margin-top:8px}
-#view-resultado-final.results-layout .res .res-rank-actions button {display:grid;place-items:center;width:24px;height:24px;flex:none;border:0;color:var(--results-secondary);background:transparent;padding:0;cursor:pointer}
-#view-resultado-final.results-layout .res .note-toggle {font-size:14px;line-height:1}
-#view-resultado-final.results-layout .res .res-rank-actions .note-toggle[aria-expanded="true"] {color:var(--results-key)}
+#view-resultado-final.results-layout .res .trio {display:flex;align-items:center;gap:6px}
+#view-resultado-final.results-layout .res .res-team-actions {display:flex}
+#view-resultado-final.results-layout .res .res-team-actions button {display:grid;place-items:center;width:24px;height:24px;flex:none;border:0;color:var(--results-secondary);background:transparent;padding:0;cursor:pointer}
+#view-resultado-final.results-layout .res .res-team-actions .cam:not(:only-child) {padding-inline-start:4px}
+#view-resultado-final.results-layout .res .res-team-actions .note-toggle:not(:only-child) {padding-inline-end:4px}
+#view-resultado-final.results-layout .res .res-team-actions .note-toggle[aria-expanded="true"] {color:var(--results-key)}
 
 #view-resultado-final.results-layout .res table {font-size:13px}
 
@@ -155,7 +156,6 @@
 #view-resultado-final.results-layout .res .peso {font-size:13px;font-weight:400;color:var(--results-muted);margin:0}
 
 #view-resultado-final.results-layout .res td {padding:11px 12px;vertical-align:top}
-#view-resultado-final.results-layout .res td.res-rank-cell {padding-inline-end:8px}
 
 #view-resultado-final.results-layout .res .rank {font-size:14px;font-weight:600}
 
