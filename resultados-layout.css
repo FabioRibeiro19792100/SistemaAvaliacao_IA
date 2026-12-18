@@ -81,9 +81,10 @@
 }
 
 #view-resultado-final.results-layout .tbl-scroll {overflow: auto}
+#view-resultado-final.results-layout .res-mobile-label {display: none}
 
 #view-resultado-final.results-layout .results-locked-preview tbody {filter: blur(3px)}
-#view-resultado-final.results-layout .results-locked-preview td span {
+#view-resultado-final.results-layout .results-locked-preview td > span:not(.res-mobile-label) {
   display: block;
   width: 44%;
   height: 10px;
@@ -91,8 +92,8 @@
   border-radius: 3px;
   background: #a89bc9;
 }
-#view-resultado-final.results-layout .results-locked-preview td span + span {width: 75%; height: 5px}
-#view-resultado-final.results-layout .results-locked-preview :is(.tot,.cr) span {margin-inline-start: auto}
+#view-resultado-final.results-layout .results-locked-preview td > span:not(.res-mobile-label) + span {width: 75%; height: 5px}
+#view-resultado-final.results-layout .results-locked-preview :is(.tot,.cr) > span:not(.res-mobile-label) {margin-inline-start: auto}
 
 /* Table rules from the approved results mockup, scoped to the shared mirror. */
 #view-resultado-final.results-layout .res table {
@@ -246,6 +247,59 @@
 #view-resultado-final.results-layout .res tbody.open .tg svg {transform:rotate(180deg)}
 
 #view-resultado-final.results-layout .res .tot .n b small {font-size:12px}
+
+@media (max-width: 760px) {
+  #view-resultado-final.results-layout > div > .tbl-card {border: 0; background: transparent}
+  #view-resultado-final.results-layout .res {overflow: visible}
+  #view-resultado-final.results-layout .res table {position: relative; display: block; min-width: 0}
+  #view-resultado-final.results-layout .res colgroup {display: none}
+  #view-resultado-final.results-layout .res thead {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  #view-resultado-final.results-layout .res tbody {
+    display: block;
+    margin-bottom: 16px;
+    border: 1px solid var(--results-rule);
+    background: var(--results-card);
+  }
+  #view-resultado-final.results-layout .res :is(.res-team-row,tbody.open tr.sub) {
+    display: grid;
+    grid-template-columns: repeat(4,minmax(0,1fr));
+  }
+  #view-resultado-final.results-layout .res :is(.res-team-row,.sub) > td {
+    grid-column: span 2;
+    min-width: 0;
+    padding: 9px 10px;
+    border-inline-start: 0;
+    overflow-wrap: anywhere;
+  }
+  #view-resultado-final.results-layout .res .res-mobile-label {
+    display: block;
+    margin-bottom: 4px;
+    color: var(--results-secondary);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.25;
+  }
+  #view-resultado-final.results-layout .res .res-team-row > .res-rank-cell {grid-column: span 1}
+  #view-resultado-final.results-layout .res .res-team-row > .res-team-cell {grid-column: span 3}
+  #view-resultado-final.results-layout .res .res-rank-cell .rank {font-size: 18px}
+  #view-resultado-final.results-layout .res .res-team-row > :is(.cr,.fichas,.tot) {border-top: 1px solid var(--results-rule)}
+  #view-resultado-final.results-layout .res .n {justify-items: start}
+  #view-resultado-final.results-layout .res .n .fi {white-space: normal}
+  #view-resultado-final.results-layout .res :is(.cam,.tg) {flex: none; width: 44px; height: 44px}
+  #view-resultado-final.results-layout .res .sub {border-top: 1px solid var(--results-rule)}
+  #view-resultado-final.results-layout .res .sub > .res-empty-rank {display: none}
+  #view-resultado-final.results-layout .res .sub > .st-col {text-align: right}
+  #view-resultado-final.results-layout .res :is(.sub > .tot,.cr:nth-child(odd):last-child) {grid-column: span 4}
+  #view-resultado-final.results-layout .results-locked-preview tbody {filter: none}
+  #view-resultado-final.results-layout .results-locked-preview td > span:not(.res-mobile-label) {margin-inline-start: 0; filter: blur(3px)}
+}
 
 dialog.imersao-team-photos {
   --photos-key: #6a48f0;
