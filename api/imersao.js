@@ -167,7 +167,7 @@ function equalSecret(actual, expected) {
 }
 
 function makeHandler(env = process.env, request = fetch, clock = Date.now) {
-  const presentationEnabled = env.IMERSAO_PRESENTATION_ENABLED === 'true';
+  const presentationEnabled = env.IMERSAO_PRESENTATION_ENABLED !== 'false';
   const presentationIsOpen = (state, now) =>
     presentationEnabled && state.status !== 'encerrada' && now >= Date.parse(scheduledPresentation(state));
   const environment = env.IMERSAO_ENVIRONMENT || 'homolog';

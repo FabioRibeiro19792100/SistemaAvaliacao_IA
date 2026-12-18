@@ -44,9 +44,8 @@ variáveis do projeto.
   Quando a seleção oficial estiver em outro ambiente da mesma base, configurar
   `IMERSAO_ROSTER_ENVIRONMENT` para essa leitura. As entregas, fichas e links
   da Imersão continuam vinculados ao ambiente definido em `IMERSAO_ENVIRONMENT`.
-- Definir `IMERSAO_PRESENTATION_ENABLED=true` para reativar a etapa
-  Apresentação final. A etapa fica oculta por padrão e os envios já registrados
-  continuam armazenados.
+- Definir `IMERSAO_PRESENTATION_ENABLED=false` para ocultar temporariamente
+  a etapa Apresentação final, preservando os envios já registrados.
 - A variável opcional `IMERSAO_PROPOSTA_TRIOS` preenche a composição para
   revisão no painel autenticado. Os IDs de cada trio são separados por vírgula
   e os trios são separados por ponto e vírgula.

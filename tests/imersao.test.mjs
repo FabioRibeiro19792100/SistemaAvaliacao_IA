@@ -127,7 +127,6 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
     SYSTEM_ADMIN_PASSWORD:password, IMERSAO_ADMIN_KEY:'qa-senha-anterior', IMERSAO_SESSION_SECRET:secret,
     IMERSAO_RESULTS_PASSWORD:resultsPassword, SYSTEM_VIEWER_PASSWORD:'qa-visualizacao-geral',
     IMERSAO_ENVIRONMENT:'producao', IMERSAO_ROSTER_ENVIRONMENT:'homolog',
-    IMERSAO_PRESENTATION_ENABLED:'true',
     IMERSAO_PROPOSTA_TRIOS:'1,2,3;4,5,6;7,8,9;10,11,12;13,14,15',
     IMERSAO_DRIVE_FOLDERS:'PastaTrioTeste1,PastaTrioTeste2,,,,PastaMastertechTeste',
     IMERSAO_DRIVE_GCP_AUDIENCE:'//iam.googleapis.com/projects/123/locations/global/workloadIdentityPools/teste/providers/vercel',
@@ -615,7 +614,7 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   await call('play-video',playbackFields,409);
   driveFolder = 'PastaTrioTeste2';
   const otherTeam = await login(teams[0]);
-  handler = imersao.makeHandler({ ...testEnv, IMERSAO_PRESENTATION_ENABLED:undefined }, db, () => now);
+  handler = imersao.makeHandler({ ...testEnv, IMERSAO_PRESENTATION_ENABLED:'false' }, db, () => now);
   try {
     const savedPresentation = structuredClone(row.state.presentations['1']);
     const [hiddenTeam, hiddenReviewer, hiddenObserver, hiddenAdmin, hiddenDrawer] = await Promise.all([
