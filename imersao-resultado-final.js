@@ -71,6 +71,14 @@
     });
   }
 
+  function criterionBadge(place) {
+    const label = `${place}º lugar neste critério`;
+    return `<span class="criterion-place" data-place="${place}" role="img" aria-label="${label}" title="${label}">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><use href="./vendor/lucide-badge.svg#badge"/></svg>
+      <span class="criterion-place-number" aria-hidden="true">${place}</span>
+    </span>`;
+  }
+
   function gradeCells(entry, criteria, { weighted = true, medians, places } = {}) {
     return criteria.map(({ label, shortLabel, weight }, index) => {
       const value = entry.scores?.[index];
@@ -80,7 +88,7 @@
         const cell = value == null ? '<span class="dash">—</span>' : !weighted ? individualGrade(value,medians[index])
           : `${pointsLabel(points,weight)}${pointsBar(points,weight)}
             <span class="calc" title="Média ÷ 4 × máximo do critério">Média ${score.format(value)} de 4</span>
-            ${place <= 2 ? `<span class="criterion-place" title="${place}º lugar neste critério">${place}º lugar</span>` : ''}`;
+            ${place <= 2 ? criterionBadge(place) : ''}`;
         return `<td class="cr" role="cell" headers="imersao-result-criterion-${index}">${mobileLabel(shortLabel || label)}<div class="n">${cell}</div></td>`;
       }
       if (value == null) return '<td class="crit-td"><span class="res-faint">—</span></td>';

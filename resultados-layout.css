@@ -228,14 +228,35 @@
 #view-resultado-final.results-layout .res .n span.calc {font-size:11px;color:var(--results-muted);font-variant-numeric:tabular-nums;white-space:nowrap}
 
 #view-resultado-final.results-layout .res .n .criterion-place {
+  --place-fill: #eeeaf1;
+  --place-stroke: #93899f;
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
   margin-top: 4px;
-  padding: 1px 5px;
-  border: 1px solid var(--results-rule);
-  background: var(--results-soft);
   color: var(--results-secondary);
+}
+#view-resultado-final.results-layout .res .n .criterion-place[data-place="1"] {
+  --place-fill: #f3e4b2;
+  --place-stroke: #a88031;
+  color: #654a17;
+}
+#view-resultado-final.results-layout .criterion-place > * {grid-area: 1 / 1}
+#view-resultado-final.results-layout .criterion-place svg {
+  width: 100%;
+  height: 100%;
+  fill: var(--place-fill);
+  stroke: var(--place-stroke);
+  stroke-width: 1.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#view-resultado-final.results-layout .res .n .criterion-place-number {
+  color: inherit;
   font-size: 11px;
-  font-weight: 600;
-  line-height: 1.2;
+  font-weight: 700;
+  line-height: 1;
 }
 
 #view-resultado-final.results-layout .res .n .pb {display:block;justify-self:stretch;height:2px;background:var(--results-total);margin:3px 0 2px}
