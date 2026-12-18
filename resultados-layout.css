@@ -227,6 +227,17 @@
 
 #view-resultado-final.results-layout .res .n span.calc {font-size:11px;color:var(--results-muted);font-variant-numeric:tabular-nums;white-space:nowrap}
 
+#view-resultado-final.results-layout .res .n .criterion-place {
+  margin-top: 4px;
+  padding: 1px 5px;
+  border: 1px solid var(--results-rule);
+  background: var(--results-soft);
+  color: var(--results-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
 #view-resultado-final.results-layout .res .n .pb {display:block;justify-self:stretch;height:2px;background:var(--results-total);margin:3px 0 2px}
 
 #view-resultado-final.results-layout .res .n .pb i {display:block;height:100%;background:linear-gradient(90deg,#8a70f3,var(--results-key))}

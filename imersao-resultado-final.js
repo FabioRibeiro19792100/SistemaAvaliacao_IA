@@ -63,14 +63,24 @@
     return `<span class="res-mobile-label" aria-hidden="true">${esc(label)}</span>`;
   }
 
-  function gradeCells(entry, criteria, weighted = true, medians) {
+  function criterionPlaces(teams, criteria) {
+    return criteria.map((_, index) => {
+      const scored = teams.filter(team => Number.isFinite(team.criterionPoints?.[index]))
+        .map(team => ({ id:team.id, points:Math.round(team.criterionPoints[index] * 100) }));
+      return new Map(scored.map(({ id,points }) => [id,1 + scored.filter(team => team.points > points).length]));
+    });
+  }
+
+  function gradeCells(entry, criteria, { weighted = true, medians, places } = {}) {
     return criteria.map(({ label, shortLabel, weight }, index) => {
       const value = entry.scores?.[index];
       if (mirror) {
         const points = entry.criterionPoints?.[index];
+        const place = places?.[index].get(entry.id);
         const cell = value == null ? '<span class="dash">—</span>' : !weighted ? individualGrade(value,medians[index])
           : `${pointsLabel(points,weight)}${pointsBar(points,weight)}
-            <span class="calc" title="Média ÷ 4 × máximo do critério">Média ${score.format(value)} de 4</span>`;
+            <span class="calc" title="Média ÷ 4 × máximo do critério">Média ${score.format(value)} de 4</span>
+            ${place <= 2 ? `<span class="criterion-place" title="${place}º lugar neste critério">${place}º lugar</span>` : ''}`;
         return `<td class="cr" role="cell" headers="imersao-result-criterion-${index}">${mobileLabel(shortLabel || label)}<div class="n">${cell}</div></td>`;
       }
       if (value == null) return '<td class="crit-td"><span class="res-faint">—</span></td>';
@@ -223,6 +233,7 @@
     const label = mirror && stage === 'aberta' && total > 0 && completed === total ? 'Resultado disponível' : stageLabels[stage];
     status.textContent = `${label} · ${completed} de ${total} ${mirror ? 'avaliações' : 'fichas'} concluídas`;
     refreshButton.hidden = mirror;
+    const places = mirror ? criterionPlaces(teams,criteria) : undefined;
     const rows = rehearsalTeam ? [...teams, { ...rehearsalTeam, ...rehearsal, reviews:rehearsalReviewers }] : teams;
     adminTeams = new Map(canViewDeliveries ? rows.map(team => [team.id,team]) : []);
     photoTeams = new Map(mirror ? teams.map(team => [team.id,team]) : []);
@@ -251,7 +262,7 @@
       const reviewerRows = reviews.map(reviewer => {
         const state = reviewer.scores ? 'Avaliada' : 'Pendente';
         const total = reviewer.totalPoints == null ? '' : pointsLabel(reviewer.totalPoints,100);
-        const cells = gradeCells(reviewer,criteria,false,medians);
+        const cells = gradeCells(reviewer,criteria,{ weighted:false,medians });
         if (mirror) return `<tr class="sub" role="row">
           <td class="res-empty-rank" role="cell"></td><td class="pn" role="cell">${esc(reviewer.name)}</td>
           <td class="st-col" role="cell"><span class="st ${reviewer.scores ? 'ok' : 'pe'}">${state}</span></td>
@@ -269,7 +280,7 @@
         <td class="res-team-cell" role="cell"><div class="trio">${esc(label)}${photos}</div>${members}</td>
         <td class="fichas" role="cell">${mobileLabel('Avaliações')}<div class="n"><span class="fi">${count} (${Math.round(100 * team.done / reviewerCount)}%)${toggle}</span></div></td>
         <td class="tot" role="cell">${mobileLabel('Pontuação total')}<div class="n">${team.totalPoints == null ? '<span class="dash">—</span>' : `${pointsLabel(team.totalPoints,100)}${pointsBar(team.totalPoints,100)}`}</div></td>
-        ${gradeCells(team,criteria)}
+        ${gradeCells(team,criteria,{ places })}
       </tr>${reviewerRows}</tbody>`;
       const partial = team.totalPoints != null && team.done < reviewerCount;
       return `<tbody><tr${testRow ? ' data-final-test-team' : ''}>
