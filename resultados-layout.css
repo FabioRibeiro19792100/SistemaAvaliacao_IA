@@ -126,9 +126,10 @@
 #view-resultado-final.results-layout .res th .h.r {align-items:flex-end;text-align:right}
 
 #view-resultado-final.results-layout .res thead th[rowspan] .h {min-height:117px}
-#view-resultado-final.results-layout .res thead th:first-child[rowspan] .h {padding-inline-end:2px}
+#view-resultado-final.results-layout .res thead th:first-child[rowspan] .h {padding-inline:10px 0}
+#view-resultado-final.results-layout .res thead th.tot .h {padding-inline-start:4px}
 
-#view-resultado-final.results-layout .res thead tr:last-child th .h {min-height:84px;padding-inline-start:8px}
+#view-resultado-final.results-layout .res thead tr:last-child th .h {min-height:84px;padding-inline-start:2px}
 
 #view-resultado-final.results-layout .res th.grp .h {min-height:32px;padding-block:4px;justify-content:center;border-bottom:1px solid var(--results-rule)}
 
