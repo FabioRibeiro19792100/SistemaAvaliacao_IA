@@ -31,13 +31,17 @@
       : `${score.format(points)} <span class="imersao-final-points-limit">/ ${max}</span>`;
   }
 
+  function pointsBar(points, max) {
+    return `<span class="pb" aria-hidden="true"><i style="width:${points / max * 100}%"></i></span>`;
+  }
+
   function gradeCells(entry, criteria, weighted = true) {
     return criteria.map(({ weight }, index) => {
       const value = entry.scores?.[index];
       if (mirror) {
         const points = entry.criterionPoints?.[index];
         const cell = value == null ? '<span class="dash">—</span>' : !weighted ? `<b>${value}</b>`
-          : `${pointsLabel(points,weight)}<span class="pb" aria-hidden="true"><i style="width:${points / weight * 100}%"></i></span>
+          : `${pointsLabel(points,weight)}${pointsBar(points,weight)}
             <span class="calc" title="Média ÷ 4 × máximo do critério">Média ${score.format(value)} de 4</span>`;
         return `<td class="cr"><div class="n">${cell}</div></td>`;
       }
@@ -202,7 +206,7 @@
         <td><div class="rank">${team.rank ?? '—'}</div></td>
         <td><div class="trio">${esc(label)}${photos}</div>${members}</td>
         <td class="fichas"><div class="n"><span class="fi">${count} (${Math.round(100 * team.done / reviewerCount)}%)${toggle}</span></div></td>
-        <td class="tot"><div class="n">${team.totalPoints == null ? '<span class="dash">—</span>' : pointsLabel(team.totalPoints,100)}</div></td>
+        <td class="tot"><div class="n">${team.totalPoints == null ? '<span class="dash">—</span>' : `${pointsLabel(team.totalPoints,100)}${pointsBar(team.totalPoints,100)}`}</div></td>
         ${gradeCells(team,criteria)}
       </tr>${reviewerRows}</tbody>`;
       const partial = team.totalPoints != null && team.done < reviewerCount;
