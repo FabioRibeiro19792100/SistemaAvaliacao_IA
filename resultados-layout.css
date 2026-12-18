@@ -120,7 +120,9 @@
 }
 #view-resultado-final.results-layout .res .r {text-align:right}
 #view-resultado-final.results-layout .res .trio {display:flex;align-items:center;gap:8px}
-#view-resultado-final.results-layout .res .cam {display:grid;place-items:center;border:1px solid var(--results-rule);color:var(--results-secondary);background:transparent;padding:0;cursor:pointer}
+#view-resultado-final.results-layout .res .trio :is(.cam,.note-toggle) {display:grid;place-items:center;width:24px;height:24px;flex:none;border:1px solid var(--results-rule);color:var(--results-secondary);background:transparent;padding:0;cursor:pointer}
+#view-resultado-final.results-layout .res .note-toggle {font-size:14px;line-height:1}
+#view-resultado-final.results-layout .res .trio .note-toggle[aria-expanded="true"] {background:var(--results-soft);color:var(--results-key)}
 
 #view-resultado-final.results-layout .res table {font-size:13px}
 
@@ -156,19 +158,7 @@
 #view-resultado-final.results-layout .res .rank {font-size:14px;font-weight:600}
 
 
-#view-resultado-final.results-layout .res .cam {width:24px;height:24px}
-
-#view-resultado-final.results-layout .res-team-notes {margin: 5px 0; font-size: 12px}
-#view-resultado-final.results-layout .res-team-notes summary {
-  width: fit-content;
-  min-height: 26px;
-  padding: 3px 0;
-  color: var(--results-secondary);
-  font-weight: 600;
-  cursor: pointer;
-}
-#view-resultado-final.results-layout .res-team-notes summary i {margin-inline: 3px; color: var(--results-key)}
-#view-resultado-final.results-layout .res-note-list {display: grid; gap: 6px; margin: 5px 0 9px}
+#view-resultado-final.results-layout .res-note-list:not([hidden]) {display: grid; gap: 6px; margin: 5px 0 9px; font-size: 12px}
 #view-resultado-final.results-layout .res-note-entry {
   padding: 7px 9px;
   border-inline-start: 2px solid var(--results-key);
