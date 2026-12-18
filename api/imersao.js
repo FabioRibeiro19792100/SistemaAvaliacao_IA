@@ -818,7 +818,10 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
         const { state } = await load();
         if (action === 'reviewer-final-results') {
           access(state,'reviewer',token);
-          check(juryResultsReady(state), 403, 'O resultado será liberado quando todos os pareceristas concluírem as avaliações dos cinco TRIOS.');
+          if (!juryResultsReady(state)) return send(403, {
+            error:'O resultado será liberado quando todos os pareceristas concluírem as avaliações dos cinco TRIOS.',
+            preview:{ criteria, teamCount:teamIds.length },
+          });
         } else requireResultsViewer(state,token);
         return send(200, await finalResults(state,false));
       }
@@ -905,6 +908,7 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
           }, rehearsalEvent));
         }
         if (action === 'admin-final-results') {
+          if (body.shared === true) return send(200, await finalResults((await load()).state,false));
           const [{ state }, { state:test }] = await Promise.all([load(),load(rehearsalEvent)]);
           const testEnabled = rehearsalEnabled(test);
           const testReviewers = testEnabled ? reviewerIds.map(id => resultReview(id,rehearsalReviewerName(id),rehearsalSheet(test,id))) : [];

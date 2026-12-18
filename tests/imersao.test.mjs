@@ -665,6 +665,8 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   await call('save-grade', { token:reviewers[0].link, team:'4', scores:[2,2,2,2,2] });
   const partialAccess = await call('final-results-login', { password:resultsPassword, shared:true });
   const partialViewer = await call('final-results',partialAccess);
+  assert.deepEqual(await call('admin-final-results', admin({ shared:true })),partialViewer);
+  await call('admin-final-results', { ...partialAccess, shared:true },401);
   assert.deepEqual(partialViewer.teams.map(({ id,done,totalPoints,rank }) => [id,done,totalPoints,rank]), [
     ['2',2,68.75,1],['4',1,50,2],['1',0,null,null],['3',0,null,null],['5',0,null,null],
   ]);
@@ -683,7 +685,9 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
     })));
   }
   assert.equal((await call('reviewer-status',reviewerAccess)).resultsAvailable,false);
-  await call('reviewer-final-results',reviewerAccess,403);
+  const lockedResults = await call('reviewer-final-results',reviewerAccess,403);
+  assert.deepEqual(Object.keys(lockedResults).sort(),['error','preview']);
+  assert.deepEqual(lockedResults.preview,{ criteria:partialViewer.criteria, teamCount:5 });
   const lastGrade = await call('save-grade', { token:reviewers.at(-1).link, team:'5', scores:[2,2,2,2,2] });
   assert.equal(lastGrade.resultsAvailable,true);
   assert.equal((await call('reviewer-status',reviewerAccess)).resultsAvailable,true);

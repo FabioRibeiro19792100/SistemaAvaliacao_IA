@@ -485,7 +485,7 @@
     identity.hidden = !current?.name;
     const officialReviewer = !preview && !observer && current?.role === 'reviewer';
     const reviewerPreview = preview && !rehearsal && Boolean(current?.name);
-    const resultsAvailable = officialReviewer && Boolean(current.resultsAvailable);
+    const resultsAvailable = reviewerPreview || (officialReviewer && Boolean(current.resultsAvailable));
     resultsButton.hidden = !officialReviewer && !reviewerPreview;
     resultsLink.classList.toggle('is-preview',!resultsAvailable);
     resultsLock.hidden = resultsAvailable;

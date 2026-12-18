@@ -51,6 +51,7 @@ window.Imersao = {
     if (!response.ok || !data) {
       const error = new Error(data?.error || 'A Imersão está indisponível. Tente novamente.');
       error.status = response.status;
+      if (data?.preview) error.preview = data.preview;
       throw error;
     }
     return data;

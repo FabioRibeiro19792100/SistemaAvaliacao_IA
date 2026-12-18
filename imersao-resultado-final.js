@@ -8,9 +8,9 @@
   const mirror = imersaoResultsShare;
   const params = new URLSearchParams(location.search);
   const fromReviewer = mirror && params.get('origem') === 'parecerista';
-  const previewOnly = fromReviewer && params.get('previa') === '1';
+  const adminPreview = fromReviewer && params.get('previa') === '1';
   const embedded = fromReviewer && window.parent !== window;
-  const resultsKey = fromReviewer ? 'imersao_2026_reviewer' : 'imersao_2026_results_viewer';
+  const resultsKey = adminPreview ? adminKey : fromReviewer ? 'imersao_2026_reviewer' : 'imersao_2026_results_viewer';
   if (mirror) {
     view.classList.add('results-layout');
     view.classList.toggle('results-embedded',embedded);
@@ -89,7 +89,8 @@
 
   function loadPortraits(token) {
     if (portraitRequest?.token === token) return portraitRequest.promise;
-    const promise = request('finalist-portraits',token,{ role:fromReviewer ? 'reviewer' : 'results-viewer' }).then(async data => {
+    const role = adminPreview ? 'admin' : fromReviewer ? 'reviewer' : 'results-viewer';
+    const promise = request('finalist-portraits',token,{ role }).then(async data => {
       if (!data.image) return null;
       const image = new Image();
       image.src = `data:image/png;base64,${data.image}`;
@@ -190,7 +191,7 @@
       <col span="${criteriaCount}" style="width:${mirror ? 53 / criteriaCount : 10}%"></colgroup>`;
   }
 
-  function showResultsPreview() {
+  function showResultsPreview({ criteria, teamCount }) {
     if (content.querySelector('.results-locked-preview')) return;
     renderedResults = undefined;
     photoTeams.clear();
@@ -198,12 +199,11 @@
     photoDialog?.replaceChildren();
     status.textContent = 'O ranking e as notas aparecem aqui quando todos os pareceristas concluírem as avaliações dos cinco TRIOS.';
     refreshButton.hidden = true;
-    const criteria = Array.from({ length:5 }, (_, index) => ({ label:`Critério ${index + 1}` }));
     const rows = `<tr>
       <td><span></span></td><td><span></span><span></span></td><td><span></span></td>
       <td class="tot"><span></span><span></span></td>
       ${'<td class="cr"><span></span><span></span></td>'.repeat(criteria.length)}
-    </tr>`.repeat(5);
+    </tr>`.repeat(teamCount);
     content.classList.add('tbl-card');
     content.innerHTML = `<div class="tbl-scroll res results-locked-preview" tabindex="0" role="region" aria-label="Prévia da tabela da banca">
       <table>${resultColumns(criteria.length)}<thead>${resultsHeader(criteria)}</thead><tbody aria-hidden="true">${rows}</tbody></table>
@@ -305,7 +305,8 @@
     refreshButton.hidden = true;
     content.classList.remove('tbl-card');
     if (fromReviewer) {
-      content.innerHTML = `<p role="status">${esc(message || 'Abra o resultado pelo seu link individual de parecerista.')}</p>
+      const help = adminPreview ? 'Entre no Painel da Imersão para abrir o espelho nesta prévia.' : 'Abra o resultado pelo seu link individual de parecerista.';
+      content.innerHTML = `<p role="status">${esc(message || help)}</p>
         ${embedded ? '' : '<a class="btn btn-secondary" href="./avaliacao.html?etapa=imersao-parecerista">Voltar à ficha</a>'}`;
       return;
     }
@@ -321,9 +322,8 @@
   }
 
   async function load() {
-    if (previewOnly) return showResultsPreview();
     if (pending) return;
-    const adminToken = !imersaoResultsShare && sessionStorage.getItem(adminKey);
+    const adminToken = (!mirror || adminPreview) && sessionStorage.getItem(adminKey);
     const token = adminToken || sessionStorage.getItem(resultsKey);
     if (!token) {
       login();
@@ -335,19 +335,19 @@
     try {
       if (mirror && !fromReviewer && !photoTeams.size) void loadPortraits(token).catch(() => {});
       const action = adminToken ? 'admin-final-results' : fromReviewer ? 'reviewer-final-results' : 'final-results';
-      const data = await request(action,token);
+      const data = await request(action,token,adminPreview ? { shared:true } : undefined);
       const snapshot = JSON.stringify(data);
       if (mirror && fromReviewer && !photoTeams.size) void loadPortraits(token).catch(() => {});
       if (snapshot !== renderedResults) {
-        results(data,Boolean(adminToken));
+        results(data,!mirror && Boolean(adminToken));
         renderedResults = snapshot;
       }
     } catch (error) {
       if (error.status === 401) {
         sessionStorage.removeItem(adminToken ? adminKey : resultsKey);
         login(error.message);
-      } else if (fromReviewer && error.status === 403) {
-        showResultsPreview();
+      } else if (fromReviewer && !adminPreview && error.status === 403 && error.preview) {
+        showResultsPreview(error.preview);
       } else if (renderedResults == null) {
         status.textContent = error.message;
         refreshButton.hidden = true;
@@ -429,7 +429,7 @@
     if (hasSession && !document.hidden && !photoDialog?.open && view.classList.contains('active')) load();
   }
   window.addEventListener('focus',refreshVisibleResults);
-  if (mirror && !previewOnly) {
+  if (mirror) {
     document.addEventListener('visibilitychange',refreshVisibleResults);
     setInterval(refreshVisibleResults,15_000);
   }
