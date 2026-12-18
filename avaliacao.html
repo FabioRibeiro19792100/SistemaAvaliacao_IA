@@ -25,15 +25,15 @@
 <script src="./vendor/xlsx.full.min.js"></script>
 <script src="./vendor/jszip.min.js"></script>
 <script src="./vendor/supabase.js"></script>
-<link rel="stylesheet" href="./imersao-integracao.css?v=20261218.5">
+<link rel="stylesheet" href="./imersao-integracao.css?v=20261218.6">
 <link rel="stylesheet" href="./admin-access.css?v=20261213.2">
 <link rel="stylesheet" href="./imersao-entregas.css?v=20261213.2">
 <script defer src="./imersao-drive.js"></script>
 <script defer src="./imersao-client.js?v=20261217.1"></script>
 <script defer src="./imersao-youtube.js"></script>
-<script defer src="./imersao.js?v=20261217.2"></script>
+<script defer src="./imersao.js?v=20261218.1"></script>
 <script defer src="./imersao-entregas.js?v=20261217.1"></script>
-<script defer src="./imersao-resultado-final.js?v=20261218.13"></script>
+<script defer src="./imersao-resultado-final.js?v=20261218.14"></script>
 <style>
 /* ══════════════════════════════════════════════
    TEMAS — CSS CUSTOM PROPERTIES
@@ -5035,7 +5035,7 @@ body:has(#view-avaliacao.reviewer-direct-mode.active) #btnProximaPendente{displa
 }
 
 </style>
-<link rel="stylesheet" href="./resultados-layout.css?v=20261218.5">
+<link rel="stylesheet" href="./resultados-layout.css?v=20261218.6">
 </head>
 <body>
 <div id="appShell">
@@ -5877,6 +5877,13 @@ body:has(#view-avaliacao.reviewer-direct-mode.active) #btnProximaPendente{displa
         <div class="reviewer-queue-title titulo-coluna">Fila</div>
         <div class="reviewer-queue-progress prog" id="reviewerQueueProgress"></div>
         <div class="reviewer-queue-list" id="reviewerQueueList"></div>
+        <div class="imersao-reviewer-results" id="imersaoReviewerResults" hidden>
+          <a class="imersao-reviewer-results-link" href="./avaliacao.html?etapa=resultado-final&amp;consulta=1&amp;origem=parecerista" hidden>Ver resultado da Imersão</a>
+          <details class="imersao-reviewer-results-lock">
+            <summary aria-controls="imersaoResultsReleaseHint" aria-describedby="imersaoResultsReleaseHint"><i class="ti ti-lock" aria-hidden="true"></i> Ver resultado da Imersão</summary>
+          </details>
+          <p id="imersaoResultsReleaseHint">O resultado será liberado quando todos os pareceristas concluírem as avaliações dos cinco TRIOS.</p>
+        </div>
       </nav>
       <div id="splitLeft" class="aval-side-panel conteudo-ins">
         <div class="split-attachment-workspace" id="splitAttachmentWorkspace">

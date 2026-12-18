@@ -672,12 +672,24 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
     [[4,3,2,1,4],83.75],[[2,1,4,3,2],53.75],[null,null],[null,null],[null,null],[null,null],
   ]);
   await call('admin-banca', admin({ open:false }), 409);
+  const reviewerAccess = { token:reviewers[0].link };
+  await call('reviewer-final-results',partialAccess,401);
+  await call('reviewer-final-results',refreshedObserver,401);
   for (const team of teams) {
     const scores = team.id === '1' ? [3,4,3,2,2] : team.id === '2' ? [4,2,2,2,2] : [2,2,2,2,2];
-    await Promise.all(reviewers.map(reviewer => call('save-grade', {
+    const submitting = team.id === '5' ? reviewers.slice(0,-1) : reviewers;
+    await Promise.all(submitting.map(reviewer => call('save-grade', {
       token:reviewer.link, team:team.id, scores, comment:'Observação restrita à administração',
     })));
   }
+  assert.equal((await call('reviewer-status',reviewerAccess)).resultsAvailable,false);
+  await call('reviewer-final-results',reviewerAccess,403);
+  const lastGrade = await call('save-grade', { token:reviewers.at(-1).link, team:'5', scores:[2,2,2,2,2] });
+  assert.equal(lastGrade.resultsAvailable,true);
+  assert.equal((await call('reviewer-status',reviewerAccess)).resultsAvailable,true);
+  const reviewerResults = await call('reviewer-final-results',reviewerAccess);
+  assert.deepEqual(reviewerResults,await call('final-results',partialAccess));
+  assert.doesNotMatch(JSON.stringify(reviewerResults), /Observação restrita à administração/);
   const { scores:previousScores, ...legacyGrade } = row.state.grades['1:2'];
   assert.deepEqual(previousScores,[4,2,2,2,2]);
   row.state.grades['1:2'] = { ...legacyGrade, points:[55,10,7.5,2.5,2.5] };

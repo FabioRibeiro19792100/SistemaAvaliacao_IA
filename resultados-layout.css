@@ -173,8 +173,10 @@
 
 #view-resultado-final.results-layout .res .n .pb {display:block;justify-self:stretch;height:3px;background:var(--results-total);margin:3px 0 2px}
 
-#view-resultado-final.results-layout .res .n .pb i {display:block;height:100%;background:#b893fd}
-#view-resultado-final.results-layout .res .tot .pb i {background:#202124}
+#view-resultado-final.results-layout .res .n .pb i {display:block;height:100%;background:var(--results-key)}
+#view-resultado-final.results-layout .res .cr .pb i {opacity:.48}
+#view-resultado-final.results-layout .res tbody tr:not(.sub) :is(.tot,.cr) .n b {line-height:25.5px}
+#view-resultado-final.results-layout .res tbody tr:not(.sub) :is(.tot,.cr) .n b small {line-height:1}
 
 #view-resultado-final.results-layout .res tbody tr:last-child td {border-bottom:1px solid var(--results-rule)}
 

@@ -5,13 +5,13 @@
   const refreshButton = document.getElementById('imersaoFinalRefresh');
   const { adminKey, escape:esc, request } = Imersao;
   const { open:showDeliveries } = ImersaoEntregas;
-  const resultsKey = 'imersao_2026_results_viewer';
   const mirror = imersaoResultsShare;
+  const fromReviewer = mirror && new URLSearchParams(location.search).get('origem') === 'parecerista';
+  const resultsKey = fromReviewer ? 'imersao_2026_reviewer' : 'imersao_2026_results_viewer';
   if (mirror) {
     view.classList.add('results-layout');
     view.querySelector('.page-title').textContent = 'Resultado da Imersão';
     document.querySelector('#mainTopnav .topnav-brand-meta span:last-child').textContent = 'Imersão · 14 a 18 de dezembro de 2026';
-    refreshButton.textContent = 'Atualizar resultado';
   }
   const score = new Intl.NumberFormat('pt-BR', { minimumFractionDigits:2, maximumFractionDigits:2 });
   const stageLabels = {
@@ -20,6 +20,7 @@
     encerrada:'Apuração encerrada',
   };
   let pending = false;
+  let renderedResults;
   let portraitRequest;
   let photoDialog;
   let photoTeams = new Map();
@@ -57,11 +58,15 @@
     return esc(contactReportTitleCase(person.name).replace(/\s+/g,' '));
   }
 
+  function teamLabel(team) {
+    return (team.label || `TRIO ${team.id}`).replace(/^trio\b/i,'TRIO');
+  }
+
   const portraitCrop = button => button.dataset.finalPortrait.split(',').map(Number);
 
   function loadPortraits(token) {
     if (portraitRequest?.token === token) return portraitRequest.promise;
-    const promise = request('finalist-portraits',token,{ role:'results-viewer' }).then(async data => {
+    const promise = request('finalist-portraits',token,{ role:fromReviewer ? 'reviewer' : 'results-viewer' }).then(async data => {
       if (!data.image) return null;
       const image = new Image();
       image.src = `data:image/png;base64,${data.image}`;
@@ -82,7 +87,7 @@
       photoDialog.setAttribute('aria-labelledby','imersaoTeamPhotosTitle');
       document.body.append(photoDialog);
     }
-    photoDialog.innerHTML = `<header class="imersao-photos-head"><h2 id="imersaoTeamPhotosTitle">${esc(team.label || `TRIO ${team.id}`)}</h2>
+    photoDialog.innerHTML = `<header class="imersao-photos-head"><h2 id="imersaoTeamPhotosTitle">${esc(teamLabel(team))}</h2>
       <form method="dialog"><button type="submit" class="imersao-photos-close" aria-label="Fechar fotos" autofocus><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></form></header>
       <div class="imersao-team-gallery">
         <ul class="imersao-team-photo-list">${team.members.map(person => {
@@ -150,7 +155,7 @@
       ${criterionHeaders}</tr>`;
     return `<tr>
       <th scope="col" rowspan="2"><div class="h"><span>Ranking</span></div></th>
-      <th scope="col" rowspan="2"><div class="h"><span>Trio</span></div></th>
+      <th scope="col" rowspan="2"><div class="h"><span>TRIO</span></div></th>
       <th scope="col" rowspan="2"><div class="h"><span>Fichas</span></div></th>
       <th scope="col" rowspan="2" class="tot"><div class="h r"><span>Pontuação total</span><span class="peso">Até 100 pts</span></div></th>
       <th scope="colgroup" colspan="${criteria.length}" class="grp cr"><div class="h">Critérios da Imersão</div></th>
@@ -161,14 +166,14 @@
     const { status:stage, criteria, teams, reviewerCount, rehearsal, rehearsalTeam, rehearsalReviewers } = data;
     const completed = teams.reduce((sum, team) => sum + team.done, 0);
     status.textContent = `${stageLabels[stage]} · ${completed} de ${teams.length * reviewerCount} fichas concluídas`;
-    refreshButton.hidden = false;
+    refreshButton.hidden = mirror;
     const rows = rehearsalTeam ? [...teams, { ...rehearsalTeam, ...rehearsal, reviews:rehearsalReviewers }] : teams;
     adminTeams = new Map(canViewDeliveries ? rows.map(team => [team.id,team]) : []);
     photoTeams = new Map(mirror ? teams.map(team => [team.id,team]) : []);
     const tableRows = rows.map(team => {
       const testRow = team.id === rehearsalTeam?.id;
       const id = esc(team.id);
-      const label = team.label || `${mirror ? 'Trio' : 'TRIO'} ${team.id}`;
+      const label = teamLabel(team);
       const count = `${team.done} de ${reviewerCount}`;
       const reviews = team.reviews || [];
       const expanded = expandedTeams.has(team.id);
@@ -223,6 +228,9 @@
       </tr></tbody>${reviewBody}`;
     }).join('');
     const scrollLeft = content.querySelector('.tbl-scroll')?.scrollLeft || 0;
+    const active = document.activeElement;
+    const focusAttribute = content.contains(active) && ['data-review-team','data-team-photos'].find(attribute => active.hasAttribute(attribute));
+    const focusValue = focusAttribute && active.getAttribute(focusAttribute);
     content.classList.add('tbl-card');
     content.innerHTML = `
       <div class="tbl-scroll${mirror ? ' res' : ''}" tabindex="0" role="region" aria-label="Tabela da banca final">
@@ -235,9 +243,11 @@
         </table>
       </div>`;
     content.querySelector('.tbl-scroll').scrollLeft = scrollLeft;
+    if (focusValue) content.querySelector(`[${focusAttribute}="${CSS.escape(focusValue)}"]`)?.focus({ preventScroll:true });
   }
 
   function login(message = '') {
+    renderedResults = undefined;
     adminTeams = new Map();
     photoTeams = new Map();
     portraitRequest = undefined;
@@ -246,6 +256,11 @@
     status.textContent = '';
     refreshButton.hidden = true;
     content.classList.remove('tbl-card');
+    if (fromReviewer) {
+      content.innerHTML = `<p role="status">${esc(message || 'Abra o resultado pelo seu link individual de parecerista.')}</p>
+        <a class="btn btn-secondary" href="./avaliacao.html?etapa=imersao-parecerista">Voltar à ficha</a>`;
+      return;
+    }
     content.innerHTML = `<form class="imersao-final-access admin-access-card">
       <header class="admin-access-head"><span class="admin-access-mark" aria-hidden="true"></span>
         <h3 class="admin-access-title">Acesse o Resultado Imersão</h3></header>
@@ -266,16 +281,25 @@
       return;
     }
     pending = true;
-    if (refreshButton.hidden) status.textContent = 'Carregando a apuração…';
+    if (renderedResults == null) status.textContent = 'Carregando a apuração…';
     refreshButton.disabled = true;
     try {
-      if (mirror && !photoTeams.size) void loadPortraits(token).catch(() => {});
-      results(await request(adminToken ? 'admin-final-results' : 'final-results', token), Boolean(adminToken));
+      if (mirror && !fromReviewer && !photoTeams.size) void loadPortraits(token).catch(() => {});
+      const action = adminToken ? 'admin-final-results' : fromReviewer ? 'reviewer-final-results' : 'final-results';
+      const data = await request(action,token);
+      const snapshot = JSON.stringify(data);
+      if (mirror && fromReviewer && !photoTeams.size) void loadPortraits(token).catch(() => {});
+      if (snapshot !== renderedResults) {
+        results(data,Boolean(adminToken));
+        renderedResults = snapshot;
+      }
     } catch (error) {
       if (error.status === 401) {
         sessionStorage.removeItem(adminToken ? adminKey : resultsKey);
         login(error.message);
-      } else {
+      } else if (fromReviewer && error.status === 403) {
+        login(error.message);
+      } else if (renderedResults == null) {
         status.textContent = error.message;
         refreshButton.hidden = true;
         content.classList.remove('tbl-card');
@@ -332,7 +356,7 @@
     if (notes) {
       const team = adminTeams.get(notes.dataset.teamNotes);
       if (!team) return;
-      showResultNotes(team.label || `Trio ${team.id}`, team.members.map(person => contactReportTitleCase(person.name)).join(' · '),
+      showResultNotes(teamLabel(team), team.members.map(person => contactReportTitleCase(person.name)).join(' · '),
         (team.reviews || []).map(review => ({
           name:review.name,
           notes:review.comment?.trim() ? [{ label:'Parecer geral', text:review.comment }] : [],
@@ -351,10 +375,15 @@
       else document.getElementById(toggle.getAttribute('aria-controls')).hidden = !expanded;
     }
   });
-  window.addEventListener('focus', () => {
-    const hasSession = sessionStorage.getItem(resultsKey) || (!imersaoResultsShare && sessionStorage.getItem(adminKey));
-    if (view.classList.contains('active') && hasSession) load();
-  });
+  function refreshVisibleResults() {
+    const hasSession = sessionStorage.getItem(resultsKey) || (!mirror && sessionStorage.getItem(adminKey));
+    if (hasSession && !document.hidden && !photoDialog?.open && view.classList.contains('active')) load();
+  }
+  window.addEventListener('focus',refreshVisibleResults);
+  if (mirror) {
+    document.addEventListener('visibilitychange',refreshVisibleResults);
+    setInterval(refreshVisibleResults,15_000);
+  }
   window.loadImersaoFinalResults = load;
   if (view.classList.contains('active')) load();
 })();

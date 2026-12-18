@@ -57,6 +57,9 @@
   saveButton.type = 'submit';
   saveButton.setAttribute('form', 'imersaoGradeForm');
   const nextButton = document.getElementById('btnProximaPendente');
+  const resultsButton = document.getElementById('imersaoReviewerResults');
+  const resultsLink = resultsButton.querySelector('a');
+  const resultsLock = resultsButton.querySelector('details');
   nextButton.removeAttribute('onclick');
   nextButton.addEventListener('click', () => {
     const pending = current?.teams.find(item => !item.sheet && item.id !== currentTeam);
@@ -447,6 +450,9 @@
     const identity = document.getElementById('reviewerEvalIdentity');
     identity.querySelector('b').textContent = current?.name || '';
     identity.hidden = !current?.name;
+    resultsButton.hidden = preview || observer || !current || !team;
+    resultsLink.hidden = !current?.resultsAvailable;
+    resultsLock.hidden = Boolean(current?.resultsAvailable);
     const assignments = rehearsal ? teams : teams.filter(item => item.id !== 'mastertech');
     const completed = assignments.filter(item => item.sheet).length;
     const percentage = assignments.length ? Math.round(100 * completed / assignments.length) : 0;
@@ -636,10 +642,11 @@
       const scores = current.criteria.map((_, i) => REVIEWER_SCORE_LABELS.indexOf(fields.get(`score${i}`)) + 1);
       const comment = fields.get('comment');
       const testTeam = team === 'mastertech';
-      const sheet = testTeam
-        ? (await api('rehearsal-save-grade', { team, scores, comment, token:rehearsal ? token : current.rehearsalReviewerAccess })).sheet
-        : preview ? { scores, comment, savedAt:new Date().toISOString() } : (await api('save-grade', { team, scores, comment })).sheet;
-      current.teams.find(item => item.id === team).sheet = sheet;
+      const saved = testTeam
+        ? await api('rehearsal-save-grade', { team, scores, comment, token:rehearsal ? token : current.rehearsalReviewerAccess })
+        : preview ? { sheet:{ scores, comment, savedAt:new Date().toISOString() } } : await api('save-grade', { team, scores, comment });
+      current.teams.find(item => item.id === team).sheet = saved.sheet;
+      if (!preview) current.resultsAvailable = saved.resultsAvailable;
       delete drafts[team];
       persistDrafts();
       reviewerPage();

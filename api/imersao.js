@@ -160,6 +160,11 @@ function tally(state, includePartial = false) {
   }).sort((a, b) => (b.total ?? -1) - (a.total ?? -1) || (b.scores?.[0] ?? -1) - (a.scores?.[0] ?? -1));
 }
 
+function juryResultsReady(state) {
+  return state.status !== 'preparacao' && teamIds.every(team =>
+    reviewerIds.every(reviewer => Boolean(state.grades[`${reviewer}:${team}`])));
+}
+
 function equalSecret(actual, expected) {
   if (typeof actual !== 'string' || typeof expected !== 'string') return false;
   const digest = input => createHash('sha256').update(input).digest();
@@ -809,9 +814,12 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
         check(equalSecret(provided,signingKey), 401, 'Senha de acesso ao resultado inválida.');
         return send(200, { token:ticket({ role:'results-viewer',expires },signingKey), scope:'results' });
       }
-      if (action === 'final-results') {
+      if (action === 'final-results' || action === 'reviewer-final-results') {
         const { state } = await load();
-        requireResultsViewer(state,token);
+        if (action === 'reviewer-final-results') {
+          access(state,'reviewer',token);
+          check(juryResultsReady(state), 403, 'O resultado será liberado quando todos os pareceristas concluírem as avaliações dos cinco TRIOS.');
+        } else requireResultsViewer(state,token);
         return send(200, await finalResults(state,false));
       }
       if (typeof action === 'string' && action.startsWith('admin-')) {
@@ -995,7 +1003,7 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
                 409, 'Cadastre os seis pareceristas e monte os cinco trios antes de abrir a banca.');
               state.status = 'aberta';
             } else {
-              check(state.status === 'aberta' && tally(state).every(row => row.done === reviewerIds.length), 409, 'A banca só pode ser encerrada após as 30 fichas.');
+              check(state.status === 'aberta' && juryResultsReady(state), 409, 'A banca só pode ser encerrada após as 30 fichas.');
               state.status = 'encerrada';
             }
             return adminView(state);
@@ -1181,6 +1189,7 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
           const visibleMissions = state.status === 'preparacao' ? releasedMissions(state,clock())
             : missions.map(mission => scheduledMission(state,mission));
           return send(200, { role:'reviewer', name:state.reviewers[id].name, status:state.status, missions:visibleMissions, criteria, presentationEnabled,
+            resultsAvailable:juryResultsReady(state),
             teams:state.status === 'preparacao' ? [] : teamIds.map(team => ({
               id:team, members:state.teams[team].members,
               videos:videoViews(state, team), presentation:presentationEnabled ? presentationView(state,team) : null,
@@ -1194,7 +1203,7 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
           access(current, 'reviewer', token);
           check(current.status === 'aberta', 409, 'A banca não está recebendo avaliações.');
           current.grades[`${id}:${team}`] = sheet;
-          return { sheet };
+          return { sheet, resultsAvailable:juryResultsReady(current) };
         }));
       }
       if (action === 'play-video') {
