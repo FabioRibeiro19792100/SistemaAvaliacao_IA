@@ -33,7 +33,7 @@
 <script defer src="./imersao-youtube.js"></script>
 <script defer src="./imersao.js?v=20261217.2"></script>
 <script defer src="./imersao-entregas.js?v=20261217.1"></script>
-<script defer src="./imersao-resultado-final.js?v=20261218.9"></script>
+<script defer src="./imersao-resultado-final.js?v=20261218.10"></script>
 <style>
 /* ══════════════════════════════════════════════
    TEMAS — CSS CUSTOM PROPERTIES
@@ -5035,7 +5035,7 @@ body:has(#view-avaliacao.reviewer-direct-mode.active) #btnProximaPendente{displa
 }
 
 </style>
-<link rel="stylesheet" href="./resultados-layout.css?v=20261218.2">
+<link rel="stylesheet" href="./resultados-layout.css?v=20261218.3">
 </head>
 <body>
 <div id="appShell">
@@ -5045,8 +5045,7 @@ body:has(#view-avaliacao.reviewer-direct-mode.active) #btnProximaPendente{displa
     <div class="topnav-brand-meta">
       <strong>Maratona de IA</strong>
       <span>Academia LED Globo</span>
-      <span class="topnav-selection-date">Seleção 2026</span>
-      <span class="topnav-immersion-date">Imersão · 14 a 18 de dezembro de 2026</span>
+      <span>Seleção 2026</span>
     </div>
     <div class="topnav-brand-title">Sistema de Avaliação de Candidaturas</div>
   </div>
@@ -5414,7 +5413,7 @@ body:has(#view-avaliacao.reviewer-direct-mode.active) #btnProximaPendente{displa
 <!-- ═══════════════════════════════════════════════
      VIEW 2: RESULTADOS
 ════════════════════════════════════════════════ -->
-<div class="view results-layout" id="view-resultados">
+<div class="view" id="view-resultados">
 <div style="max-width:none;margin:0;padding-left:8px;padding-right:0">
   <div class="admin-grid-head">
     <div class="page-title">Fase 1</div>
@@ -5475,6 +5474,7 @@ body:has(#view-avaliacao.reviewer-direct-mode.active) #btnProximaPendente{displa
           <div id="resSummaryBar" style="display:none;font-size:12px;color:#7A828E"></div>
           <button class="btn btn-secondary btn-sm results-export-btn" title="Exportar a tabela em Excel"><i class="ti ti-download"></i>Exportar</button>
         </div>
+        <span>Critérios da Maratona IA</span>
       </div>
       <table class="results-table" style="width:max-content;min-width:100%">
         <colgroup>
@@ -5554,13 +5554,15 @@ body:has(#view-avaliacao.reviewer-direct-mode.active) #btnProximaPendente{displa
 </div>
 
 <div class="view" id="view-workshop"></div>
-<div class="view results-layout" id="view-resultado-final">
+<div class="view" id="view-resultado-final">
   <div>
     <header class="admin-grid-head">
-      <h2 class="page-title">Resultado da Imersão</h2>
+      <h2 class="page-title">Resultado Imersão</h2>
       <div class="admin-grid-head-actions">
         <div class="banca-evaluation-progress" id="imersaoFinalStatus" role="status"></div>
-        <button class="btn btn-secondary btn-sm" id="imersaoFinalRefresh" type="button" data-refresh hidden>Atualizar resultado</button>
+        <button class="btn btn-secondary btn-sm" id="imersaoFinalRefresh" type="button" data-refresh hidden>
+          <i class="ti ti-refresh" aria-hidden="true"></i>Atualizar resultado
+        </button>
       </div>
     </header>
     <div id="imersaoFinalContent"></div>
@@ -5644,7 +5646,7 @@ body:has(#view-avaliacao.reviewer-direct-mode.active) #btnProximaPendente{displa
 <!-- ═══════════════════════════════════════════════
      VIEW: SELEÇÃO PARA A BANCA
 ════════════════════════════════════════════════ -->
-<div class="view results-layout" id="view-banca">
+<div class="view" id="view-banca">
 <div style="max-width:none;margin:0;padding-left:8px;padding-right:0">
   <div class="admin-grid-head banca-head">
     <div class="page-title" id="bancaPageTitle">Banca dos 80</div>
@@ -5684,6 +5686,7 @@ body:has(#view-avaliacao.reviewer-direct-mode.active) #btnProximaPendente{displa
   </div>
   <div class="tbl-card">
     <div class="tbl-scroll" id="bancaBodyScroll">
+      <div class="results-criteria-floating-label"><span>Critérios da segunda sessão</span></div>
       <table class="results-table" style="width:max-content;min-width:100%">
         <colgroup>
           <col style="width:5.5%"><col class="res-id-number-col" style="width:4.5%"><col style="width:24.5%">
@@ -8046,25 +8049,6 @@ function syncCriterionWeightLabels() {
   });
 }
 
-function groupResultsCriteria(head, label) {
-  const main = head?.rows[0];
-  if (!main || head.rows.length !== 1) return;
-  const headers = Array.from(main.cells);
-  const criteria = headers.filter(cell => cell.classList.contains('crit'));
-  if (!criteria.length) return;
-  for (const cell of headers) {
-    cell.scope = 'col';
-    if (!criteria.includes(cell)) cell.rowSpan = 2;
-  }
-  const group = document.createElement('th');
-  group.className = 'results-criteria-group';
-  group.scope = 'colgroup';
-  group.colSpan = criteria.length;
-  group.textContent = label;
-  main.append(group);
-  head.insertRow().append(...criteria);
-}
-
 function calibrationDraftWeights() {
   return CRITERIOS.map((_, index) => Number(document.getElementById(`calibrationWeight${index}`)?.value || 0));
 }
@@ -9795,7 +9779,6 @@ window.addEventListener('resize', () => {
 
 function renderResultados() {
   resultsSummaryColumnOpen = false;
-  groupResultsCriteria(document.querySelector('#view-resultados .results-table thead'),'Critérios da Maratona IA');
   syncCriterionWeightLabels();
   syncResultadosFilters();
   syncResultsSummaryColumn();
@@ -10294,7 +10277,6 @@ function syncBancaTableStructure() {
   const thead = table.querySelector('thead');
   if (colgroup) colgroup.innerHTML = '<col style="width:5.5%"><col class="res-id-number-col" style="width:4.5%"><col style="width:24.5%"><col class="res-project-summary-col" style="width:320px"><col style="width:7.5%"><col style="width:7.5%"><col style="width:15%"><col style="width:10%">' + definition.criterios.map(() => '<col style="width:10%">').join('');
   if (thead) thead.innerHTML = bancaTableHeaderHTML();
-  groupResultsCriteria(thead,'Critérios da segunda sessão');
   syncResultsIdColumn();
 }
 

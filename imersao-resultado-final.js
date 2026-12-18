@@ -6,6 +6,13 @@
   const { adminKey, escape:esc, request } = Imersao;
   const { open:showDeliveries } = ImersaoEntregas;
   const resultsKey = 'imersao_2026_results_viewer';
+  const mirror = imersaoResultsShare;
+  if (mirror) {
+    view.classList.add('results-layout');
+    view.querySelector('.page-title').textContent = 'Resultado da Imersão';
+    document.querySelector('#mainTopnav .topnav-brand-meta span:last-child').textContent = 'Imersão · 14 a 18 de dezembro de 2026';
+    refreshButton.textContent = 'Atualizar resultado';
+  }
   const score = new Intl.NumberFormat('pt-BR', { minimumFractionDigits:2, maximumFractionDigits:2 });
   const stageLabels = {
     preparacao:'Banca em preparação',
@@ -20,18 +27,24 @@
   let adminTeams = new Map();
 
   function pointsLabel(points, max) {
-    return `${score.format(points)} <span class="imersao-final-points-limit">/ ${max}</span>`;
+    return mirror ? `<b>${score.format(points)}<small>/ ${max}</small></b>`
+      : `${score.format(points)} <span class="imersao-final-points-limit">/ ${max}</span>`;
   }
 
   function gradeCells(entry, criteria, weighted = true) {
     return criteria.map(({ weight }, index) => {
       const value = entry.scores?.[index];
+      if (mirror) {
+        const points = entry.criterionPoints?.[index];
+        const cell = value == null ? '<span class="imersao-score-dash">—</span>' : !weighted ? `<b>${value}</b>`
+          : `${pointsLabel(points,weight)}<span class="imersao-criterion-bar" aria-hidden="true"><span style="width:${points / weight * 100}%"></span></span>
+            <span class="imersao-score-calculation" title="Média ÷ 4 × máximo do critério">Média ${score.format(value)} de 4</span>`;
+        return `<td class="imersao-criterion"><div class="imersao-score">${cell}</div></td>`;
+      }
       if (value == null) return '<td class="crit-td"><span class="res-faint">—</span></td>';
       if (!weighted) return `<td class="crit-td"><span class="res-criterion-score">${value}</span></td>`;
-      const points = entry.criterionPoints[index];
       return `<td class="crit-td"><div class="res-criterion-result">
-        <span class="res-criterion-score">${pointsLabel(points,weight)}</span>
-        <span class="imersao-criterion-bar" aria-hidden="true"><span style="width:${points / weight * 100}%"></span></span>
+        <span class="res-criterion-score">${pointsLabel(entry.criterionPoints[index],weight)}</span>
         <span class="res-criterion-calc" title="Média ÷ 4 × máximo do critério">Média ${score.format(value)} de 4</span></div></td>`;
     }).join('');
   }
@@ -42,10 +55,9 @@
 
   const portraitCrop = button => button.dataset.finalPortrait.split(',').map(Number);
 
-  function loadPortraits(token, canViewDeliveries) {
+  function loadPortraits(token) {
     if (portraitRequest?.token === token) return portraitRequest.promise;
-    const role = canViewDeliveries ? 'admin' : 'results-viewer';
-    const promise = request('finalist-portraits',token,{ role }).then(async data => {
+    const promise = request('finalist-portraits',token,{ role:'results-viewer' }).then(async data => {
       if (!data.image) return null;
       const image = new Image();
       image.src = `data:image/png;base64,${data.image}`;
@@ -59,26 +71,26 @@
     return promise;
   }
 
-  async function showTeamPhotos(team, token, canViewDeliveries) {
+  async function showTeamPhotos(team, token) {
     if (!photoDialog) {
       photoDialog = document.createElement('dialog');
-      photoDialog.className = 'modal imersao-team-photos';
+      photoDialog.className = 'imersao-team-photos';
       photoDialog.setAttribute('aria-labelledby','imersaoTeamPhotosTitle');
       document.body.append(photoDialog);
     }
-    photoDialog.innerHTML = `<header class="mh"><h2 class="mh-title" id="imersaoTeamPhotosTitle">${esc(team.label || `TRIO ${team.id}`)}</h2>
-      <form method="dialog" class="mh-right"><button type="submit" class="close-btn" aria-label="Fechar fotos" autofocus><i class="ti ti-x" aria-hidden="true"></i></button></form></header>
-      <div class="mb"><div class="imersao-team-gallery">
+    photoDialog.innerHTML = `<header class="imersao-photos-head"><h2 id="imersaoTeamPhotosTitle">${esc(team.label || `TRIO ${team.id}`)}</h2>
+      <form method="dialog"><button type="submit" class="imersao-photos-close" aria-label="Fechar fotos" autofocus><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></form></header>
+      <div class="imersao-team-gallery">
         <ul class="imersao-team-photo-list">${team.members.map(person => {
           const name = resultMember(person);
           const photo = person.portrait ? `<button type="button" class="imersao-portrait-button" data-final-portrait="${esc(person.portrait.join(','))}"
-            aria-label="Ampliar foto de ${name}" hidden><span></span></button>` : '';
+            aria-label="Ampliar foto de ${name}" disabled><span></span></button>` : '<span class="imersao-photo-missing">Foto</span>';
           return `<li>${photo}<span>${name}</span></li>`;
         }).join('')}</ul><p class="imersao-team-photo-status" role="status"></p>
       </div><div class="imersao-team-photo-detail" hidden>
         <button class="btn btn-secondary btn-sm" type="button"><i class="ti ti-arrow-left" aria-hidden="true"></i>Voltar às fotos</button>
         <figure><div class="imersao-portrait-large" role="img"></div><figcaption></figcaption></figure>
-      </div></div>`;
+      </div>`;
     const gallery = photoDialog.querySelector('.imersao-team-gallery');
     const detail = photoDialog.querySelector('.imersao-team-photo-detail');
     const back = detail.querySelector('button');
@@ -90,14 +102,14 @@
     if (!buttons.length) return;
     message.textContent = 'Carregando fotos…';
     try {
-      const sprite = await loadPortraits(token,canViewDeliveries);
-      if (sessionStorage.getItem(canViewDeliveries ? adminKey : resultsKey) !== token || !gallery.isConnected) return;
+      const sprite = await loadPortraits(token);
+      if (sessionStorage.getItem(resultsKey) !== token || !gallery.isConnected) return;
       if (!sprite?.image) throw new Error('Fotos indisponíveis');
       gallery.style.setProperty('--portrait-image',sprite.image);
       detail.style.setProperty('--portrait-image',sprite.image);
       for (const button of buttons) {
         Imersao.portraits.paint(button.firstElementChild,portraitCrop(button),sprite);
-        button.hidden = false;
+        button.disabled = false;
         button.addEventListener('click', () => {
           const name = button.nextElementSibling.textContent;
           caption.textContent = name;
@@ -119,6 +131,28 @@
     }
   }
 
+  function resultsHeader(criteria) {
+    const criterionHeaders = criteria.map(({ label, shortLabel, weight }) => {
+      const text = `<span>${esc(shortLabel || label)}</span><span class="peso">Até ${weight} pts</span>`;
+      return mirror
+        ? `<th scope="col" class="imersao-criterion" title="${esc(label)}"><div class="imersao-header-box imersao-align-end">${text}</div></th>`
+        : `<th scope="col" class="crit" title="${esc(label)}" aria-label="${esc(label)}, até ${weight} pontos"><span class="results-header-label">${esc(shortLabel || label)}</span><span class="peso">Até ${weight} pts</span></th>`;
+    }).join('');
+    if (!mirror) return `<tr>
+      <th scope="col" class="sticky s0 rank-col-head"><span class="results-header-label">Ranking</span></th>
+      <th scope="col" class="sticky s5"><span class="results-header-label">TRIO</span></th>
+      <th scope="col"><span class="results-header-label">Fichas</span></th>
+      <th scope="col" class="s7" style="text-align:center"><span class="results-header-label">Pontuação total</span></th>
+      ${criterionHeaders}</tr>`;
+    return `<tr>
+      <th scope="col" rowspan="2"><div class="imersao-header-box"><span>Ranking</span></div></th>
+      <th scope="col" rowspan="2"><div class="imersao-header-box"><span>TRIO</span></div></th>
+      <th scope="col" rowspan="2"><div class="imersao-header-box imersao-align-end"><span>Fichas</span></div></th>
+      <th scope="col" rowspan="2" class="imersao-total"><div class="imersao-header-box imersao-align-end"><span>Pontuação total</span><span class="peso">Até 100 pts</span></div></th>
+      <th scope="colgroup" colspan="${criteria.length}" class="imersao-group imersao-criterion"><div class="imersao-header-box">Critérios da Imersão</div></th>
+    </tr><tr>${criterionHeaders}</tr>`;
+  }
+
   function results(data, canViewDeliveries) {
     const { status:stage, criteria, teams, reviewerCount, rehearsal, rehearsalTeam, rehearsalReviewers } = data;
     const completed = teams.reduce((sum, team) => sum + team.done, 0);
@@ -126,19 +160,20 @@
     refreshButton.hidden = false;
     const rows = rehearsalTeam ? [...teams, { ...rehearsalTeam, ...rehearsal, reviews:rehearsalReviewers }] : teams;
     adminTeams = new Map(canViewDeliveries ? rows.map(team => [team.id,team]) : []);
-    photoTeams = new Map(teams.map(team => [team.id,team]));
+    photoTeams = new Map(mirror ? teams.map(team => [team.id,team]) : []);
     const tableRows = rows.map(team => {
       const testRow = team.id === rehearsalTeam?.id;
       const id = esc(team.id);
       const label = team.label || `TRIO ${team.id}`;
-      const count = `${team.done} de ${reviewerCount} (${Math.round(100 * team.done / reviewerCount)}%)`;
+      const count = `${team.done} de ${reviewerCount}`;
       const reviews = team.reviews || [];
       const expanded = expandedTeams.has(team.id);
       const reviewerRowsId = testRow ? 'imersaoFinalReviewerRows' : `imersaoFinalReviewerRows-${id}`;
-      const toggle = reviews.length ? `<button type="button" class="nota-progress-btn" data-review-team="${id}" aria-controls="${reviewerRowsId}"
+      const toggleAttrs = reviews.length ? `data-review-team="${id}" aria-controls="${reviewerRowsId}"` : '';
+      const toggle = reviews.length ? `<button type="button" class="imersao-review-toggle" ${toggleAttrs}
         aria-expanded="${expanded}" aria-label="Notas de cada parecerista do ${esc(label)}">
-        <span class="nota-progress-expand" aria-hidden="true">+</span><span class="nota-progress-collapse" aria-hidden="true">−</span></button>` : '';
-      const photos = team.members.some(person => person.portrait)
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>` : '';
+      const photos = mirror && team.members.some(person => person.portrait)
         ? resultActionButton(`Ver fotos do ${label}`, 'ti-camera', `data-team-photos="${id}" aria-haspopup="dialog"`)
         : '';
       const actions = canViewDeliveries ? `<div class="res-name-actions">
@@ -147,43 +182,50 @@
         ${resultActionButton(team.hasVideo ? `Abrir vídeo do ${label}` : `Vídeo pendente do ${label}`, 'ti-player-play',
           `data-deliveries="${id}" data-open-video aria-haspopup="dialog" ${team.hasVideo ? '' : 'disabled'}`)}
       </div>` : '';
-      const reviewerRows = reviews.map(reviewer => `<tr class="sub-row open">
-        <td class="sticky s0"></td>
-        <td class="sticky s5"><span class="imersao-final-reviewer">${esc(reviewer.name)}</span></td>
-        <td class="imersao-review-state ${reviewer.scores ? 'imersao-review-complete' : ''}">${reviewer.scores ? 'Avaliada' : 'Pendente'}</td>
-        <td class="s7">${reviewer.totalPoints == null ? '<span class="res-faint">—</span>' : pointsLabel(reviewer.totalPoints,100)}</td>
-        ${gradeCells(reviewer, criteria, false)}
-      </tr>`).join('');
+      const reviewerRows = reviews.map(reviewer => {
+        const state = reviewer.scores ? 'Avaliada' : 'Pendente';
+        const total = reviewer.totalPoints == null ? '' : pointsLabel(reviewer.totalPoints,100);
+        const cells = gradeCells(reviewer,criteria,false);
+        if (mirror) return `<tr class="imersao-review-row">
+          <td></td><td><span class="imersao-final-reviewer">${esc(reviewer.name)}</span></td>
+          <td class="imersao-review-state imersao-align-end"><span class="${reviewer.scores ? 'imersao-review-complete' : ''}">${state}</span></td>
+          <td class="imersao-total"><div class="imersao-score">${total || '<span class="imersao-score-dash">—</span>'}</div></td>
+          ${cells}</tr>`;
+        return `<tr class="sub-row open"><td class="sticky s0"></td>
+          <td class="sticky s5"><span class="imersao-final-reviewer">${esc(reviewer.name)}</span></td>
+          <td>${state}</td><td class="s7">${total}</td>${cells}</tr>`;
+      }).join('');
+      const reviewBody = reviewerRows ? `<tbody id="${reviewerRowsId}" ${expanded ? '' : 'hidden'}>${reviewerRows}</tbody>` : '';
+      if (mirror) return `<tbody><tr>
+        <td class="imersao-rank">${team.rank ?? '—'}</td>
+        <td><div class="imersao-team-label">${photos}<span>${esc(label)}</span></div></td>
+        <td class="imersao-align-end"><span class="imersao-sheets">${count} (${Math.round(100 * team.done / reviewerCount)}%)${toggle}</span></td>
+        <td class="imersao-total"><div class="imersao-score">${team.totalPoints == null ? '<span class="imersao-score-dash">—</span>' : pointsLabel(team.totalPoints,100)}</div></td>
+        ${gradeCells(team,criteria)}
+      </tr></tbody>${reviewBody}`;
+      const people = team.members.map(person => `<li class="team-member-line">${resultMember(person)}</li>`).join('');
+      const partial = team.totalPoints != null && team.done < reviewerCount;
       return `<tbody><tr${testRow ? ' data-final-test-team' : ''}>
         <td class="sticky s0"><div class="res-rank-line"><span class="res-primary-rank">${team.rank ?? '—'}</span></div></td>
         <td class="sticky s5"><div class="res-leader-head"><div class="res-leader-identity">
-          <div class="res-leader-name">${esc(label)}${photos}${team.proposed ? ' <span class="badge b-pend">Em revisão</span>' : ''}</div>
-          ${team.members.length ? '' : '<div class="team-members team-member-line">Aguardando composição</div>'}
+          <div class="res-leader-name">${esc(label)}${team.proposed ? ' <span class="badge b-pend">Em revisão</span>' : ''}</div>
+          ${people ? `<ul class="team-members imersao-final-members">${people}</ul>` : '<div class="team-members team-member-line">Aguardando composição</div>'}
         </div>${actions}</div></td>
-        <td><div class="imersao-final-progress">${count}${toggle}</div></td>
-        <td class="s7"><div class="nota-cell"><div class="nota-main">${team.totalPoints == null ? '<span class="res-faint">—</span>' : pointsLabel(team.totalPoints,100)}</div></div></td>
+        <td>${count}<div class="imersao-final-progress">${resultReviewerProgressHTML(team.done,reviewerCount,`${count} fichas concluídas`,toggleAttrs,expanded)}</div></td>
+        <td class="s7"><div class="nota-cell"><div class="nota-main">${team.totalPoints == null ? '<span class="res-faint">—</span>' : pointsLabel(team.totalPoints,100)}</div>
+          ${partial ? '<span class="imersao-final-partial">Pontuação parcial</span>' : ''}</div></td>
         ${gradeCells(team, criteria)}
-      </tr></tbody>${reviewerRows ? `<tbody id="${reviewerRowsId}" ${expanded ? '' : 'hidden'}>${reviewerRows}</tbody>` : ''}`;
+      </tr></tbody>${reviewBody}`;
     }).join('');
     const scrollLeft = content.querySelector('.tbl-scroll')?.scrollLeft || 0;
     content.classList.add('tbl-card');
     content.innerHTML = `
       <div class="tbl-scroll" tabindex="0" role="region" aria-label="Tabela da banca final">
-        <table class="results-table">
-          <colgroup><col style="width:6%"><col style="width:20%"><col style="width:10%"><col style="width:11%">
-            <col span="${criteria.length}" style="width:${53 / criteria.length}%">
-          </colgroup>
-          <thead><tr>
-            <th scope="col" class="sticky s0 rank-col-head" rowspan="2"><span class="results-header-label">Ranking</span></th>
-            <th scope="col" class="sticky s5" rowspan="2"><span class="results-header-label">TRIO</span></th>
-            <th scope="col" class="imersao-sheets-col" rowspan="2"><span class="results-header-label">Fichas</span></th>
-            <th scope="col" class="s7" rowspan="2"><span class="results-header-label">Pontuação total</span><span class="peso">Até 100 pts</span></th>
-            <th scope="colgroup" colspan="${criteria.length}" class="results-criteria-group">Critérios da Imersão</th>
-          </tr><tr>
-            ${criteria.map(({ label, shortLabel, weight }) => `<th scope="col" class="crit" title="${esc(label)}" aria-label="${esc(label)}, até ${weight} pontos">
-              <span class="results-header-label">${esc(shortLabel || label)}</span><span class="peso">Até ${weight} pts</span>
-            </th>`).join('')}
-          </tr></thead>
+        ${mirror ? '' : '<div class="results-criteria-floating-label"><span>Critérios da Imersão</span></div>'}
+        <table class="${mirror ? 'imersao-mirror-table' : 'results-table'}">
+          <colgroup>${(mirror ? [6,20,10,11] : [5.5,24.5,10,10]).map(width => `<col style="width:${width}%">`).join('')}
+            <col span="${criteria.length}" style="width:${mirror ? 53 / criteria.length : 10}%"></colgroup>
+          <thead>${resultsHeader(criteria)}</thead>
           ${tableRows}
         </table>
       </div>`;
@@ -222,7 +264,7 @@
     if (refreshButton.hidden) status.textContent = 'Carregando a apuração…';
     refreshButton.disabled = true;
     try {
-      if (!photoTeams.size) void loadPortraits(token,Boolean(adminToken)).catch(() => {});
+      if (mirror && !photoTeams.size) void loadPortraits(token).catch(() => {});
       results(await request(adminToken ? 'admin-final-results' : 'final-results', token), Boolean(adminToken));
     } catch (error) {
       if (error.status === 401) {
@@ -262,10 +304,9 @@
   view.addEventListener('click', async event => {
     const photos = event.target.closest('button[data-team-photos]');
     if (photos) {
-      const adminToken = !imersaoResultsShare && sessionStorage.getItem(adminKey);
-      const token = adminToken || sessionStorage.getItem(resultsKey);
+      const token = sessionStorage.getItem(resultsKey);
       const team = photoTeams.get(photos.dataset.teamPhotos);
-      if (token && team) return showTeamPhotos(team,token,Boolean(adminToken));
+      if (token && team) return showTeamPhotos(team,token);
     }
     const deliveries = event.target.closest('button[data-deliveries]');
     if (deliveries) {

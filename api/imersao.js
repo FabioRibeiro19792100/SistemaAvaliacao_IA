@@ -438,13 +438,11 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
       };
     }));
     return { status:state.status, criteria, reviewerCount:reviewerIds.length,
-      teams:teams.map(team => ({
-        ...team, reviews:includeDraft ? team.reviews : team.reviews.map(({ name,scores,totalPoints }) => ({ name,scores,totalPoints })),
-        members:team.members.map(member => {
-          const { id,name } = member;
+      teams:includeDraft ? teams : teams.map(team => ({
+        ...team, reviews:team.reviews.map(({ name,scores,totalPoints }) => ({ name,scores,totalPoints })),
+        members:team.members.map(({ id,name }) => {
           const portrait = finalistPortraits.get(id);
-          const identity = includeDraft ? member : { name };
-          return portrait ? { ...identity,portrait } : identity;
+          return portrait ? { name,portrait } : { name };
         }),
       })),
     };

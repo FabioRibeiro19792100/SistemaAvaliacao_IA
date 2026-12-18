@@ -766,8 +766,6 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   const resultWithPortrait = await call('final-results',newFinalViewer);
   const resultMember = resultWithPortrait.teams.find(team => team.id === '1').members[0];
   assert.deepEqual(resultMember,{ name:roster[0].lider, portrait:[195,200,182] });
-  const adminWithPortrait = await call('admin-final-results',admin());
-  assert.deepEqual(adminWithPortrait.teams.find(team => team.id === '1').members[0].portrait,resultMember.portrait);
   const resultPortraits = await call('finalist-portraits', { role:'results-viewer', ...newFinalViewer });
   assert.ok(!('crops' in resultPortraits));
   assert.deepEqual(Buffer.from(resultPortraits.image,'base64'),portraitFixture);
