@@ -59,10 +59,11 @@
   const nextButton = document.getElementById('btnProximaPendente');
   const resultsButton = document.getElementById('imersaoReviewerResults');
   const resultsLink = resultsButton.querySelector('a');
-  const resultsLock = resultsButton.querySelector('details');
+  const resultsLock = resultsLink.querySelector('i');
   if (preview && !rehearsal) {
-    document.getElementById('imersaoResultsReleaseHint').textContent =
-      'Prévia do botão. No link individual, o resultado abre quando todos os pareceristas concluírem as avaliações dos cinco TRIOS.';
+    const url = new URL(resultsLink.href);
+    url.searchParams.set('previa','1');
+    resultsLink.href = url.href;
   }
   const resultsDialog = document.getElementById('imersaoReviewerResultsDialog');
   const resultsContent = resultsDialog.querySelector('.imersao-reviewer-results-content');
@@ -71,7 +72,7 @@
     resultsLink.addEventListener('click', event => {
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       event.preventDefault();
-      if (resultsButton.hidden || resultsLink.hidden || resultsDialog.open) return;
+      if (resultsButton.hidden || resultsDialog.open) return;
       const frame = document.createElement('iframe');
       frame.title = 'Tabela de resultados da Imersão';
       frame.src = resultsLink.href;
@@ -89,7 +90,7 @@
     });
     resultsDialog.addEventListener('close', () => {
       resultsContent.replaceChildren();
-      if (!resultsButton.hidden && !resultsLink.hidden) resultsLink.focus({ preventScroll:true });
+      if (!resultsButton.hidden) resultsLink.focus({ preventScroll:true });
     });
   }
   nextButton.removeAttribute('onclick');
@@ -180,11 +181,11 @@
 
   function deliveryAnswers(video) {
     const pending = '<p class="imersao-pending">Aguardando resposta</p>';
-    return `<section><h4>Ferramentas de IA</h4>
+    return `<section><h4>Escolhas criativas</h4>${video.choices ? `<p>${esc(video.choices)}</p>` : pending}</section>
+      <section><h4>Ferramentas de IA</h4>
       ${video.toolUses?.length ? `<dl class="imersao-tool-uses">${video.toolUses.map(entry =>
         `<div><dt>${esc(entry.name)}</dt><dd>${esc(entry.use)}</dd></div>`).join('')}</dl>` :
-        video.tools ? `<p>${esc(video.tools)}</p>` : pending}</section>
-      <section><h4>Escolhas criativas</h4>${video.choices ? `<p>${esc(video.choices)}</p>` : pending}</section>`;
+        video.tools ? `<p>${esc(video.tools)}</p>` : pending}</section>`;
   }
 
   function loadYouTubeApi() {
@@ -486,7 +487,7 @@
     const reviewerPreview = preview && !rehearsal && Boolean(current?.name);
     const resultsAvailable = officialReviewer && Boolean(current.resultsAvailable);
     resultsButton.hidden = !officialReviewer && !reviewerPreview;
-    resultsLink.hidden = !resultsAvailable;
+    resultsLink.classList.toggle('is-preview',!resultsAvailable);
     resultsLock.hidden = resultsAvailable;
     const assignments = rehearsal ? teams : teams.filter(item => item.id !== 'mastertech');
     const completed = assignments.filter(item => item.sheet).length;

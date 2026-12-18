@@ -255,15 +255,10 @@ body:has(#view-avaliacao.imersao-reviewer.active),.imersao-portrait-dialog{
 #view-avaliacao.imersao-reviewer.reviewer-direct-mode .fila .prog{height:auto;min-height:var(--review-support-height);align-items:flex-start;padding:10px var(--review-inset) 0;color:var(--review-secondary);font-size:14px;font-weight:400;line-height:21px}
 #view-avaliacao.imersao-reviewer.reviewer-direct-mode .fila .reviewer-queue-item{min-height:46px}
 #view-avaliacao.imersao-reviewer.reviewer-direct-mode .fila .reviewer-queue-item.active:not(.completed){border-left-color:var(--review-key);background:#ece6fe;color:var(--review-ink)}
-.imersao-reviewer-results{flex:none;padding:12px var(--review-inset) 0;border-top:var(--review-divider)}
-#view-avaliacao .fila:has(.imersao-reviewer-results:not([hidden])) .reviewer-queue-list{flex:0 1 auto;min-height:0}
-.imersao-reviewer-results :is(a,summary){display:flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:7px 8px;border:1px solid var(--review-secondary);font:600 13px/1.25 "IBM Plex Sans",system-ui,sans-serif;text-align:center;cursor:pointer}
-.imersao-reviewer-results a{border-color:var(--review-key);background:var(--review-key);color:#fff;text-decoration:none}
-.imersao-reviewer-results summary{color:var(--review-secondary);background:var(--review-assessment-bg);list-style:none}
-.imersao-reviewer-results summary::-webkit-details-marker{display:none}
-.imersao-reviewer-results :is(a,details)[hidden],.imersao-reviewer-results p{display:none}
-.imersao-reviewer-results p{margin:8px 0 0;color:var(--review-secondary);font-size:12px;line-height:1.4}
-.imersao-reviewer-results details:not([hidden]):is([open],:hover,:focus-within)+p{display:block}
+.imersao-reviewer-results{flex:none;padding:10px var(--review-inset) 8px;border-top:var(--review-divider)}
+.imersao-reviewer-results-link{display:flex;align-items:center;justify-content:center;gap:6px;min-height:48px;padding:7px 8px;border:1px solid var(--review-key);background:var(--review-key);color:#fff;text-decoration:none;font:600 13px/1.25 "IBM Plex Sans",system-ui,sans-serif;text-align:center;cursor:pointer}
+.imersao-reviewer-results-link.is-preview{border-color:var(--review-secondary);color:var(--review-secondary);background:var(--review-assessment-bg)}
+.imersao-reviewer-results-link i[hidden]{display:none}
 .imersao-reviewer-results-dialog {
   inset: 0;
   width: 95vw;
@@ -326,6 +321,7 @@ body:has(#view-avaliacao.imersao-reviewer.active) #footerBar :is(#btnSalvarAvali
 #view-avaliacao.imersao-reviewer .escala input:focus-visible + label{outline:2px solid #5A34CA!important;outline-offset:2px;box-shadow:inset 0 0 0 2px #fff;z-index:2}
 #view-avaliacao.imersao-reviewer #imersaoGradeForm .parecer-box label{display:block;margin-bottom:6px;color:#4C3A65;font-size:13px;font-weight:700}
 @media(width > 900px){
+  #view-avaliacao.imersao-reviewer.reviewer-direct-mode .fila:has(> .imersao-reviewer-results:not([hidden])){padding-bottom:0}
   .imersao-team-evidence{gap:var(--review-support-height)}
   .imersao-mission:first-child>header{align-items:start}
   .imersao-mission:first-child>header>:is(.imersao-media-action,.imersao-media-pending){align-self:center}

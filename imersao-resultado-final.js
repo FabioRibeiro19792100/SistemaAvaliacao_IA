@@ -6,7 +6,9 @@
   const { adminKey, escape:esc, request } = Imersao;
   const { open:showDeliveries } = ImersaoEntregas;
   const mirror = imersaoResultsShare;
-  const fromReviewer = mirror && new URLSearchParams(location.search).get('origem') === 'parecerista';
+  const params = new URLSearchParams(location.search);
+  const fromReviewer = mirror && params.get('origem') === 'parecerista';
+  const previewOnly = fromReviewer && params.get('previa') === '1';
   const embedded = fromReviewer && window.parent !== window;
   const resultsKey = fromReviewer ? 'imersao_2026_reviewer' : 'imersao_2026_results_viewer';
   if (mirror) {
@@ -163,7 +165,7 @@
 
   function resultsHeader(criteria) {
     const criterionHeaders = criteria.map(({ label, shortLabel, weight }) => {
-      const text = `<span>${esc(shortLabel || label)}</span><span class="peso">Até ${weight} pts</span>`;
+      const text = `<span>${esc(shortLabel || label)}</span>${weight == null ? '' : `<span class="peso">Até ${weight} pts</span>`}`;
       return mirror
         ? `<th scope="col" class="cr" title="${esc(label)}"><div class="h r">${text}</div></th>`
         : `<th scope="col" class="crit" title="${esc(label)}" aria-label="${esc(label)}, até ${weight} pontos"><span class="results-header-label">${esc(shortLabel || label)}</span><span class="peso">Até ${weight} pts</span></th>`;
@@ -181,6 +183,31 @@
       <th scope="col" rowspan="2" class="tot"><div class="h r"><span>Pontuação total</span><span class="peso">Até 100 pts</span></div></th>
       <th scope="colgroup" colspan="${criteria.length}" class="grp cr"><div class="h">Critérios da Imersão</div></th>
     </tr><tr>${criterionHeaders}</tr>`;
+  }
+
+  function resultColumns(criteriaCount) {
+    return `<colgroup>${(mirror ? [6,20,10,11] : [5.5,24.5,10,10]).map(width => `<col style="width:${width}%">`).join('')}
+      <col span="${criteriaCount}" style="width:${mirror ? 53 / criteriaCount : 10}%"></colgroup>`;
+  }
+
+  function showResultsPreview() {
+    if (content.querySelector('.results-locked-preview')) return;
+    renderedResults = undefined;
+    photoTeams.clear();
+    photoDialog?.close();
+    photoDialog?.replaceChildren();
+    status.textContent = 'O ranking e as notas aparecem aqui quando todos os pareceristas concluírem as avaliações dos cinco TRIOS.';
+    refreshButton.hidden = true;
+    const criteria = Array.from({ length:5 }, (_, index) => ({ label:`Critério ${index + 1}` }));
+    const rows = `<tr>
+      <td><span></span></td><td><span></span><span></span></td><td><span></span></td>
+      <td class="tot"><span></span><span></span></td>
+      ${'<td class="cr"><span></span><span></span></td>'.repeat(criteria.length)}
+    </tr>`.repeat(5);
+    content.classList.add('tbl-card');
+    content.innerHTML = `<div class="tbl-scroll res results-locked-preview" tabindex="0" role="region" aria-label="Prévia da tabela da banca">
+      <table>${resultColumns(criteria.length)}<thead>${resultsHeader(criteria)}</thead><tbody aria-hidden="true">${rows}</tbody></table>
+    </div>`;
   }
 
   function results(data, canViewDeliveries) {
@@ -258,8 +285,7 @@
       <div class="tbl-scroll${mirror ? ' res' : ''}" tabindex="0" role="region" aria-label="Tabela da banca final">
         ${mirror ? '' : '<div class="results-criteria-floating-label"><span>Critérios da Imersão</span></div>'}
         <table${mirror ? '' : ' class="results-table"'}>
-          <colgroup>${(mirror ? [6,20,10,11] : [5.5,24.5,10,10]).map(width => `<col style="width:${width}%">`).join('')}
-            <col span="${criteria.length}" style="width:${mirror ? 53 / criteria.length : 10}%"></colgroup>
+          ${resultColumns(criteria.length)}
           <thead>${resultsHeader(criteria)}</thead>
           ${tableRows}
         </table>
@@ -295,6 +321,7 @@
   }
 
   async function load() {
+    if (previewOnly) return showResultsPreview();
     if (pending) return;
     const adminToken = !imersaoResultsShare && sessionStorage.getItem(adminKey);
     const token = adminToken || sessionStorage.getItem(resultsKey);
@@ -303,7 +330,7 @@
       return;
     }
     pending = true;
-    if (renderedResults == null) status.textContent = 'Carregando a apuração…';
+    if (renderedResults == null && !content.querySelector('.results-locked-preview')) status.textContent = 'Carregando a apuração…';
     refreshButton.disabled = true;
     try {
       if (mirror && !fromReviewer && !photoTeams.size) void loadPortraits(token).catch(() => {});
@@ -320,7 +347,7 @@
         sessionStorage.removeItem(adminToken ? adminKey : resultsKey);
         login(error.message);
       } else if (fromReviewer && error.status === 403) {
-        login(error.message);
+        showResultsPreview();
       } else if (renderedResults == null) {
         status.textContent = error.message;
         refreshButton.hidden = true;
@@ -402,7 +429,7 @@
     if (hasSession && !document.hidden && !photoDialog?.open && view.classList.contains('active')) load();
   }
   window.addEventListener('focus',refreshVisibleResults);
-  if (mirror) {
+  if (mirror && !previewOnly) {
     document.addEventListener('visibilitychange',refreshVisibleResults);
     setInterval(refreshVisibleResults,15_000);
   }

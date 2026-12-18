@@ -82,6 +82,18 @@
 
 #view-resultado-final.results-layout .tbl-scroll {overflow: auto}
 
+#view-resultado-final.results-layout .results-locked-preview tbody {filter: blur(3px)}
+#view-resultado-final.results-layout .results-locked-preview td span {
+  display: block;
+  width: 44%;
+  height: 10px;
+  margin: 8px 0;
+  border-radius: 3px;
+  background: #a89bc9;
+}
+#view-resultado-final.results-layout .results-locked-preview td span + span {width: 75%; height: 5px}
+#view-resultado-final.results-layout .results-locked-preview :is(.tot,.cr) span {margin-inline-start: auto}
+
 /* Table rules from the approved results mockup, scoped to the shared mirror. */
 #view-resultado-final.results-layout .res table {
   border-collapse: separate;
