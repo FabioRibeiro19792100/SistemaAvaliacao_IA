@@ -213,7 +213,9 @@
   function results(data, canViewDeliveries) {
     const { status:stage, criteria, teams, reviewerCount, rehearsal, rehearsalTeam, rehearsalReviewers } = data;
     const completed = teams.reduce((sum, team) => sum + team.done, 0);
-    status.textContent = `${stageLabels[stage]} · ${completed} de ${teams.length * reviewerCount} ${mirror ? 'avaliações' : 'fichas'} concluídas`;
+    const total = teams.length * reviewerCount;
+    const label = mirror && stage === 'aberta' && total > 0 && completed === total ? 'Resultado disponível' : stageLabels[stage];
+    status.textContent = `${label} · ${completed} de ${total} ${mirror ? 'avaliações' : 'fichas'} concluídas`;
     refreshButton.hidden = mirror;
     const rows = rehearsalTeam ? [...teams, { ...rehearsalTeam, ...rehearsal, reviews:rehearsalReviewers }] : teams;
     adminTeams = new Map(canViewDeliveries ? rows.map(team => [team.id,team]) : []);

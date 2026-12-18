@@ -60,6 +60,9 @@
   const resultsButton = document.getElementById('imersaoReviewerResults');
   const resultsLink = resultsButton.querySelector('a');
   const resultsLock = resultsLink.querySelector('i');
+  const simulateNotice = resultsButton.querySelector('.imersao-reviewer-results-simulate');
+  const completionDialog = document.getElementById('imersaoReviewerCompletion');
+  const supportsCompletionNotice = typeof completionDialog.showModal === 'function';
   if (preview && !rehearsal) {
     const url = new URL(resultsLink.href);
     url.searchParams.set('previa','1');
@@ -67,6 +70,15 @@
   }
   const resultsDialog = document.getElementById('imersaoReviewerResultsDialog');
   const resultsContent = resultsDialog.querySelector('.imersao-reviewer-results-content');
+  if (supportsCompletionNotice) {
+    simulateNotice.addEventListener('click', () => {
+      completionDialog.returnValue = '';
+      completionDialog.showModal();
+    });
+    completionDialog.addEventListener('close', () => {
+      if (completionDialog.returnValue === 'results' && !resultsButton.hidden) resultsLink.click();
+    });
+  }
   if (typeof resultsDialog.showModal === 'function') {
     resultsLink.setAttribute('aria-haspopup','dialog');
     resultsLink.addEventListener('click', event => {
@@ -104,6 +116,8 @@
   let currentTeam = rehearsal ? 'mastertech' : '1';
   let refreshTask;
   let saving = false;
+  const completionNoticeKey = `${tokenKey}:results-notice:${token?.split('.')[1] || ''}`;
+  let completionNotified = Boolean(readAccess(completionNoticeKey));
   const expandedDeliveries = new Set();
   const draftKey = `${tokenKey}:draft:${token?.split('.')[1] || ''}:${search.get('parecerista') || ''}`;
   let drafts = {};
@@ -487,6 +501,7 @@
     const reviewerPreview = preview && !rehearsal && Boolean(current?.name);
     const resultsAvailable = reviewerPreview || (officialReviewer && Boolean(current.resultsAvailable));
     resultsButton.hidden = !officialReviewer && !reviewerPreview;
+    simulateNotice.hidden = !reviewerPreview || !supportsCompletionNotice;
     resultsLink.classList.toggle('is-preview',!resultsAvailable);
     resultsLock.hidden = resultsAvailable;
     const assignments = rehearsal ? teams : teams.filter(item => item.id !== 'mastertech');
@@ -575,6 +590,15 @@
     return refreshTask;
   }
 
+  function showCompletionNotice() {
+    if (!supportsCompletionNotice || preview || observer || completionNotified || saving || document.hidden ||
+        current?.role !== 'reviewer' || !current.resultsAvailable || document.querySelector('dialog[open]')) return;
+    completionDialog.returnValue = '';
+    completionDialog.showModal();
+    completionNotified = true;
+    rememberAccess(completionNoticeKey,'1');
+  }
+
   async function loadReviewer() {
     const previous = current;
     if (token) {
@@ -619,6 +643,7 @@
       }
     }
     if (!previous || !current || JSON.stringify(previous) !== JSON.stringify(current)) reviewerPage();
+    showCompletionNotice();
   }
 
   app.addEventListener('input', event => {
@@ -697,6 +722,7 @@
       if (activeForm) activeForm.inert = false;
       saveButton.disabled = !activeForm || activeForm.dataset.locked === 'true';
       nextButton.disabled = !current?.teams.some(item => !item.sheet && item.id !== currentTeam);
+      showCompletionNotice();
     }
     if (reload) await refresh().catch(error => notify(error.message));
   });

@@ -25,15 +25,15 @@
 <script src="./vendor/xlsx.full.min.js"></script>
 <script src="./vendor/jszip.min.js"></script>
 <script src="./vendor/supabase.js"></script>
-<link rel="stylesheet" href="./imersao-integracao.css?v=20261218.9">
+<link rel="stylesheet" href="./imersao-integracao.css?v=20261218.10">
 <link rel="stylesheet" href="./admin-access.css?v=20261213.2">
 <link rel="stylesheet" href="./imersao-entregas.css?v=20261213.2">
 <script defer src="./imersao-drive.js"></script>
 <script defer src="./imersao-client.js?v=20261218.1"></script>
 <script defer src="./imersao-youtube.js"></script>
-<script defer src="./imersao.js?v=20261218.6"></script>
+<script defer src="./imersao.js?v=20261218.7"></script>
 <script defer src="./imersao-entregas.js?v=20261217.1"></script>
-<script defer src="./imersao-resultado-final.js?v=20261218.19"></script>
+<script defer src="./imersao-resultado-final.js?v=20261218.20"></script>
 <style>
 /* ══════════════════════════════════════════════
    TEMAS — CSS CUSTOM PROPERTIES
@@ -5878,6 +5878,7 @@ body:has(#view-avaliacao.reviewer-direct-mode.active) #btnProximaPendente{displa
         <div class="reviewer-queue-progress prog" id="reviewerQueueProgress"></div>
         <div class="reviewer-queue-list" id="reviewerQueueList"></div>
         <div class="imersao-reviewer-results" id="imersaoReviewerResults" hidden>
+          <button class="imersao-reviewer-results-simulate" type="button" aria-haspopup="dialog" hidden>Simular aviso da banca</button>
           <a class="imersao-reviewer-results-link" href="./avaliacao.html?etapa=resultado-final&amp;consulta=1&amp;origem=parecerista"><i class="ti ti-lock" aria-hidden="true" hidden></i> Ver resultado da banca</a>
         </div>
       </nav>
@@ -5929,6 +5930,14 @@ body:has(#view-avaliacao.reviewer-direct-mode.active) #btnProximaPendente{displa
   </div>
 
 </div>
+<dialog class="imersao-reviewer-completion" id="imersaoReviewerCompletion" aria-labelledby="imersaoReviewerCompletionTitle" aria-describedby="imersaoReviewerCompletionMessage">
+  <form method="dialog">
+    <button class="imersao-media-action imersao-reviewer-completion-close" type="submit" value="dismiss" aria-label="Fechar aviso">×</button>
+    <h2 id="imersaoReviewerCompletionTitle">Avaliações da banca concluídas</h2>
+    <p id="imersaoReviewerCompletionMessage">Todos os pareceristas registraram suas avaliações. O resultado da Imersão está disponível.</p>
+    <button class="imersao-media-action imersao-reviewer-completion-open" type="submit" value="results" autofocus>Ver resultado da Imersão</button>
+  </form>
+</dialog>
 <dialog class="imersao-reviewer-results-dialog" id="imersaoReviewerResultsDialog" aria-labelledby="imersaoReviewerResultsTitle">
   <header>
     <h2 id="imersaoReviewerResultsTitle">Resultado da banca</h2>

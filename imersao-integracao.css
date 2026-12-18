@@ -259,6 +259,27 @@ body:has(#view-avaliacao.imersao-reviewer.active),.imersao-portrait-dialog{
 .imersao-reviewer-results-link{display:flex;align-items:center;justify-content:center;gap:6px;min-height:48px;padding:7px 8px;border:1px solid var(--review-key);background:var(--review-key);color:#fff;text-decoration:none;font:600 13px/1.25 "IBM Plex Sans",system-ui,sans-serif;text-align:center;cursor:pointer}
 .imersao-reviewer-results-link.is-preview{border-color:var(--review-secondary);color:var(--review-secondary);background:var(--review-assessment-bg)}
 .imersao-reviewer-results-link i[hidden]{display:none}
+#view-avaliacao.imersao-reviewer .imersao-reviewer-results-simulate:not([hidden]){
+  justify-content:center;min-height:32px;margin-bottom:4px;padding:4px 8px;border:0;color:var(--review-key);font-size:13px;text-decoration:underline;
+}
+#view-avaliacao.imersao-reviewer .imersao-reviewer-results-simulate[hidden]{display:none}
+.imersao-reviewer-completion {
+  inset: 0;
+  width: min(440px, calc(100% - 32px));
+  margin: auto;
+  padding: 0;
+  border: 0;
+  border-top: 4px solid var(--review-key);
+  background: var(--review-paper);
+  color: var(--review-ink);
+  font-family: "IBM Plex Sans", system-ui, sans-serif;
+}
+.imersao-reviewer-completion::backdrop {background: rgba(21, 12, 39, .54)}
+.imersao-reviewer-completion form {position: relative; display: grid; gap: 12px; padding: 24px}
+.imersao-reviewer-completion h2 {padding-right: 42px; font-size: 22px; line-height: 1.2; font-weight: 600}
+.imersao-reviewer-completion p {margin: 0; color: var(--review-secondary); font-size: 15px; line-height: 1.45}
+.imersao-reviewer-completion .imersao-reviewer-completion-close {position: absolute; top: 12px; right: 12px; width: 40px; height: 40px; font-size: 22px}
+.imersao-reviewer-completion .imersao-reviewer-completion-open {min-height: 44px; margin-top: 4px; border-color: var(--review-key); background: var(--review-key); color: #fff}
 .imersao-reviewer-results-dialog {
   inset: 0;
   width: 95vw;
