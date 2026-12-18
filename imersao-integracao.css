@@ -12,8 +12,8 @@
 #view-avaliacao.imersao-reviewer .imersao-member-list button:focus-visible{outline:2px solid #6A48F0;outline-offset:0}
 #view-avaliacao.imersao-reviewer .imersao-member-list .has-portrait{display:flex;align-items:center;gap:4px;padding-inline:var(--review-inset) 12px}
 #view-avaliacao.imersao-reviewer.reviewer-direct-mode .has-portrait .imersao-member-name{flex:1;padding:6px 4px}
-#view-avaliacao.imersao-reviewer.reviewer-direct-mode .imersao-portrait-button[hidden],.imersao-member-drawer .imersao-portrait-button[hidden],#view-resultado-final .imersao-portrait-button[hidden]{display:none}
-#view-avaliacao.imersao-reviewer.reviewer-direct-mode .imersao-portrait-button:not([hidden]),.imersao-member-drawer .imersao-portrait-button:not([hidden]),#view-resultado-final .imersao-portrait-button:not([hidden]){display:grid;place-items:center;flex:none;width:max(44px,var(--portrait-size,36px));height:max(44px,var(--portrait-size,36px));padding:0;border:0;background:transparent;border-radius:50%;cursor:zoom-in}
+#view-avaliacao.imersao-reviewer.reviewer-direct-mode .imersao-portrait-button[hidden],.imersao-member-drawer .imersao-portrait-button[hidden],.imersao-team-photos .imersao-portrait-button[hidden]{display:none}
+#view-avaliacao.imersao-reviewer.reviewer-direct-mode .imersao-portrait-button:not([hidden]),.imersao-member-drawer .imersao-portrait-button:not([hidden]),.imersao-team-photos .imersao-portrait-button:not([hidden]){display:grid;place-items:center;flex:none;width:max(44px,var(--portrait-size,36px));height:max(44px,var(--portrait-size,36px));padding:0;border:0;background:transparent;border-radius:50%;cursor:zoom-in}
 .imersao-portrait-button span,.imersao-portrait-large{display:block;aspect-ratio:1;border-radius:50%;background-image:var(--portrait-image);background-repeat:no-repeat}
 .imersao-portrait-button span{width:var(--portrait-size,36px)}
 .imersao-portrait-button:hover span{box-shadow:0 0 0 2px var(--review-key,#6644eb)}
@@ -88,9 +88,8 @@
 #view-resultado-final .res-leader-name{font-weight:600}
 #view-resultado-final .imersao-final-members{margin:4px 0 0;padding:0;list-style:none}
 #view-resultado-final .team-member-line{color:#4B5563;white-space:normal;overflow-wrap:anywhere}
-#view-resultado-final .team-member-line.has-portrait{display:flex;align-items:center;gap:5px}
-#view-resultado-final .imersao-portrait-button{--portrait-size:32px}
-#view-resultado-final .imersao-portrait-button:focus-visible{outline:2px solid #6644eb;outline-offset:0}
+#view-resultado-final .res-leader-name:has([data-team-photos]){display:flex;align-items:center;gap:8px}
+#view-resultado-final [data-team-photos]{flex:none;margin:0}
 #view-resultado-final .imersao-final-reviewer{color:#455366;font-size:12px;font-weight:600}
 #view-resultado-final .imersao-final-progress{display:flex;align-items:center;gap:6px;margin-top:4px}
 #view-resultado-final .imersao-final-partial{font-size:11px;color:#596474}
@@ -163,6 +162,13 @@
 .imersao-delivery-dialog::backdrop{background:rgba(21,12,39,.54)}
 .imersao-delivery-dialog.imersao-portrait-dialog{width:min(calc(100% - 32px),420px)}
 .imersao-portrait-large{width:min(270px,calc(100% - 40px),65dvh);margin:24px auto}
+.imersao-delivery-dialog.imersao-team-photos{width:min(calc(100% - 32px),640px)}
+.imersao-team-photo-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:20px;margin:0;padding:24px;list-style:none}
+.imersao-team-photo-list li{display:grid;justify-items:center;align-content:start;gap:10px;text-align:center;font-weight:600;overflow-wrap:anywhere}
+.imersao-team-photos .imersao-portrait-button{--portrait-size:112px}
+.imersao-team-photos .imersao-portrait-button:focus-visible{outline:2px solid var(--review-key);outline-offset:2px}
+.imersao-team-photo-status{margin:0 24px 24px;color:var(--review-secondary)}
+.imersao-team-photo-status:empty{display:none}
 .imersao-delivery-head{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 18px;background:#fff;border-bottom:1px solid #E6E2F2}
 .imersao-delivery-head h2{margin:0;font-size:19px;line-height:1.25}
 .imersao-delivery-dialog .imersao-delivery-head{padding:16px 24px;background:var(--review-paper);border-bottom:var(--review-divider)}

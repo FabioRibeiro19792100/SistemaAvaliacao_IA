@@ -15,6 +15,8 @@
   let pending = false;
   let portraits;
   let portraitRequest;
+  let photoDialog;
+  let photoTeams = new Map();
   const expandedTeams = new Set();
   let adminTeams = new Map();
 
@@ -34,38 +36,60 @@
   }
 
   function resultMember(person) {
-    const name = esc(contactReportTitleCase(person.name).replace(/\s+/g,' '));
-    const photo = imersaoResultsShare && person.portrait
-      ? `<button type="button" class="imersao-portrait-button" data-final-portrait="${esc(person.portrait.join(','))}"
-          data-portrait-name="${name}" aria-label="Ampliar foto de ${name}" aria-haspopup="dialog" hidden><span></span></button>`
-      : '';
-    return `<li class="team-member-line">${photo}<span>${name}</span></li>`;
+    return esc(contactReportTitleCase(person.name).replace(/\s+/g,' '));
   }
 
   const portraitCrop = button => button.dataset.finalPortrait.split(',').map(Number);
 
-  function renderPortraits() {
-    if (!portraits?.image) return;
-    content.style.setProperty('--portrait-image',portraits.image);
-    for (const button of content.querySelectorAll('[data-final-portrait]')) {
-      Imersao.portraits.paint(button.firstElementChild,portraitCrop(button),portraits);
-      button.parentElement.classList.add('has-portrait');
-      button.hidden = false;
-    }
-  }
-
   function loadPortraits(token) {
-    if (!imersaoResultsShare || !content.querySelector('[data-final-portrait]')) return;
-    if (portraits) return renderPortraits();
-    if (portraitRequest) return;
-    portraitRequest = request('finalist-portraits',token,{ role:'results-viewer' })
+    if (portraits) return portraits;
+    portraitRequest ??= request('finalist-portraits',token,{ role:'results-viewer' })
       .then(data => {
         if (sessionStorage.getItem(resultsKey) !== token) return;
         portraits = { ...data, image:data.image ? `url("data:image/png;base64,${data.image}")` : '' };
-        renderPortraits();
+        return portraits;
       })
-      .catch(() => { /* Results remain available if the portraits cannot load. */ })
       .finally(() => { portraitRequest = undefined; });
+    return portraitRequest;
+  }
+
+  async function showTeamPhotos(team, token) {
+    if (!photoDialog) {
+      photoDialog = document.createElement('dialog');
+      photoDialog.className = 'imersao-delivery-dialog imersao-team-photos';
+      photoDialog.setAttribute('aria-labelledby','imersaoTeamPhotosTitle');
+      document.body.append(photoDialog);
+      photoDialog.addEventListener('click', event => {
+        const portrait = event.target.closest('[data-final-portrait]');
+        if (portrait && portraits?.image) Imersao.portraits.show(portrait.dataset.portraitName,portraitCrop(portrait),portraits);
+      });
+    }
+    photoDialog.innerHTML = `<header class="imersao-delivery-head"><h2 id="imersaoTeamPhotosTitle">${esc(team.label || `TRIO ${team.id}`)}</h2>
+      <form method="dialog"><button type="submit" class="imersao-media-action" aria-label="Fechar fotos" autofocus>×</button></form></header>
+      <ul class="imersao-team-photo-list">${team.members.map(person => {
+        const name = resultMember(person);
+        const photo = person.portrait ? `<button type="button" class="imersao-portrait-button" data-final-portrait="${esc(person.portrait.join(','))}"
+          data-portrait-name="${name}" aria-label="Ampliar foto de ${name}" aria-haspopup="dialog" hidden><span></span></button>` : '';
+        return `<li>${photo}<span>${name}</span></li>`;
+      }).join('')}</ul><p class="imersao-team-photo-status" role="status"></p>`;
+    const list = photoDialog.querySelector('.imersao-team-photo-list');
+    const message = photoDialog.querySelector('[role="status"]');
+    const buttons = list.querySelectorAll('[data-final-portrait]');
+    photoDialog.showModal();
+    if (!buttons.length) return;
+    message.textContent = 'Carregando fotos…';
+    try {
+      const sprite = await loadPortraits(token);
+      if (!sprite?.image) throw new Error('Fotos indisponíveis');
+      list.style.setProperty('--portrait-image',sprite.image);
+      for (const button of buttons) {
+        Imersao.portraits.paint(button.firstElementChild,portraitCrop(button),sprite);
+        button.hidden = false;
+      }
+      message.textContent = '';
+    } catch {
+      message.textContent = 'As fotos não puderam ser carregadas.';
+    }
   }
 
   function results(data, canViewDeliveries) {
@@ -75,17 +99,21 @@
     refreshButton.hidden = false;
     const rows = rehearsalTeam ? [...teams, { ...rehearsalTeam, ...rehearsal, reviews:rehearsalReviewers }] : teams;
     adminTeams = new Map(canViewDeliveries ? rows.map(team => [team.id,team]) : []);
+    photoTeams = new Map(imersaoResultsShare ? teams.map(team => [team.id,team]) : []);
     const tableRows = rows.map(team => {
       const testRow = team.id === rehearsalTeam?.id;
       const id = esc(team.id);
-      const label = team.label || `Trio ${team.id}`;
+      const label = team.label || `TRIO ${team.id}`;
       const count = `${team.done} de ${reviewerCount}`;
-      const reviews = canViewDeliveries ? team.reviews || [] : [];
+      const reviews = team.reviews || [];
       const expanded = expandedTeams.has(team.id);
       const reviewerRowsId = testRow ? 'imersaoFinalReviewerRows' : `imersaoFinalReviewerRows-${id}`;
       const toggle = reviews.length ? `data-review-team="${id}" aria-controls="${reviewerRowsId}"` : '';
       const partial = team.totalPoints != null && team.done < reviewerCount;
-      const people = team.members.map(resultMember).join('');
+      const people = team.members.map(person => `<li class="team-member-line">${resultMember(person)}</li>`).join('');
+      const photos = imersaoResultsShare && people
+        ? resultActionButton(`Ver fotos e nomes do ${label}`, 'ti-camera', `data-team-photos="${id}" aria-haspopup="dialog"`)
+        : '';
       const actions = canViewDeliveries ? `<div class="res-name-actions">
         ${resultActionButton(`Ver entregas do ${label}`, 'ti-list-details', `data-deliveries="${id}" aria-haspopup="dialog"`)}
         ${resultActionButton(`Ver notas e anotações do ${label}`, 'ti-notes', `data-team-notes="${id}" aria-haspopup="dialog"`)}
@@ -95,15 +123,15 @@
       const reviewerRows = reviews.map(reviewer => `<tr class="sub-row open">
         <td class="sticky s0"></td>
         <td class="sticky s5"><span class="imersao-final-reviewer">${esc(reviewer.name)}</span></td>
-        <td>${reviewer.savedAt ? 'Avaliada' : 'Pendente'}</td>
-        <td class="s7"></td>
+        <td>${reviewer.scores ? 'Avaliada' : 'Pendente'}</td>
+        <td class="s7">${reviewer.totalPoints == null ? '' : pointsLabel(reviewer.totalPoints,100)}</td>
         ${gradeCells(reviewer, criteria, false)}
       </tr>`).join('');
       return `<tbody><tr${testRow ? ' data-final-test-team' : ''}>
         <td class="sticky s0"><div class="res-rank-line"><span class="res-primary-rank">${team.rank ?? '—'}</span></div></td>
         <td class="sticky s5"><div class="res-leader-head"><div class="res-leader-identity">
-          <div class="res-leader-name">${esc(label)}${team.proposed ? ' <span class="badge b-pend">Em revisão</span>' : ''}</div>
-          ${people ? `<ul class="team-members imersao-final-members">${people}</ul>` : '<div class="team-members team-member-line">Aguardando composição</div>'}
+          <div class="res-leader-name">${photos}${esc(label)}${team.proposed ? ' <span class="badge b-pend">Em revisão</span>' : ''}</div>
+          ${people ? imersaoResultsShare ? '' : `<ul class="team-members imersao-final-members">${people}</ul>` : '<div class="team-members team-member-line">Aguardando composição</div>'}
         </div>${actions}</div></td>
         <td>${count}<div class="imersao-final-progress">${resultReviewerProgressHTML(team.done, reviewerCount, `${count} fichas concluídas`, toggle, expanded)}</div></td>
         <td class="s7"><div class="nota-cell"><div class="nota-main">${team.totalPoints == null ? '<span class="res-faint">—</span>' : pointsLabel(team.totalPoints,100)}</div>
@@ -122,7 +150,7 @@
           </colgroup>
           <thead><tr>
             <th scope="col" class="sticky s0 rank-col-head"><span class="results-header-label">Ranking</span></th>
-            <th scope="col" class="sticky s5"><span class="results-header-label">Trio</span></th>
+            <th scope="col" class="sticky s5"><span class="results-header-label">TRIO</span></th>
             <th scope="col"><span class="results-header-label">Fichas</span></th>
             <th scope="col" class="s7" style="text-align:center"><span class="results-header-label">Pontuação total</span></th>
             ${criteria.map(({ label, shortLabel, weight }) => `<th scope="col" class="crit" title="${esc(label)}" aria-label="${esc(label)}, até ${weight} pontos">
@@ -137,9 +165,13 @@
 
   function login(message = '') {
     adminTeams = new Map();
+    photoTeams = new Map();
     portraits = undefined;
-    content.style.removeProperty('--portrait-image');
-    if (imersaoResultsShare) Imersao.portraits.clear();
+    if (imersaoResultsShare) {
+      Imersao.portraits.clear();
+      photoDialog?.close();
+      photoDialog?.replaceChildren();
+    }
     status.textContent = '';
     refreshButton.hidden = true;
     content.classList.remove('tbl-card');
@@ -167,7 +199,6 @@
     refreshButton.disabled = true;
     try {
       results(await request(adminToken ? 'admin-final-results' : 'final-results', token), Boolean(adminToken));
-      loadPortraits(token);
     } catch (error) {
       if (error.status === 401) {
         sessionStorage.removeItem(adminToken ? adminKey : resultsKey);
@@ -204,9 +235,11 @@
     }
   });
   view.addEventListener('click', async event => {
-    const portrait = event.target.closest('button[data-final-portrait]');
-    if (portrait && imersaoResultsShare && portraits?.image) {
-      return Imersao.portraits.show(portrait.dataset.portraitName,portraitCrop(portrait),portraits);
+    const photos = event.target.closest('button[data-team-photos]');
+    if (photos) {
+      const token = sessionStorage.getItem(resultsKey);
+      const team = photoTeams.get(photos.dataset.teamPhotos);
+      if (token && team) return showTeamPhotos(team,token);
     }
     const deliveries = event.target.closest('button[data-deliveries]');
     if (deliveries) {

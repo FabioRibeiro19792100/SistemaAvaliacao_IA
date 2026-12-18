@@ -666,6 +666,9 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   assert.deepEqual(partialViewer.teams.map(({ id,done,totalPoints,rank }) => [id,done,totalPoints,rank]), [
     ['2',2,68.75,1],['4',1,50,2],['1',0,null,null],['3',0,null,null],['5',0,null,null],
   ]);
+  assert.deepEqual(partialViewer.teams[0].reviews.map(({ scores,totalPoints }) => [scores,totalPoints]), [
+    [[4,3,2,1,4],83.75],[[2,1,4,3,2],53.75],[null,null],[null,null],[null,null],[null,null],
+  ]);
   await call('admin-banca', admin({ open:false }), 409);
   for (const team of teams) {
     const scores = team.id === '1' ? [3,4,3,2,2] : team.id === '2' ? [4,2,2,2,2] : [2,2,2,2,2];
@@ -702,7 +705,9 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   assert.deepEqual(finalResults.teams[1].criterionPoints,[41.25,20,11.25,2.5,2.5]);
   const finalViewer = await call('final-results-login', { password:resultsPassword, shared:true });
   const sharedFinalResults = await call('final-results',finalViewer);
-  assert.ok(sharedFinalResults.teams.every(team => !('reviews' in team) && !('hasVideo' in team)));
+  assert.ok(sharedFinalResults.teams.every(team => !('hasVideo' in team)));
+  assert.deepEqual(sharedFinalResults.teams[0].reviews, finalResults.teams[0].reviews.map(({ name,scores,totalPoints }) => ({ name,scores,totalPoints })));
+  assert.doesNotMatch(JSON.stringify(sharedFinalResults), /Observação restrita à administração/);
   assert.deepEqual(sharedFinalResults.teams.map(({rank,totalPoints,criterionPoints}) => [rank,totalPoints,criterionPoints]),
     finalResults.teams.map(({rank,totalPoints,criterionPoints}) => [rank,totalPoints,criterionPoints]));
   const newResultsPassword = 'nova-consulta-qa';

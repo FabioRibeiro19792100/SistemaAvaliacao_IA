@@ -413,15 +413,16 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
       const proposed = !members?.length && Boolean(draft[entry.id]);
       return {
         ...entry, rank:ranked ? rank : null, proposed, members:proposed ? draft[entry.id] : members || [],
+        reviews:reviewerIds.map(id => resultReview(id, state.reviewers[id]?.name || `Parecerista ${id}`, state.grades[`${id}:${entry.id}`])),
         ...(includeDraft ? {
           hasVideo:missions.some(({ id }) => Boolean(state.submissions[`${entry.id}:${id}`])),
-          reviews:reviewerIds.map(id => resultReview(id, state.reviewers[id]?.name || `Parecerista ${id}`, state.grades[`${id}:${entry.id}`])),
         } : {}),
       };
     }));
     return { status:state.status, criteria, reviewerCount:reviewerIds.length,
       teams:includeDraft ? teams : teams.map(team => ({
-        ...team, members:team.members.map(({ id,name }) => {
+        ...team, reviews:team.reviews.map(({ name,scores,totalPoints }) => ({ name,scores,totalPoints })),
+        members:team.members.map(({ id,name }) => {
           const portrait = finalistPortraits.get(id);
           return portrait ? { name,portrait } : { name };
         }),
@@ -612,8 +613,9 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
   }
 
   function resultReview(id, name, sheet) {
-    const scores = sheet?.points && !sheet.scores ? averageScores([sheet]).scores : sheet?.scores ?? null;
-    return { id, name, savedAt:sheet?.savedAt || null, scores, comment:sheet?.comment || '' };
+    const average = sheet ? averageScores([sheet]) : null;
+    return { id, name, savedAt:sheet?.savedAt || null, scores:sheet?.scores ?? average?.scores ?? null,
+      totalPoints:average?.totalPoints ?? null, comment:sheet?.comment || '' };
   }
 
   function rehearsalView(state, run) {
