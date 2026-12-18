@@ -193,9 +193,9 @@
     content.innerHTML = `
       <div class="tbl-scroll" tabindex="0" role="region" aria-label="Tabela da banca final">
         <div class="results-criteria-floating-label"><span>Critérios da Imersão</span></div>
-        <table class="results-table">
-          <colgroup><col style="width:5.5%"><col style="width:24.5%"><col style="width:10%"><col style="width:10%">
-            <col span="${criteria.length}" style="width:10%">
+        <table class="results-table${imersaoResultsShare ? ' imersao-results-with-portraits' : ''}">
+          <colgroup><col style="width:5.5%"><col style="width:var(--imersao-trio-width,24.5%)"><col style="width:var(--imersao-sheets-width,10%)"><col style="width:var(--imersao-points-width,10%)">
+            <col span="${criteria.length}" style="width:var(--imersao-criterion-width,10%)">
           </colgroup>
           <thead><tr>
             <th scope="col" class="sticky s0 rank-col-head"><span class="results-header-label">Ranking</span></th>
