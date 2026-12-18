@@ -16,6 +16,7 @@
     document.querySelector('#mainTopnav .topnav-brand-meta span:last-child').textContent = 'Imersão · 14 a 18 de dezembro de 2026';
   }
   const score = new Intl.NumberFormat('pt-BR', { minimumFractionDigits:2, maximumFractionDigits:2 });
+  const individualScore = new Intl.NumberFormat('pt-BR', { maximumFractionDigits:2 });
   const stageLabels = {
     preparacao:'Banca em preparação',
     aberta:'Ranking parcial',
@@ -38,12 +39,30 @@
     return `<span class="pb" aria-hidden="true"><i style="width:${points / max * 100}%"></i></span>`;
   }
 
-  function gradeCells(entry, criteria, weighted = true) {
+  function reviewerCriterionMedians(reviews, criteria) {
+    return criteria.map((_, index) => {
+      const grades = reviews.map(reviewer => reviewer.scores?.[index])
+        .filter(Number.isFinite).sort((a,b) => a - b);
+      if (grades.length < 3) return null;
+      const middle = (grades.length - 1) / 2;
+      return (grades[Math.floor(middle)] + grades[Math.ceil(middle)]) / 2;
+    });
+  }
+
+  function individualGrade(value, median) {
+    const label = individualScore.format(value);
+    const level = Math.max(1, Math.min(4, Math.round(value)));
+    const divergent = median != null && Math.abs(value - median) >= 2;
+    const hint = divergent ? `Nota ${value < median ? 'abaixo' : 'acima'} da mediana (${individualScore.format(median)})` : '';
+    return `<b class="review-score" data-score="${level}"${divergent ? ` data-divergent title="${esc(hint)}"` : ''}>${label}${divergent ? `<span class="review-score-hint"> · ${esc(hint)}</span>` : ''}</b>`;
+  }
+
+  function gradeCells(entry, criteria, weighted = true, medians) {
     return criteria.map(({ weight }, index) => {
       const value = entry.scores?.[index];
       if (mirror) {
         const points = entry.criterionPoints?.[index];
-        const cell = value == null ? '<span class="dash">—</span>' : !weighted ? `<b>${value}</b>`
+        const cell = value == null ? '<span class="dash">—</span>' : !weighted ? individualGrade(value,medians[index])
           : `${pointsLabel(points,weight)}${pointsBar(points,weight)}
             <span class="calc" title="Média ÷ 4 × máximo do critério">Média ${score.format(value)} de 4</span>`;
         return `<td class="cr"><div class="n">${cell}</div></td>`;
@@ -178,6 +197,7 @@
       const label = teamLabel(team);
       const count = `${team.done} de ${reviewerCount}`;
       const reviews = team.reviews || [];
+      const medians = mirror ? reviewerCriterionMedians(reviews,criteria) : null;
       const expanded = expandedTeams.has(team.id);
       const reviewerRowsId = testRow ? 'imersaoFinalReviewerRows' : `imersaoFinalReviewerRows-${id}`;
       const toggleAttrs = reviews.length ? `data-review-team="${id}" aria-controls="${reviewerRowsId}"` : '';
@@ -196,7 +216,7 @@
       const reviewerRows = reviews.map(reviewer => {
         const state = reviewer.scores ? 'Avaliada' : 'Pendente';
         const total = reviewer.totalPoints == null ? '' : pointsLabel(reviewer.totalPoints,100);
-        const cells = gradeCells(reviewer,criteria,false);
+        const cells = gradeCells(reviewer,criteria,false,medians);
         if (mirror) return `<tr class="sub">
           <td></td><td class="pn">${esc(reviewer.name)}</td>
           <td class="st-col"><span class="st ${reviewer.scores ? 'ok' : 'pe'}">${state}</span></td>

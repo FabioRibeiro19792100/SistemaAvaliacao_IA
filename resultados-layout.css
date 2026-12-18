@@ -177,6 +177,31 @@
 
 #view-resultado-final.results-layout .res tr.sub .n b {font-size:13px;font-weight:400;color:var(--results-secondary)}
 
+#view-resultado-final.results-layout .res tr.sub .n .review-score {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  min-width: 36px;
+  min-height: 22px;
+  padding-inline: 5px;
+  color: var(--results-ink);
+  font-weight: 600;
+  line-height: 1.3;
+}
+#view-resultado-final.results-layout .review-score[data-score="1"] {background: #f4f1fd}
+#view-resultado-final.results-layout .review-score[data-score="2"] {background: #dfd3fa}
+#view-resultado-final.results-layout .review-score[data-score="3"] {background: #ac98eb}
+#view-resultado-final.results-layout .res tr.sub .n .review-score[data-score="4"] {background: var(--results-key); color: #fff}
+#view-resultado-final.results-layout .review-score[data-divergent] {outline: 1px solid var(--results-ink); outline-offset: 2px}
+#view-resultado-final.results-layout .review-score .review-score-hint {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 #view-resultado-final.results-layout .res tr.sub .tot .n b {font-size:13px}
 
 #view-resultado-final.results-layout .res .st {font-size:12px}
