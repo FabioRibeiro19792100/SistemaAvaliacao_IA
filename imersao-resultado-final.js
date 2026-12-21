@@ -111,9 +111,10 @@
 
   function registrationCells(person) {
     const { city,uf,institution,course,phone,email } = person?.registration || {};
-    return `<th scope="row" class="imersao-result-contact">${person ? resultMember(person) : '—'}</th>
-      ${[[city,uf].filter(Boolean).join(' / '),institution,course,phone,email].map(value =>
-        `<td class="imersao-result-contact">${esc(value || '—')}</td>`).join('')}`;
+    return `<th scope="row" class="imersao-result-contact res-registration-start">${person ? resultMember(person) : '—'}</th>
+      ${[[city,uf].filter(Boolean).join(' / '),institution,course,phone].map(value =>
+        `<td class="imersao-result-contact">${esc(value || '—')}</td>`).join('')}
+      <td class="imersao-result-contact res-registration-end">${esc(email || '—')}</td>`;
   }
 
   function teamLabel(team) {
@@ -262,8 +263,10 @@
   }
 
   function resultsHeader(criteria, showRegistration = false) {
-    const registrationHeaders = showRegistration ? registrationColumns.map(([label]) =>
-      `<th scope="col" class="imersao-result-contact"><span class="${mirror ? 'h' : 'results-header-label'}">${esc(label)}</span></th>`).join('') : '';
+    const registrationHeaders = showRegistration ? registrationColumns.map(([label], index) => {
+      const edge = index === 0 ? ' res-registration-start' : index === registrationColumns.length - 1 ? ' res-registration-end' : '';
+      return `<th scope="col" class="imersao-result-contact${edge}"><span class="${mirror ? 'h' : 'results-header-label'}">${esc(label)}</span></th>`;
+    }).join('') : '';
     const criterionHeaders = criteria.map(({ label, shortLabel, weight }, index) => {
       const text = `<span>${esc(shortLabel || label)}</span>${weight == null ? '' : `<span class="peso">Até ${weight} pts</span>`}`;
       return mirror
@@ -280,7 +283,7 @@
     return `<tr role="row">
       ${rankHeader}
       <th scope="col" role="columnheader" rowspan="2" class="res-team-head"><div class="h"><span>TRIO</span></div></th>
-      ${showRegistration ? `<th scope="colgroup" colspan="${registrationColumns.length}" class="grp cr"><div class="h">Dados cadastrais dos finalistas</div></th>` : ''}
+      ${showRegistration ? `<th scope="colgroup" colspan="${registrationColumns.length}" class="grp res-registration-group res-registration-start res-registration-end"><div class="h">Dados cadastrais dos finalistas</div></th>` : ''}
       <th scope="col" role="columnheader" rowspan="2"><div class="h"><span>Avaliações</span></div></th>
       <th scope="col" role="columnheader" rowspan="2" class="tot"><div class="h r"><span>Pontuação total</span><span class="peso">Até 100 pts</span></div></th>
       <th scope="colgroup" role="columnheader" colspan="${criteria.length}" class="grp cr"><div class="h">Critérios da Imersão</div></th>

@@ -327,6 +327,16 @@
 
 #view-resultado-final.results-layout .res tbody .imersao-result-contact {background-color: var(--results-card); border-bottom: 1px solid var(--results-rule); color: var(--results-ink)}
 #view-resultado-final.results-layout .res .imersao-result-contact {white-space: nowrap; overflow-wrap: normal}
+#view-resultado-final.results-layout .imersao-mirror-contacts thead .grp .h {padding-block-start: 9px; justify-content: flex-start}
+#view-resultado-final.results-layout .imersao-mirror-contacts thead .grp .h,
+#view-resultado-final.results-layout .imersao-mirror-contacts thead tr:last-child .imersao-result-contact .h {padding-inline-start: 12px}
+#view-resultado-final.results-layout .imersao-mirror-contacts thead :is(.res-registration-group,.imersao-result-contact) {background: #efebfa}
+#view-resultado-final.results-layout .imersao-mirror-contacts tbody .imersao-result-contact {background-color: var(--results-paper); padding-block: 6px; line-height: 24px}
+#view-resultado-final.results-layout .imersao-mirror-contacts .res-registration-start {border-inline-start: 1px solid var(--results-rule)}
+#view-resultado-final.results-layout .imersao-mirror-contacts .res-registration-end {border-inline-end: 1px solid var(--results-rule)}
+#view-resultado-final.results-layout .imersao-mirror-contacts .res-team-row > td {padding-block-start: 6px}
+#view-resultado-final.results-layout .imersao-mirror-contacts .res-team-row :is(.rank,.trio,.fi),
+#view-resultado-final.results-layout .res.imersao-mirror-contacts .res-team-row :is(.tot,.cr) .n b {line-height: 24px}
 
 #view-resultado-final.results-layout .res tbody:not(:last-child):not(.open) .res-team-row > td:not(.imersao-result-contact),
 #view-resultado-final.results-layout .res tbody:not(:last-child):not(.open) :is(.res-team-row,.imersao-result-person):not(:has(+ .imersao-result-person)) > .imersao-result-contact,
