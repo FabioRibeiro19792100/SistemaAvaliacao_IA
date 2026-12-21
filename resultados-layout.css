@@ -346,6 +346,7 @@
   padding: 0; border: 0; background: transparent; color: inherit; font: inherit; white-space: nowrap; cursor: pointer;
 }
 #view-resultado-final.results-layout .res-registration-toggle:hover {color: var(--results-key)}
+#view-resultado-final.results-layout .res-registration-short {display: none}
 #view-resultado-final.results-layout .res-registration-toggle[aria-expanded="true"] svg {transform: rotate(180deg)}
 #view-resultado-final.results-layout .imersao-mirror-contacts tbody .imersao-result-contact {background-color: var(--results-paper); padding-block: 6px; line-height: 24px}
 #view-resultado-final.results-layout .imersao-mirror-contacts .res-registration-start {border-inline-start: 1px solid var(--results-rule)}
@@ -388,6 +389,13 @@
   }
   #view-resultado-final.results-layout .res .res-team-cell {background: var(--results-card)}
   #view-resultado-final.results-layout .res .trio {gap: 2px}
+  #view-resultado-final.results-layout .res-registration-full {display: none}
+  #view-resultado-final.results-layout .res-registration-short {display: inline}
+}
+
+@media (max-width: 360px) {
+  #view-resultado-final.results-layout .res-registration-toggle {font-size: 14px}
+  #view-resultado-final.results-layout .res-registration-toggle svg {display: none}
 }
 
 dialog:is(.imersao-team-photos,.imersao-team-videos) {

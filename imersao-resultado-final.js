@@ -307,8 +307,9 @@
       ${rankHeader}
       <th scope="col" role="columnheader" rowspan="2" class="res-team-head"><div class="h"><span>TRIO</span></div></th>
       ${registration.length ? `<th scope="colgroup" colspan="${registration.length}" class="grp res-registration-group res-registration-start res-registration-end"><div class="h">
-        <button type="button" class="res-registration-toggle" data-registration-toggle="true" aria-expanded="${registrationExpanded}">
-          Dados cadastrais<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        <button type="button" class="res-registration-toggle" data-registration-toggle="true" aria-label="Dados cadastrais" aria-expanded="${registrationExpanded}">
+          <span class="res-registration-full">Dados cadastrais</span><span class="res-registration-short">Cadastro</span>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
         </button></div></th>` : ''}
       <th scope="col" role="columnheader" rowspan="2"><div class="h"><span>Avaliações</span></div></th>
       <th scope="col" role="columnheader" rowspan="2" class="tot"><div class="h r"><span>Pontuação total</span><span class="peso">Até 100 pts</span></div></th>
