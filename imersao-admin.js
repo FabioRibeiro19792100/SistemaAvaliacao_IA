@@ -281,6 +281,12 @@
     if (showsPresentation()) stages.push({ title:'Apresentação final', received:current.teams.filter(team => team.presentation?.submittedAt).length });
     const pending = stages.filter(stage => stage.received < teams).map(({ title, received }) =>
       `${e(title)} (${received} de ${teams} envios)`);
+    const champion = totalSheets > 0 && done === totalSheets ? `<form class="row" data-form="champion">
+      <label for="imersaoChampion">Campeão da banca</label>
+      <select id="imersaoChampion" name="team" required>
+        <option value="" disabled${current.championTeamId ? '' : ' selected'}>Selecione o trio</option>
+        ${current.teams.map(({ id }) => `<option value="${e(id)}"${id === current.championTeamId ? ' selected' : ''}>TRIO ${e(id)}</option>`).join('')}
+      </select><button class="btn" type="submit">Declarar campeão</button></form>` : '';
     return `<section><h2>Estatísticas da Imersão</h2><div class="hl">${stages.map(({title,received}) =>
       `<div><span class="v">${countLabel(received,teams)}</span><span class="c">${e(title)}</span></div>`).join('')}</div></section>
       <section><h2>Banca final</h2><div class="row"><p class="cap">${countLabel(done,totalSheets)} fichas registradas</p>
@@ -292,7 +298,7 @@
         <div class="row"><button class="btn" type="submit"${setup.length ? ' disabled aria-describedby="imersaoBancaCadastro"' : pending.length ? ' aria-describedby="imersaoBancaPendencias"' : ''}>Abrir banca</button>
         <button class="btn ghost" type="button" data-action="refresh-banca">Atualizar situação</button></div></form>`
       : current.status === 'aberta' ? `<div><button class="btn" data-action="close" type="button" ${done === totalSheets ? '' : 'disabled'}>Encerrar apuração</button></div>`
-      : '<p class="cap">Apuração encerrada.</p>'}</section>`;
+      : '<p class="cap">Apuração encerrada.</p>'}${champion}</section>`;
   }
 
   function render() {
@@ -513,6 +519,11 @@
         if (!confirm(message)) return;
         current = await api('admin-banca', { open:true, rulesConfirmed:true });
         notify('Banca aberta. As notas estão liberadas.');
+      }
+      if (form.dataset.form === 'champion') {
+        const { championTeamId } = await api('admin-declare-champion', fields);
+        current.championTeamId = championTeamId;
+        notify(`TRIO ${championTeamId} declarado campeão da banca.`);
       }
       render();
       if (form.dataset.form === 'login') scrollToSection();

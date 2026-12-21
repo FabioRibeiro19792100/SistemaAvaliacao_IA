@@ -127,6 +127,29 @@
 #view-resultado-final.results-layout .res .res-team-actions button:last-child:not(:only-child) {padding-inline-end:4px}
 #view-resultado-final.results-layout .res .res-team-actions .note-toggle[aria-expanded="true"] {color:var(--results-key)}
 
+#view-resultado-final .imersao-champion-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin: 4px 0 5px;
+  padding: 3px 7px;
+  border-radius: 4px;
+  background: #fbefcc;
+  color: #684912;
+  font: 600 12px/1.3 "IBM Plex Sans", system-ui, sans-serif;
+}
+#view-resultado-final .imersao-champion-badge i {font-size: 15px}
+
+#view-resultado-final .imersao-result-registration {
+  display: block;
+  color: #5b546c;
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+#view-resultado-final .imersao-final-members li:has(.imersao-result-registration) + li {margin-top: 5px}
+
 #view-resultado-final.results-layout .res table {font-size:13px}
 
 #view-resultado-final.results-layout .res th {padding:0;vertical-align:top;background:var(--results-soft)}

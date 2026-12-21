@@ -348,6 +348,22 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
     }) }));
   }
 
+  async function addResultRegistration(teams) {
+    const ids = [...new Set(teams.flatMap(team => team.members.map(person => person.id)))].filter(id => /^[a-z0-9_]+$/i.test(id));
+    if (!ids.length) return teams;
+    const rows = await upstream(`/rest/v1/inscricoes?environment=eq.${rosterEnvironment}&ativo=eq.true&id_curto=in.(${ids.join(',')})&select=id_curto,instituicao,curso,uf,raw_json`).catch(() => []);
+    const byId = new Map(rows.map(row => {
+      const raw = row.raw_json || {};
+      const city = ['Cidade','Cidade onde você mora','Cidade em que você reside','Município','Municipio']
+        .map(field => raw[field]).find(value => typeof value === 'string' && value.trim());
+      return [String(row.id_curto), {
+        city, uf:row.uf || raw.UF, institution:row.instituicao,
+        course:row.curso || raw['Curso de graduação que você cursa'] || raw['Curso no qual você tem matrícula ativa?'] || raw.Curso,
+      }];
+    }));
+    return teams.map(team => ({ ...team, members:team.members.map(person => ({ ...person, registration:byId.get(person.id) })) }));
+  }
+
   async function reviewerProfile(person) {
     const { id,name } = person;
     check(/^[a-z0-9_]+$/i.test(id), 400, 'Integrante inválido.');
@@ -410,7 +426,7 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
         ...mission,
         scheduled:now < Date.parse(mission.opensAt),
         accepting:state.status !== 'encerrada' && now >= Date.parse(mission.opensAt) && now < Date.parse(mission.closesAt),
-      })), criteria, status:state.status, materials:state.materials,
+      })), criteria, status:state.status, materials:state.materials, championTeamId:state.championTeamId ?? null,
       teams:teamIds.map(id => ({
         ...addLink('team', id, state.teams[id] || {}), videos:videoViews(state, id), driveFolder:teamDriveFolder(id),
         reviews:reviewerIds.map(reviewer => Boolean(state.grades[`${reviewer}:${id}`])),
@@ -442,8 +458,8 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
         } : {}),
       };
     }));
-    return { status:state.status, criteria, reviewerCount:reviewerIds.length,
-      teams:includeDraft ? teams : teams.map(team => ({
+    return { status:state.status, criteria, reviewerCount:reviewerIds.length, championTeamId:state.championTeamId ?? null,
+      teams:includeDraft ? await addResultRegistration(teams) : teams.map(team => ({
         ...team, reviews:team.reviews.map(({ name,scores,totalPoints }) => ({ name,scores,totalPoints })),
         members:team.members.map(({ id,name }) => {
           const portrait = finalistPortraits.get(id);
@@ -950,6 +966,16 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
         if (action === 'admin-final-notes') {
           const { state } = await load();
           return send(200, { reviews:finalNotes(state,team) });
+        }
+        if (action === 'admin-declare-champion') {
+          check(teamIds.includes(team), 400, 'Trio inválido.');
+          return send(200, await update(state => {
+            check(juryResultsReady(state), 409, 'A declaração do campeão exige as 30 avaliações concluídas.');
+            const result = { championTeamId:team };
+            if (state.championTeamId === team) return { unchanged:true, result };
+            state.championTeamId = team;
+            return result;
+          }));
         }
         if (action === 'admin-finalists') {
           const roster = await finalists();

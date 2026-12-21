@@ -42,9 +42,9 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   const expandedName = 'Finalista Alice de Teste';
   const roster = Array.from({ length:15 }, (_, i) => ({
     id_curto:String(i + 1), lider:i === 0 ? 'Finalista A. de Teste' : `Finalista de teste ${i + 1}`, instituicao:'Universidade fictícia',
-    curso:'Design', video_url:'https://example.test/inscricao.mp4', roteiro_30_url:'https://example.test/comprovante.pdf',
+    curso:'Design', uf:'SP', video_url:'https://example.test/inscricao.mp4', roteiro_30_url:'https://example.test/comprovante.pdf',
     campanha_url:'https://example.test/roteiro.pdf', raw_json:{ periodo:'4º', 'Comprovante de vínculo estudantil (matrícula ou declaração escolar)':'https://example.test/comprovante.pdf',
-      'Data Nascimento':'31/12/2000', 'Como você se identifica?':'Feminino' },
+      'Data Nascimento':'31/12/2000', 'Como você se identifica?':'Feminino', Cidade:'São Paulo' },
   }));
   const db = async (address, options) => {
     const url = new URL(address);
@@ -162,6 +162,7 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   await call('admin-status', viewer, 401);
   await call('admin-final-results', viewer, 401);
   await call('admin-team-deliveries', { ...viewer, team:'1' },401);
+  await call('admin-declare-champion', { ...viewer, team:'1' },401);
   await call('play-video', { ...viewer, team:'1', missionId:'campanha', role:'admin' },401);
   await call('final-results-videos', { ...viewer, team:'1' },403);
   await call('play-video', { ...viewer, team:'1', missionId:'campanha', role:'results-viewer' },403);
@@ -171,6 +172,7 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   assert.ok(!('rehearsalTeam' in resultsForViewer) && !('rehearsalReviewers' in resultsForViewer));
   let { token } = await call('admin-login', { password });
   const admin = fields => ({ ...fields, token });
+  await call('admin-declare-champion', admin({ team:'1' }),409);
   const ids = roster.map(r => r.id_curto);
   const assignments = Array.from({ length:5 }, (_, i) => ids.slice(i * 3, i * 3 + 3));
   const availableFinalists = await call('admin-finalists', admin());
@@ -725,6 +727,12 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   const provisionalResults = await call('admin-final-results', admin());
   assert.ok(provisionalResults.teams.every(team => team.done === 6));
   assert.deepEqual(provisionalResults.teams.map(({ id,rank }) => [id,rank]), [['2',1],['1',2],['3',3],['4',3],['5',3]]);
+  assert.equal(provisionalResults.championTeamId,null);
+  await call('admin-declare-champion', admin({ team:'mastertech' }),400);
+  assert.deepEqual(await call('admin-declare-champion', admin({ team:'1' })),{ championTeamId:'1' });
+  const championRevision = row.revision;
+  await call('admin-declare-champion', admin({ team:'1' }));
+  assert.equal(row.revision,championRevision);
   const result = await call('admin-banca', admin({ open:false }));
   assert.equal(result.status, 'encerrada');
   await call('admin-stage-schedule', admin({
@@ -736,6 +744,8 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   assert.equal(result.results[1].total, 3.1);
   assert.deepEqual(result.results[0].scores, [4,2,2,2,2]);
   const finalResults = await call('admin-final-results', admin());
+  assert.deepEqual(finalResults.teams.find(team => team.id === '1').members[0].registration,
+    { city:'São Paulo', uf:'SP', institution:'Universidade fictícia', course:'Design' });
   assert.equal(finalResults.teams[0].hasVideo,true);
   assert.equal(finalResults.teams[0].reviews.length,6);
   assert.deepEqual(finalResults.teams[0].reviews[0].scores,[4,2,2,2,2]);
@@ -748,6 +758,9 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   assert.deepEqual(finalResults.teams[1].criterionPoints,[41.25,20,11.25,2.5,2.5]);
   const finalViewer = await call('final-results-login', { password:resultsPassword, shared:true });
   const sharedFinalResults = await call('final-results',finalViewer);
+  assert.ok(sharedFinalResults.teams.every(team => team.members.every(member => !('registration' in member))));
+  assert.equal(finalResults.championTeamId,'1');
+  assert.equal(sharedFinalResults.championTeamId,'1');
   assert.ok(sharedFinalResults.teams.every(team => !('hasVideo' in team)));
   assert.deepEqual(sharedFinalResults.teams[0].reviews, finalResults.teams[0].reviews.map(({ name,scores,totalPoints }) => ({ name,scores,totalPoints })));
   assert.doesNotMatch(JSON.stringify(sharedFinalResults), /Observação restrita à administração/);
@@ -768,7 +781,8 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   const revisionAfterPassword = row.revision;
   await call('admin-results-password', admin({ password:newResultsPassword }));
   assert.equal(row.revision, revisionAfterPassword);
-  assert.deepEqual(finalResults.teams[1].members,[{ id:'1', name:expandedName },...teams[0].members.slice(1)]);
+  assert.deepEqual(finalResults.teams[1].members.map(({ id,name }) => ({ id,name })),
+    [{ id:'1', name:expandedName },...teams[0].members.slice(1)]);
   assert.equal(finalResults.rehearsal.total,16 / 6);
   const view = await call('reviewer-status', { token:reviewers[0].link });
   assert.equal(view.teams[0].videos.length, 3);
