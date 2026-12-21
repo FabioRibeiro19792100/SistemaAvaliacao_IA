@@ -178,7 +178,7 @@
 #view-resultado-final.results-layout .res th .h.r {align-items:flex-end;text-align:right}
 
 #view-resultado-final.results-layout .res thead th[rowspan] .h {min-height:117px}
-#view-resultado-final.results-layout .res thead th:first-child[rowspan] .h {padding-inline:10px 0}
+#view-resultado-final.results-layout .res thead .res-rank-head .h {padding-inline:10px 0}
 #view-resultado-final.results-layout .res thead th.tot .h {padding-inline-start:4px}
 
 #view-resultado-final.results-layout .res thead tr:last-child th .h {min-height:84px;padding-inline-start:2px}
@@ -339,12 +339,12 @@
 
 @media (max-width: 760px) {
   #view-resultado-final.results-layout .res.tbl-scroll {overflow-x: auto; overscroll-behavior-inline: contain}
-  #view-resultado-final.results-layout .res col:nth-child(1) {width: 72px !important}
-  #view-resultado-final.results-layout .res col:nth-child(2) {width: 148px !important}
-  #view-resultado-final.results-layout .res col:nth-child(3) {width: 130px !important}
-  #view-resultado-final.results-layout .res col:nth-child(4) {width: 132px !important}
+  #view-resultado-final.results-layout .res :is(table:not(.imersao-results-contacts) col:nth-child(1),.res-col-rank) {width: 72px !important}
+  #view-resultado-final.results-layout .res :is(table:not(.imersao-results-contacts) col:nth-child(2),.res-col-team) {width: 148px !important}
+  #view-resultado-final.results-layout .res :is(table:not(.imersao-results-contacts) col:nth-child(3),.res-col-count) {width: 130px !important}
+  #view-resultado-final.results-layout .res :is(table:not(.imersao-results-contacts) col:nth-child(4),.res-col-total) {width: 132px !important}
   #view-resultado-final.results-layout .res col[span] {width: auto !important}
-  #view-resultado-final.results-layout .res :is(th:nth-child(2)[rowspan],.res-team-cell,.sub .pn) {
+  #view-resultado-final.results-layout .res :is(.res-team-head,.res-team-cell,.sub .pn) {
     position: sticky;
     inset-inline-start: 0;
     z-index: 1;
