@@ -105,10 +105,20 @@
 }
 #view-resultado-final.results-layout .imersao-mirror-contacts {container-type: inline-size}
 #view-resultado-final.results-layout .res table.imersao-results-contacts {
-  width: auto;
-  min-width: calc(max(1200px, 100cqw) + var(--imersao-registration-width));
-  table-layout: auto;
+  --res-rank-width: max(72px, 6cqw);
+  --res-team-width: max(240px, 20cqw);
+  --res-count-width: max(120px, 10cqw);
+  --res-total-width: max(132px, 11cqw);
+  --res-criteria-width: max(636px, 53cqw);
+  width: calc(var(--res-rank-width) + var(--res-team-width) + var(--res-count-width) + var(--res-total-width) + var(--res-criteria-width) + var(--imersao-registration-width));
+  min-width: 0;
+  table-layout: fixed;
 }
+#view-resultado-final.results-layout .imersao-mirror-contacts .res-col-rank {width: var(--res-rank-width)}
+#view-resultado-final.results-layout .imersao-mirror-contacts .res-col-team {width: var(--res-team-width)}
+#view-resultado-final.results-layout .imersao-mirror-contacts .res-col-count {width: var(--res-count-width)}
+#view-resultado-final.results-layout .imersao-mirror-contacts .res-col-total {width: var(--res-total-width)}
+#view-resultado-final.results-layout .imersao-mirror-contacts .res-col-criterion {width: calc(var(--res-criteria-width) / var(--imersao-criteria-count))}
 #view-resultado-final.results-layout .res th {
   border: 0;
   border-bottom: 1px solid var(--results-secondary);
@@ -360,11 +370,15 @@
 
 @media (max-width: 760px) {
   #view-resultado-final.results-layout .res.tbl-scroll {overflow-x: auto; overscroll-behavior-inline: contain}
-  #view-resultado-final.results-layout .res :is(table:not(.imersao-results-contacts) col:nth-child(1),.res-col-rank) {width: 72px !important}
-  #view-resultado-final.results-layout .res :is(table:not(.imersao-results-contacts) col:nth-child(2),.res-col-team) {width: 148px !important}
-  #view-resultado-final.results-layout .res :is(table:not(.imersao-results-contacts) col:nth-child(3),.res-col-count) {width: 130px !important}
-  #view-resultado-final.results-layout .res :is(table:not(.imersao-results-contacts) col:nth-child(4),.res-col-total) {width: 132px !important}
-  #view-resultado-final.results-layout .res col[span] {width: auto !important}
+  #view-resultado-final.results-layout .res table.imersao-results-contacts {
+    --res-team-width: 148px;
+    --res-count-width: 130px;
+  }
+  #view-resultado-final.results-layout .res table:not(.imersao-results-contacts) col:nth-child(1) {width: 72px !important}
+  #view-resultado-final.results-layout .res table:not(.imersao-results-contacts) col:nth-child(2) {width: 148px !important}
+  #view-resultado-final.results-layout .res table:not(.imersao-results-contacts) col:nth-child(3) {width: 130px !important}
+  #view-resultado-final.results-layout .res table:not(.imersao-results-contacts) col:nth-child(4) {width: 132px !important}
+  #view-resultado-final.results-layout .res table:not(.imersao-results-contacts) col[span] {width: auto !important}
   #view-resultado-final.results-layout .res :is(.res-team-head,.res-team-cell,.sub .pn) {
     position: sticky;
     inset-inline-start: 0;

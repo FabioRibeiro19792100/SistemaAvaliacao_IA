@@ -106,23 +106,38 @@
     }).join('');
   }
 
-  function resultMember(person) {
-    return esc(contactReportTitleCase(person.name).replace(/\s+/g,' '));
+  const memberName = person => titleCase(person.name).replace(/\s+/g,' ');
+  const resultMember = person => esc(memberName(person));
+
+  function registrationValues(person) {
+    const { city,uf,institution,course,phone,email } = person?.registration || {};
+    const state = uf ? compactUfLabel(String(uf).toLocaleUpperCase('pt-BR')) : '';
+    const cityText = String(city ?? '').replace(/\s+/g,' ').trim();
+    const suffix = cityText.match(/(?:\s*[/,–-]\s*([a-z]{2})|\s*\(([a-z]{2})\))$/i);
+    const municipality = titleCase(suffix && (suffix[1] || suffix[2]).toUpperCase() === state ? cityText.slice(0,suffix.index) : cityText);
+    return [[municipality,state].filter(Boolean).join(' / '),institution,course,phone,email];
   }
 
   function registrationCells(person, columnCount) {
     const name = person ? resultMember(person) : '—';
     const nameCell = `<th scope="row" class="imersao-result-contact res-registration-start${columnCount === 1 ? ' res-registration-end' : ''}">${name}</th>`;
     if (columnCount === 1) return nameCell;
-    const { city,uf,institution,course,phone,email } = person?.registration || {};
-    const state = uf ? compactUfLabel(String(uf).toLocaleUpperCase('pt-BR')) : '';
-    const cityText = String(city ?? '').replace(/\s+/g,' ').trim();
-    const suffix = cityText.match(/(?:\s*[/,–-]\s*([a-z]{2})|\s*\(([a-z]{2})\))$/i);
-    const municipality = titleCase(suffix && (suffix[1] || suffix[2]).toUpperCase() === state ? cityText.slice(0,suffix.index) : cityText);
+    const values = registrationValues(person);
     return `${nameCell}
-      ${[[municipality,state].filter(Boolean).join(' / '),institution,course,phone].map(value =>
+      ${values.slice(0,-1).map(value =>
         `<td class="imersao-result-contact">${esc(value || '—')}</td>`).join('')}
-      <td class="imersao-result-contact res-registration-end">${esc(email || '—')}</td>`;
+      <td class="imersao-result-contact res-registration-end">${esc(values.at(-1) || '—')}</td>`;
+  }
+
+  function mirrorRegistrationColumns(teams) {
+    const context = document.createElement('canvas').getContext('2d');
+    const fontFamily = getComputedStyle(view).fontFamily;
+    const members = teams.flatMap(team => team.members.map(person => [memberName(person),...registrationValues(person)]));
+    return registrationColumns.map(([label,minimum],index) => {
+      context.font = `${index === 0 ? 600 : 400} 12px ${fontFamily}`;
+      const textWidth = Math.max(0,...members.map(values => context.measureText(String(values[index] || '—')).width));
+      return [label,Math.max(minimum,Math.ceil(textWidth) + 28)];
+    });
   }
 
   function teamLabel(team) {
@@ -303,11 +318,10 @@
 
   function resultColumns(criteriaCount, registration = []) {
     if (registration.length && mirror) {
-      const relativeColumn = (width, name = '') => `<col${name ? ` class="res-col-${name}"` : ''} style="width:max(${width * 12}px, ${width}cqw)">`;
-      return `<colgroup>${relativeColumn(6,'rank')}${relativeColumn(20,'team')}</colgroup>
+      return `<colgroup><col class="res-col-rank"><col class="res-col-team"></colgroup>
         <colgroup>${registration.map(([,width]) => `<col style="width:${width}px">`).join('')}</colgroup>
-        <colgroup>${relativeColumn(10,'count')}${relativeColumn(11,'total')}</colgroup>
-        <colgroup>${Array.from({ length:criteriaCount },() => relativeColumn(53 / criteriaCount)).join('')}</colgroup>`;
+        <colgroup><col class="res-col-count"><col class="res-col-total"></colgroup>
+        <colgroup><col class="res-col-criterion" span="${criteriaCount}"></colgroup>`;
     }
     if (registration.length) return `<colgroup>${[66,294,120,120,...Array(criteriaCount).fill(120),...registration.map(([,width]) => width)]
       .map(width => `<col style="width:${width}px">`).join('')}</colgroup>`;
@@ -346,7 +360,8 @@
     const places = mirror ? criterionPlaces(teams,criteria) : undefined;
     const sharedMirror = mirror && (!fromReviewer || adminPreview);
     const showRegistration = (canViewDeliveries || (sharedMirror && stage !== 'preparacao')) && teams.some(team => team.members.length);
-    const registration = showRegistration ? (mirror && !registrationExpanded ? registrationColumns.slice(0,1) : registrationColumns) : [];
+    const availableRegistration = showRegistration && mirror ? mirrorRegistrationColumns(teams) : registrationColumns;
+    const registration = showRegistration ? availableRegistration.slice(0,mirror && !registrationExpanded ? 1 : undefined) : [];
     const registrationWidth = registration.reduce((sum,[,width]) => sum + width,0);
     const rows = rehearsalTeam ? [...teams, { ...rehearsalTeam, ...rehearsal, reviews:rehearsalReviewers }] : teams;
     adminTeams = new Map(canViewDeliveries ? rows.map(team => [team.id,team]) : []);
@@ -438,7 +453,7 @@
     content.innerHTML = `
       <div class="tbl-scroll${mirror ? ' res' : ''}${mirror && showRegistration ? ' imersao-mirror-contacts' : ''}" tabindex="0" role="region" aria-label="Tabela da banca final">
         ${mirror || showRegistration ? '' : '<div class="results-criteria-floating-label"><span>Critérios da Imersão</span></div>'}
-        <table${mirror ? ` role="table"${showRegistration ? ` class="imersao-results-contacts" style="--imersao-registration-width:${registrationWidth}px"` : ''}` : ` class="results-table${showRegistration ? ' imersao-results-contacts' : ''}"`}>
+        <table${mirror ? ` role="table"${showRegistration ? ` class="imersao-results-contacts" style="--imersao-registration-width:${registrationWidth}px;--imersao-criteria-count:${criteria.length}"` : ''}` : ` class="results-table${showRegistration ? ' imersao-results-contacts' : ''}"`}>
           ${resultColumns(criteria.length,registration)}
           <thead${mirror ? ' role="rowgroup"' : ''}>${resultsHeader(criteria,registration)}</thead>
           ${tableRows}
@@ -496,6 +511,7 @@
       const snapshot = JSON.stringify(data);
       if (mirror && fromReviewer && !photoTeams.size) void loadPortraits(token).catch(() => {});
       if (snapshot !== renderedResults) {
+        if (mirror && renderedResults == null) await document.fonts.ready;
         results(data,!mirror && Boolean(adminToken));
         renderedResults = snapshot;
       }
