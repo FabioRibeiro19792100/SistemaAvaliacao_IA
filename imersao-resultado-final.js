@@ -378,8 +378,9 @@
       const remainingRegistrations = showRegistration ? otherMembers.map(person =>
         `<tr class="imersao-result-person">${registrationCells(person,registration.length)}</tr>`).join('') : '';
       const emptyRegistration = showRegistration ? `<td colspan="${registration.length}"></td>` : '';
-      const championBadge = team.id === championTeamId ? `<div class="imersao-champion-badge" title="Campeão por decisão da banca">
-        <i class="ti ti-trophy" aria-hidden="true"></i><span>Campeão da banca</span></div>` : '';
+      const champion = team.id === championTeamId;
+      const championLabel = champion ? '<div class="imersao-champion-label" title="Campeão por decisão da banca">Campeão da banca</div>' : '';
+      const mirrorRowGroup = [expanded ? 'open' : '',champion ? 'imersao-champion-team' : ''].filter(Boolean).join(' ');
       const count = `${team.done} de ${reviewerCount}`;
       const reviews = team.reviews || [];
       const medians = mirror ? reviewerCriterionMedians(reviews,criteria) : null;
@@ -425,20 +426,20 @@
       const reviewBody = reviewerRows ? `<tbody id="${reviewerRowsId}" ${expanded ? '' : 'hidden'}>${reviewerRows}</tbody>` : '';
       const people = team.members.map(person => `<li class="team-member-line">${resultMember(person)}</li>`).join('');
       const members = people ? `<ul class="team-members imersao-final-members">${people}</ul>` : '<div class="team-members team-member-line">Aguardando composição</div>';
-      if (mirror) return `<tbody role="rowgroup"${expanded ? ' class="open"' : ''}><tr class="res-team-row" role="row">
+      if (mirror) return `<tbody role="rowgroup" class="${mirrorRowGroup}"><tr class="res-team-row" role="row">
         <td class="res-rank-cell" role="cell"${span}>${mobileLabel('Ranking')}<div class="rank">${team.rank ?? '—'}</div></td>
-        <td class="res-team-cell" role="cell"${span}><div class="trio">${esc(label)}${teamActions}</div>${championBadge}${notePanel}${showRegistration ? '' : members}</td>
+        <td class="res-team-cell" role="cell"${span}><div class="trio">${esc(label)}${teamActions}</div>${championLabel}${notePanel}${showRegistration ? '' : members}</td>
         ${firstRegistration}
         <td class="fichas" role="cell"${span}>${mobileLabel('Avaliações')}<div class="n"><span class="fi">${count} (${Math.round(100 * team.done / reviewerCount)}%)${toggle}</span></div></td>
         <td class="tot" role="cell"${span}>${mobileLabel('Pontuação total')}<div class="n">${team.totalPoints == null ? '<span class="dash">—</span>' : `${pointsLabel(team.totalPoints,100)}${pointsBar(team.totalPoints,100)}`}</div></td>
         ${gradeCells(team,criteria,{ places,rowSpan })}
       </tr>${remainingRegistrations}${reviewerRows}</tbody>`;
       const partial = team.totalPoints != null && team.done < reviewerCount;
-      return `<tbody><tr${testRow ? ' data-final-test-team' : ''}>
+      return `<tbody${champion ? ' class="imersao-champion-team"' : ''}><tr${testRow ? ' data-final-test-team' : ''}>
         <td class="sticky s0"${span}><div class="res-rank-line"><span class="res-primary-rank">${team.rank ?? '—'}</span></div></td>
         <td class="sticky s5"${span}><div class="res-leader-head"><div class="res-leader-identity">
           <div class="res-leader-name">${esc(label)}${team.proposed ? ' <span class="badge b-pend">Em revisão</span>' : ''}</div>
-          ${championBadge}${members}
+          ${championLabel}${members}
         </div>${actions}</div></td>
         <td${span}>${count}<div class="imersao-final-progress">${resultReviewerProgressHTML(team.done,reviewerCount,`${count} fichas concluídas`,toggleAttrs,expanded)}</div></td>
         <td class="s7"${span}><div class="nota-cell"><div class="nota-main">${team.totalPoints == null ? '<span class="res-faint">—</span>' : pointsLabel(team.totalPoints,100)}</div>
