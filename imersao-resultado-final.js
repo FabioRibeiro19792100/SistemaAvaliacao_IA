@@ -278,9 +278,9 @@
       ${criterionHeaders}${registrationHeaders}</tr>`;
     const rankHeader = '<th scope="col" role="columnheader" rowspan="2" class="res-rank-head"><div class="h"><span>Ranking</span></div></th>';
     return `<tr role="row">
-      ${showRegistration ? '' : rankHeader}
+      ${rankHeader}
       <th scope="col" role="columnheader" rowspan="2" class="res-team-head"><div class="h"><span>TRIO</span></div></th>
-      ${showRegistration ? `<th scope="colgroup" colspan="${registrationColumns.length}" class="grp cr"><div class="h">Dados cadastrais dos finalistas</div></th>${rankHeader}` : ''}
+      ${showRegistration ? `<th scope="colgroup" colspan="${registrationColumns.length}" class="grp cr"><div class="h">Dados cadastrais dos finalistas</div></th>` : ''}
       <th scope="col" role="columnheader" rowspan="2"><div class="h"><span>Avaliações</span></div></th>
       <th scope="col" role="columnheader" rowspan="2" class="tot"><div class="h r"><span>Pontuação total</span><span class="peso">Até 100 pts</span></div></th>
       <th scope="colgroup" role="columnheader" colspan="${criteria.length}" class="grp cr"><div class="h">Critérios da Imersão</div></th>
@@ -290,9 +290,9 @@
   function resultColumns(criteriaCount, showRegistration = false) {
     if (showRegistration && mirror) {
       const relativeColumn = (width, name = '') => `<col${name ? ` class="res-col-${name}"` : ''} style="width:max(${width * 12}px, ${width}cqw)">`;
-      return `<colgroup>${relativeColumn(20,'team')}</colgroup>
+      return `<colgroup>${relativeColumn(6,'rank')}${relativeColumn(20,'team')}</colgroup>
         <colgroup>${registrationColumns.map(([,width]) => `<col style="width:${width}px">`).join('')}</colgroup>
-        <colgroup>${relativeColumn(6,'rank')}${relativeColumn(10,'count')}${relativeColumn(11,'total')}</colgroup>
+        <colgroup>${relativeColumn(10,'count')}${relativeColumn(11,'total')}</colgroup>
         <colgroup>${Array.from({ length:criteriaCount },() => relativeColumn(53 / criteriaCount)).join('')}</colgroup>`;
     }
     if (showRegistration) return `<colgroup>${[66,294,120,120,...Array(criteriaCount).fill(120),...registrationColumns.map(([,width]) => width)]
@@ -381,9 +381,8 @@
         const state = reviewer.scores ? 'Avaliada' : 'Pendente';
         const total = reviewer.totalPoints == null ? '' : pointsLabel(reviewer.totalPoints,100);
         const cells = gradeCells(reviewer,criteria,{ weighted:false,medians });
-        const emptyRank = '<td class="res-empty-rank" role="cell"></td>';
         if (mirror) return `<tr class="sub" role="row">
-          ${showRegistration ? '' : emptyRank}<td class="pn" role="cell">${esc(reviewer.name)}</td>${showRegistration ? emptyRegistration + emptyRank : ''}
+          <td class="res-empty-rank" role="cell"></td><td class="pn" role="cell">${esc(reviewer.name)}</td>${emptyRegistration}
           <td class="st-col" role="cell"><span class="st ${reviewer.scores ? 'ok' : 'pe'}">${state}</span></td>
           <td class="tot" role="cell">${mobileLabel('Pontuação total')}<div class="n">${total || '<span class="dash">—</span>'}</div></td>
           ${cells}</tr>`;
@@ -394,11 +393,10 @@
       const reviewBody = reviewerRows ? `<tbody id="${reviewerRowsId}" ${expanded ? '' : 'hidden'}>${reviewerRows}</tbody>` : '';
       const people = team.members.map(person => `<li class="team-member-line">${resultMember(person)}</li>`).join('');
       const members = people ? `<ul class="team-members imersao-final-members">${people}</ul>` : '<div class="team-members team-member-line">Aguardando composição</div>';
-      const rankCell = `<td class="res-rank-cell" role="cell"${span}>${mobileLabel('Ranking')}<div class="rank">${team.rank ?? '—'}</div></td>`;
       if (mirror) return `<tbody role="rowgroup"${expanded ? ' class="open"' : ''}><tr class="res-team-row" role="row">
-        ${showRegistration ? '' : rankCell}
+        <td class="res-rank-cell" role="cell"${span}>${mobileLabel('Ranking')}<div class="rank">${team.rank ?? '—'}</div></td>
         <td class="res-team-cell" role="cell"${span}><div class="trio">${esc(label)}${teamActions}</div>${championBadge}${notePanel}${showRegistration ? '' : members}</td>
-        ${firstRegistration}${showRegistration ? rankCell : ''}
+        ${firstRegistration}
         <td class="fichas" role="cell"${span}>${mobileLabel('Avaliações')}<div class="n"><span class="fi">${count} (${Math.round(100 * team.done / reviewerCount)}%)${toggle}</span></div></td>
         <td class="tot" role="cell"${span}>${mobileLabel('Pontuação total')}<div class="n">${team.totalPoints == null ? '<span class="dash">—</span>' : `${pointsLabel(team.totalPoints,100)}${pointsBar(team.totalPoints,100)}`}</div></td>
         ${gradeCells(team,criteria,{ places,rowSpan })}

@@ -104,7 +104,11 @@
   table-layout: fixed;
 }
 #view-resultado-final.results-layout .imersao-mirror-contacts {container-type: inline-size}
-#view-resultado-final.results-layout .res table.imersao-results-contacts {width: calc(max(1200px, 100cqw) + 1060px)}
+#view-resultado-final.results-layout .res table.imersao-results-contacts {
+  width: auto;
+  min-width: calc(max(1200px, 100cqw) + 1060px);
+  table-layout: auto;
+}
 #view-resultado-final.results-layout .res th {
   border: 0;
   border-bottom: 1px solid var(--results-secondary);
@@ -322,6 +326,7 @@
 #view-resultado-final.results-layout .res tbody.open tr.sub {display:table-row}
 
 #view-resultado-final.results-layout .res tbody .imersao-result-contact {background-color: var(--results-card); border-bottom: 1px solid var(--results-rule); color: var(--results-ink)}
+#view-resultado-final.results-layout .res .imersao-result-contact {white-space: nowrap; overflow-wrap: normal}
 
 #view-resultado-final.results-layout .res tbody:not(:last-child):not(.open) .res-team-row > td:not(.imersao-result-contact),
 #view-resultado-final.results-layout .res tbody:not(:last-child):not(.open) :is(.res-team-row,.imersao-result-person):not(:has(+ .imersao-result-person)) > .imersao-result-contact,
