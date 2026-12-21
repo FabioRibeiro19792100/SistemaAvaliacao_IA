@@ -380,11 +380,11 @@
       const emptyRegistration = showRegistration ? `<td colspan="${registration.length}"></td>` : '';
       const champion = team.id === championTeamId;
       const championLabel = champion ? '<div class="imersao-champion-label" title="Campeão por decisão da banca">Campeão da banca</div>' : '';
-      const mirrorRowGroup = [expanded ? 'open' : '',champion ? 'imersao-champion-team' : ''].filter(Boolean).join(' ');
       const count = `${team.done} de ${reviewerCount}`;
       const reviews = team.reviews || [];
       const medians = mirror ? reviewerCriterionMedians(reviews,criteria) : null;
       const expanded = expandedTeams.has(team.id);
+      const mirrorRowGroup = [expanded ? 'open' : '',champion ? 'imersao-champion-team' : ''].filter(Boolean).join(' ');
       const reviewerRowsId = testRow ? 'imersaoFinalReviewerRows' : `imersaoFinalReviewerRows-${id}`;
       const toggleAttrs = reviews.length ? `data-review-team="${id}" aria-controls="${reviewerRowsId}"` : '';
       const toggle = reviews.length ? `<button type="button" class="tg" data-review-team="${id}"
