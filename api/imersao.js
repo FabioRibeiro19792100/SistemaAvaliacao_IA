@@ -351,14 +351,17 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
   async function addResultRegistration(teams) {
     const ids = [...new Set(teams.flatMap(team => team.members.map(person => person.id)))].filter(id => /^[a-z0-9_]+$/i.test(id));
     if (!ids.length) return teams;
-    const rows = await upstream(`/rest/v1/inscricoes?environment=eq.${rosterEnvironment}&ativo=eq.true&id_curto=in.(${ids.join(',')})&select=id_curto,instituicao,curso,uf,raw_json`).catch(() => []);
+    const rows = await upstream(`/rest/v1/inscricoes?environment=eq.${rosterEnvironment}&ativo=eq.true&id_curto=in.(${ids.join(',')})&select=id_curto,instituicao,curso,uf,lider_email,raw_json`).catch(() => []);
     const byId = new Map(rows.map(row => {
       const raw = row.raw_json || {};
-      const city = ['Cidade','Cidade onde você mora','Cidade em que você reside','Município','Municipio']
-        .map(field => raw[field]).find(value => typeof value === 'string' && value.trim());
+      const first = keys => keys.map(key => raw[key]).find(value =>
+        typeof value === 'number' || (typeof value === 'string' && value.trim()));
       return [String(row.id_curto), {
-        city, uf:row.uf || raw.UF, institution:row.instituicao,
+        city:first(['Cidade','Cidade onde você mora','Cidade em que você reside','Município','Municipio']),
+        uf:row.uf || raw.UF, institution:row.instituicao,
         course:row.curso || raw['Curso de graduação que você cursa'] || raw['Curso no qual você tem matrícula ativa?'] || raw.Curso,
+        phone:first(['Telefone','Telefone celular','Celular','WhatsApp','Número de telefone','numero de telefone']),
+        email:row.lider_email || first(['E-mail do líder','E-mail','Email','E-mail da inscrição']),
       }];
     }));
     return teams.map(team => ({ ...team, members:team.members.map(person => ({ ...person, registration:byId.get(person.id) })) }));

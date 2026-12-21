@@ -42,9 +42,9 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   const expandedName = 'Finalista Alice de Teste';
   const roster = Array.from({ length:15 }, (_, i) => ({
     id_curto:String(i + 1), lider:i === 0 ? 'Finalista A. de Teste' : `Finalista de teste ${i + 1}`, instituicao:'Universidade fictícia',
-    curso:'Design', uf:'SP', video_url:'https://example.test/inscricao.mp4', roteiro_30_url:'https://example.test/comprovante.pdf',
+    curso:'Design', uf:'SP', lider_email:`finalista${i + 1}@example.test`, video_url:'https://example.test/inscricao.mp4', roteiro_30_url:'https://example.test/comprovante.pdf',
     campanha_url:'https://example.test/roteiro.pdf', raw_json:{ periodo:'4º', 'Comprovante de vínculo estudantil (matrícula ou declaração escolar)':'https://example.test/comprovante.pdf',
-      'Data Nascimento':'31/12/2000', 'Como você se identifica?':'Feminino', Cidade:'São Paulo' },
+      'Data Nascimento':'31/12/2000', 'Como você se identifica?':'Feminino', Cidade:'São Paulo', Telefone:'11 00000-0000' },
   }));
   const db = async (address, options) => {
     const url = new URL(address);
@@ -745,7 +745,7 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   assert.deepEqual(result.results[0].scores, [4,2,2,2,2]);
   const finalResults = await call('admin-final-results', admin());
   assert.deepEqual(finalResults.teams.find(team => team.id === '1').members[0].registration,
-    { city:'São Paulo', uf:'SP', institution:'Universidade fictícia', course:'Design' });
+    { city:'São Paulo', uf:'SP', institution:'Universidade fictícia', course:'Design', phone:'11 00000-0000', email:'finalista1@example.test' });
   assert.equal(finalResults.teams[0].hasVideo,true);
   assert.equal(finalResults.teams[0].reviews.length,6);
   assert.deepEqual(finalResults.teams[0].reviews[0].scores,[4,2,2,2,2]);

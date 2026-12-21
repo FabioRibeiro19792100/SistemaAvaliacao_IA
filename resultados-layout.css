@@ -140,15 +140,21 @@
 }
 #view-resultado-final .imersao-champion-badge i {font-size: 15px}
 
-#view-resultado-final .imersao-result-registration {
-  display: block;
-  color: #5b546c;
-  font-size: 11px;
-  font-weight: 400;
+#view-resultado-final .imersao-results-contacts {min-width: 2260px !important}
+#view-resultado-final .results-table.imersao-results-contacts .s0 {width: 66px}
+#view-resultado-final .results-table.imersao-results-contacts .s5 {left: 66px; width: 294px}
+#view-resultado-final .results-table.imersao-results-contacts :is(.s7,.crit,.crit-td) {width: 120px}
+#view-resultado-final .imersao-results-contacts tbody > tr > .imersao-result-contact {
+  height: auto !important;
+  padding: 8px 12px;
+  font-size: 12px;
   line-height: 1.4;
+  text-align: left;
+  text-transform: none;
+  vertical-align: top;
   overflow-wrap: anywhere;
 }
-#view-resultado-final .imersao-final-members li:has(.imersao-result-registration) + li {margin-top: 5px}
+#view-resultado-final .imersao-results-contacts th[scope="row"] {font-weight: 600}
 
 #view-resultado-final.results-layout .res table {font-size:13px}
 
