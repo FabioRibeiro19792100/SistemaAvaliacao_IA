@@ -161,6 +161,7 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   assert.equal((await call('final-results-login', { password })).scope,'admin');
   await call('admin-status', viewer, 401);
   await call('admin-final-results', viewer, 401);
+  await call('final-results', {}, 401);
   await call('admin-team-deliveries', { ...viewer, team:'1' },401);
   await call('admin-declare-champion', { ...viewer, team:'1' },401);
   await call('play-video', { ...viewer, team:'1', missionId:'campanha', role:'admin' },401);
@@ -719,7 +720,13 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   await call('final-results-notes', { ...reviewerAccess, team:'1' },401);
   await call('final-results-notes', { ...refreshedObserver, team:'1' },401);
   const reviewerResults = await call('reviewer-final-results',reviewerAccess);
-  assert.deepEqual(reviewerResults,await call('final-results',partialAccess));
+  assert.ok(reviewerResults.teams.every(team => team.members.every(member => !('registration' in member))));
+  await call('final-results',reviewerAccess,401);
+  await call('final-results',refreshedObserver,401);
+  const sharedWithRegistration = await call('final-results',partialAccess);
+  assert.deepEqual(reviewerResults, { ...sharedWithRegistration, teams:sharedWithRegistration.teams.map(team => ({
+    ...team, members:team.members.map(({ name,portrait }) => ({ name, ...(portrait ? { portrait } : {}) })),
+  })) });
   assert.doesNotMatch(JSON.stringify(reviewerResults), /Observação restrita à administração/);
   const { scores:previousScores, ...legacyGrade } = row.state.grades['1:2'];
   assert.deepEqual(previousScores,[4,2,2,2,2]);
@@ -758,7 +765,8 @@ test('Imersão: trios, entregas privadas, fichas concorrentes e apuração', asy
   assert.deepEqual(finalResults.teams[1].criterionPoints,[41.25,20,11.25,2.5,2.5]);
   const finalViewer = await call('final-results-login', { password:resultsPassword, shared:true });
   const sharedFinalResults = await call('final-results',finalViewer);
-  assert.ok(sharedFinalResults.teams.every(team => team.members.every(member => !('registration' in member))));
+  assert.deepEqual(sharedFinalResults.teams.find(team => team.id === '1').members[0].registration,
+    { city:'São Paulo', uf:'SP', institution:'Universidade fictícia', course:'Design', phone:'11 00000-0000', email:'finalista1@example.test' });
   assert.equal(finalResults.championTeamId,'1');
   assert.equal(sharedFinalResults.championTeamId,'1');
   assert.ok(sharedFinalResults.teams.every(team => !('hasVideo' in team)));

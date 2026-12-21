@@ -440,12 +440,12 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
     };
   }
 
-  async function finalResults(state, includeDraft) {
+  async function finalResults(state, { includeDraft = false, includeRegistration = false } = {}) {
     const draft = includeDraft ? await proposedMembers(state) : {};
     const showRanking = state.status === 'aberta' || state.status === 'encerrada';
     let rank = null;
     const result = tally(state, state.status === 'aberta');
-    const teams = await expandResultNames(result.map((entry,i) => {
+    const namedTeams = await expandResultNames(result.map((entry,i) => {
       const ranked = showRanking && entry.total != null;
       if (ranked) {
         const previous = result[i - 1];
@@ -461,12 +461,13 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
         } : {}),
       };
     }));
+    const teams = includeRegistration && (includeDraft || showRanking) ? await addResultRegistration(namedTeams) : namedTeams;
     return { status:state.status, criteria, reviewerCount:reviewerIds.length, championTeamId:state.championTeamId ?? null,
-      teams:includeDraft ? await addResultRegistration(teams) : teams.map(team => ({
+      teams:includeDraft ? teams : teams.map(team => ({
         ...team, reviews:team.reviews.map(({ name,scores,totalPoints }) => ({ name,scores,totalPoints })),
-        members:team.members.map(({ id,name }) => {
+        members:team.members.map(({ id,name,registration }) => {
           const portrait = finalistPortraits.get(id);
-          return portrait ? { name,portrait } : { name };
+          return { name, ...(portrait ? { portrait } : {}), ...(registration ? { registration } : {}) };
         }),
       })),
     };
@@ -855,7 +856,7 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
             preview:{ criteria, teamCount:teamIds.length },
           });
         } else requireResultsViewer(state,token);
-        return send(200, await finalResults(state,false));
+        return send(200, await finalResults(state,{ includeRegistration:action === 'final-results' }));
       }
       if (action === 'final-results-notes') {
         const { state } = await load();
@@ -954,13 +955,13 @@ function makeHandler(env = process.env, request = fetch, clock = Date.now) {
           }, rehearsalEvent));
         }
         if (action === 'admin-final-results') {
-          if (body.shared === true) return send(200, await finalResults((await load()).state,false));
+          if (body.shared === true) return send(200, await finalResults((await load()).state,{ includeRegistration:true }));
           const [{ state }, { state:test }] = await Promise.all([load(),load(rehearsalEvent)]);
           const testEnabled = rehearsalEnabled(test);
           const testReviewers = testEnabled ? reviewerIds.map(id => resultReview(id,rehearsalReviewerName(id),rehearsalSheet(test,id))) : [];
           const testSheets = testEnabled ? reviewerIds.map(id => rehearsalSheet(test,id)).filter(Boolean) : [];
           const hasTestVideo = testEnabled && rehearsalView(test).videos.some(video => video.submittedAt);
-          return send(200, { ...await finalResults(state,true),
+          return send(200, { ...await finalResults(state,{ includeDraft:true, includeRegistration:true }),
             rehearsal:testSheets.length ? averageScores(testSheets) : null,
             rehearsalTeam:testEnabled ? { ...rehearsalTeam, done:testSheets.length, reviewerCount:reviewerIds.length, hasVideo:hasTestVideo } : null,
             rehearsalReviewers:testReviewers,
