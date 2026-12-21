@@ -106,7 +106,7 @@
 #view-resultado-final.results-layout .imersao-mirror-contacts {container-type: inline-size}
 #view-resultado-final.results-layout .res table.imersao-results-contacts {
   width: auto;
-  min-width: calc(max(1200px, 100cqw) + 1060px);
+  min-width: calc(max(1200px, 100cqw) + var(--imersao-registration-width));
   table-layout: auto;
 }
 #view-resultado-final.results-layout .res th {
@@ -331,6 +331,12 @@
 #view-resultado-final.results-layout .imersao-mirror-contacts thead .grp .h,
 #view-resultado-final.results-layout .imersao-mirror-contacts thead tr:last-child .imersao-result-contact .h {padding-inline-start: 12px}
 #view-resultado-final.results-layout .imersao-mirror-contacts thead :is(.res-registration-group,.imersao-result-contact) {background: #efebfa}
+#view-resultado-final.results-layout .res-registration-toggle {
+  display: inline-flex; align-items: center; align-self: flex-start; gap: 6px;
+  padding: 0; border: 0; background: transparent; color: inherit; font: inherit; white-space: nowrap; cursor: pointer;
+}
+#view-resultado-final.results-layout .res-registration-toggle:hover {color: var(--results-key)}
+#view-resultado-final.results-layout .res-registration-toggle[aria-expanded="true"] svg {transform: rotate(180deg)}
 #view-resultado-final.results-layout .imersao-mirror-contacts tbody .imersao-result-contact {background-color: var(--results-paper); padding-block: 6px; line-height: 24px}
 #view-resultado-final.results-layout .imersao-mirror-contacts .res-registration-start {border-inline-start: 1px solid var(--results-rule)}
 #view-resultado-final.results-layout .imersao-mirror-contacts .res-registration-end {border-inline-end: 1px solid var(--results-rule)}

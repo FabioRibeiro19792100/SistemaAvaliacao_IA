@@ -3,7 +3,7 @@
   const content = document.getElementById('imersaoFinalContent');
   const status = document.getElementById('imersaoFinalStatus');
   const refreshButton = document.getElementById('imersaoFinalRefresh');
-  const { adminKey, escape:esc, request } = Imersao;
+  const { adminKey, escape:esc, request, titleCase } = Imersao;
   const { open:showDeliveries, mountPlayer } = ImersaoEntregas;
   const mirror = imersaoResultsShare;
   const params = new URLSearchParams(location.search);
@@ -29,6 +29,7 @@
   };
   let pending = false;
   let renderedResults;
+  let registrationExpanded = false;
   let portraitRequest;
   let photoDialog;
   let videoDialog;
@@ -109,10 +110,17 @@
     return esc(contactReportTitleCase(person.name).replace(/\s+/g,' '));
   }
 
-  function registrationCells(person) {
+  function registrationCells(person, columnCount) {
+    const name = person ? resultMember(person) : '—';
+    const nameCell = `<th scope="row" class="imersao-result-contact res-registration-start${columnCount === 1 ? ' res-registration-end' : ''}">${name}</th>`;
+    if (columnCount === 1) return nameCell;
     const { city,uf,institution,course,phone,email } = person?.registration || {};
-    return `<th scope="row" class="imersao-result-contact res-registration-start">${person ? resultMember(person) : '—'}</th>
-      ${[[city,uf].filter(Boolean).join(' / '),institution,course,phone].map(value =>
+    const state = uf ? compactUfLabel(String(uf).toLocaleUpperCase('pt-BR')) : '';
+    const cityText = String(city ?? '').replace(/\s+/g,' ').trim();
+    const suffix = cityText.match(/(?:\s*[/,–-]\s*([a-z]{2})|\s*\(([a-z]{2})\))$/i);
+    const municipality = titleCase(suffix && (suffix[1] || suffix[2]).toUpperCase() === state ? cityText.slice(0,suffix.index) : cityText);
+    return `${nameCell}
+      ${[[municipality,state].filter(Boolean).join(' / '),institution,course,phone].map(value =>
         `<td class="imersao-result-contact">${esc(value || '—')}</td>`).join('')}
       <td class="imersao-result-contact res-registration-end">${esc(email || '—')}</td>`;
   }
@@ -262,11 +270,11 @@
     };
   }
 
-  function resultsHeader(criteria, showRegistration = false) {
-    const registrationHeaders = showRegistration ? registrationColumns.map(([label], index) => {
-      const edge = index === 0 ? ' res-registration-start' : index === registrationColumns.length - 1 ? ' res-registration-end' : '';
+  function resultsHeader(criteria, registration = []) {
+    const registrationHeaders = registration.map(([label], index) => {
+      const edge = `${index === 0 ? ' res-registration-start' : ''}${index === registration.length - 1 ? ' res-registration-end' : ''}`;
       return `<th scope="col" class="imersao-result-contact${edge}"><span class="${mirror ? 'h' : 'results-header-label'}">${esc(label)}</span></th>`;
-    }).join('') : '';
+    }).join('');
     const criterionHeaders = criteria.map(({ label, shortLabel, weight }, index) => {
       const text = `<span>${esc(shortLabel || label)}</span>${weight == null ? '' : `<span class="peso">Até ${weight} pts</span>`}`;
       return mirror
@@ -283,22 +291,25 @@
     return `<tr role="row">
       ${rankHeader}
       <th scope="col" role="columnheader" rowspan="2" class="res-team-head"><div class="h"><span>TRIO</span></div></th>
-      ${showRegistration ? `<th scope="colgroup" colspan="${registrationColumns.length}" class="grp res-registration-group res-registration-start res-registration-end"><div class="h">Dados cadastrais dos finalistas</div></th>` : ''}
+      ${registration.length ? `<th scope="colgroup" colspan="${registration.length}" class="grp res-registration-group res-registration-start res-registration-end"><div class="h">
+        <button type="button" class="res-registration-toggle" data-registration-toggle="true" aria-expanded="${registrationExpanded}">
+          Dados cadastrais<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </button></div></th>` : ''}
       <th scope="col" role="columnheader" rowspan="2"><div class="h"><span>Avaliações</span></div></th>
       <th scope="col" role="columnheader" rowspan="2" class="tot"><div class="h r"><span>Pontuação total</span><span class="peso">Até 100 pts</span></div></th>
       <th scope="colgroup" role="columnheader" colspan="${criteria.length}" class="grp cr"><div class="h">Critérios da Imersão</div></th>
     </tr><tr role="row">${registrationHeaders}${criterionHeaders}</tr>`;
   }
 
-  function resultColumns(criteriaCount, showRegistration = false) {
-    if (showRegistration && mirror) {
+  function resultColumns(criteriaCount, registration = []) {
+    if (registration.length && mirror) {
       const relativeColumn = (width, name = '') => `<col${name ? ` class="res-col-${name}"` : ''} style="width:max(${width * 12}px, ${width}cqw)">`;
       return `<colgroup>${relativeColumn(6,'rank')}${relativeColumn(20,'team')}</colgroup>
-        <colgroup>${registrationColumns.map(([,width]) => `<col style="width:${width}px">`).join('')}</colgroup>
+        <colgroup>${registration.map(([,width]) => `<col style="width:${width}px">`).join('')}</colgroup>
         <colgroup>${relativeColumn(10,'count')}${relativeColumn(11,'total')}</colgroup>
         <colgroup>${Array.from({ length:criteriaCount },() => relativeColumn(53 / criteriaCount)).join('')}</colgroup>`;
     }
-    if (showRegistration) return `<colgroup>${[66,294,120,120,...Array(criteriaCount).fill(120),...registrationColumns.map(([,width]) => width)]
+    if (registration.length) return `<colgroup>${[66,294,120,120,...Array(criteriaCount).fill(120),...registration.map(([,width]) => width)]
       .map(width => `<col style="width:${width}px">`).join('')}</colgroup>`;
     return `<colgroup>${(mirror ? [6,20,10,11] : [5.5,24.5,10,10]).map(width => `<col style="width:${width}%">`).join('')}
       <col span="${criteriaCount}" style="width:${mirror ? 53 / criteriaCount : 10}%"></colgroup>`;
@@ -335,6 +346,8 @@
     const places = mirror ? criterionPlaces(teams,criteria) : undefined;
     const sharedMirror = mirror && (!fromReviewer || adminPreview);
     const showRegistration = (canViewDeliveries || (sharedMirror && stage !== 'preparacao')) && teams.some(team => team.members.length);
+    const registration = showRegistration ? (mirror && !registrationExpanded ? registrationColumns.slice(0,1) : registrationColumns) : [];
+    const registrationWidth = registration.reduce((sum,[,width]) => sum + width,0);
     const rows = rehearsalTeam ? [...teams, { ...rehearsalTeam, ...rehearsal, reviews:rehearsalReviewers }] : teams;
     adminTeams = new Map(canViewDeliveries ? rows.map(team => [team.id,team]) : []);
     photoTeams = new Map(mirror ? teams.map(team => [team.id,team]) : []);
@@ -345,10 +358,10 @@
       const [firstMember, ...otherMembers] = team.members;
       const rowSpan = showRegistration ? Math.max(1,team.members.length) : 1;
       const span = rowSpan > 1 ? ` rowspan="${rowSpan}"` : '';
-      const firstRegistration = showRegistration ? registrationCells(firstMember) : '';
+      const firstRegistration = showRegistration ? registrationCells(firstMember,registration.length) : '';
       const remainingRegistrations = showRegistration ? otherMembers.map(person =>
-        `<tr class="imersao-result-person">${registrationCells(person)}</tr>`).join('') : '';
-      const emptyRegistration = showRegistration ? `<td colspan="${registrationColumns.length}"></td>` : '';
+        `<tr class="imersao-result-person">${registrationCells(person,registration.length)}</tr>`).join('') : '';
+      const emptyRegistration = showRegistration ? `<td colspan="${registration.length}"></td>` : '';
       const championBadge = team.id === championTeamId ? `<div class="imersao-champion-badge" title="Campeão por decisão da banca">
         <i class="ti ti-trophy" aria-hidden="true"></i><span>Campeão da banca</span></div>` : '';
       const count = `${team.done} de ${reviewerCount}`;
@@ -419,15 +432,15 @@
     }).join('');
     const scrollLeft = content.querySelector('.tbl-scroll')?.scrollLeft || 0;
     const active = document.activeElement;
-    const focusAttribute = content.contains(active) && ['data-review-team','data-team-photos','data-mirror-note-toggle','data-team-videos'].find(attribute => active.hasAttribute(attribute));
+    const focusAttribute = content.contains(active) && ['data-review-team','data-team-photos','data-mirror-note-toggle','data-team-videos','data-registration-toggle'].find(attribute => active.hasAttribute(attribute));
     const focusValue = focusAttribute && active.getAttribute(focusAttribute);
     content.classList.add('tbl-card');
     content.innerHTML = `
       <div class="tbl-scroll${mirror ? ' res' : ''}${mirror && showRegistration ? ' imersao-mirror-contacts' : ''}" tabindex="0" role="region" aria-label="Tabela da banca final">
         ${mirror || showRegistration ? '' : '<div class="results-criteria-floating-label"><span>Critérios da Imersão</span></div>'}
-        <table${mirror ? ` role="table"${showRegistration ? ' class="imersao-results-contacts"' : ''}` : ` class="results-table${showRegistration ? ' imersao-results-contacts' : ''}"`}>
-          ${resultColumns(criteria.length,showRegistration)}
-          <thead${mirror ? ' role="rowgroup"' : ''}>${resultsHeader(criteria,showRegistration)}</thead>
+        <table${mirror ? ` role="table"${showRegistration ? ` class="imersao-results-contacts" style="--imersao-registration-width:${registrationWidth}px"` : ''}` : ` class="results-table${showRegistration ? ' imersao-results-contacts' : ''}"`}>
+          ${resultColumns(criteria.length,registration)}
+          <thead${mirror ? ' role="rowgroup"' : ''}>${resultsHeader(criteria,registration)}</thead>
           ${tableRows}
         </table>
       </div>`;
@@ -437,6 +450,7 @@
 
   function login(message = '') {
     renderedResults = undefined;
+    registrationExpanded = false;
     openNotes.clear();
     adminTeams = new Map();
     photoTeams = new Map();
@@ -523,6 +537,11 @@
     }
   });
   view.addEventListener('click', async event => {
+    if (event.target.closest('[data-registration-toggle]') && renderedResults) {
+      registrationExpanded = !registrationExpanded;
+      results(JSON.parse(renderedResults),false);
+      return;
+    }
     const photos = event.target.closest('button[data-team-photos]');
     if (photos) {
       const token = sessionStorage.getItem(resultsKey);
